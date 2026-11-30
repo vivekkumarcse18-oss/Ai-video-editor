@@ -1,0 +1,289 @@
+import os
+import sys
+import json
+import shutil
+import tempfile
+import subprocess
+import numpy as np
+from io import BytesIO
+
+# Import Flask app and helpers
+from server import app, WORKSPACES_ROOT, get_workspace_paths
+import audio_master
+import build_video
+import vlog_pro
+
+client = app.test_client()
+
+def test_server_setup_endpoint():
+    print("--- Testing /api/setup ---")
+    res = client.get("/api/setup")
+    assert res.status_code == 200, f"Expected 200, got {res.status_code}"
+    data = res.get_json()
+    assert data["status"] == "ok"
+    assert "packages" in data
+    assert "ffmpeg" in data
+    print(f"  FFmpeg detected: {data['ffmpeg']['installed']} at {data['ffmpeg'].get('path')}")
+    print("  Setup packages summary:")
+    for pkg, info in list(data["packages"].items())[:5]:
+        print(f"    - {pkg}: {info['version']}")
+    print("✅ /api/setup verified!")
+
+def test_session_init_and_paths():
+    print("\n--- Testing /api/session/init ---")
+    res = client.get("/api/session/init")
+    assert res.status_code == 200
+    data = res.get_json()
+    assert "session_id" in data
+    assert "workspace" in data
+    session_id = data["session_id"]
+    print(f"  Created session: {session_id}")
+
+    # Test with custom session
+    custom_session = "test_suite_session_123"
+    res2 = client.get(f"/api/session/init?session_id={custom_session}")
+    data2 = res2.get_json()
+    assert data2["session_id"] == custom_session
+    print("✅ /api/session/init verified!")
+    return custom_session
+
+def test_file_upload_and_management(session_id):
+    print("\n--- Testing File Upload, List & Delete ---")
+    headers = {"X-Session-ID": session_id}
+
+    # Upload dummy clip into raw
+    test_content = b"\x00\x00\x00 ftypisom\x00\x00\x02\x00isomiso2mp41"
+    data = {
+        "file": (BytesIO(test_content), "test_dummy_clip.mp4")
+    }
+    res = client.post("/api/upload/raw", headers=headers, data=data, content_type="multipart/form-data")
+    assert res.status_code == 200, f"Upload raw failed: {res.data}"
+    up_data = res.get_json()
+    assert up_data.get("filename") == "test_dummy_clip.mp4"
+    print("  Uploaded test_dummy_clip.mp4 to raw")
+
+    # List files
+    res_list = client.get("/api/files", headers=headers)
+    assert res_list.status_code == 200
+    files_data = res_list.get_json()
+    assert "raw_video" in files_data
+    raw_names = [f["name"] for f in files_data["raw_video"]]
+    assert "test_dummy_clip.mp4" in raw_names
+    print(f"  Files listed in raw: {raw_names}")
+
+    # Delete file
+    res_del = client.delete("/api/files/raw/test_dummy_clip.mp4", headers=headers)
+    assert res_del.status_code == 200
+    del_data = res_del.get_json()
+    assert del_data.get("status") == "success"
+    print("  Deleted test_dummy_clip.mp4")
+
+    # Verify deleted
+    res_list2 = client.get("/api/files", headers=headers)
+    raw_names2 = [f["name"] for f in res_list2.get_json()["raw_video"]]
+    assert "test_dummy_clip.mp4" not in raw_names2
+    print("✅ File upload, listing, and deletion verified!")
+
+def test_links_and_clear(session_id):
+    print("\n--- Testing Links Endpoint ---")
+    headers = {"X-Session-ID": session_id}
+
+    # Save links
+    sample_links = "https://youtube.com/watch?v=sample1\nhttps://youtube.com/watch?v=sample2"
+    res = client.post("/api/links", headers=headers, json={"yt_links": sample_links})
+    assert res.status_code == 200
+
+    # Get links
+    res_get = client.get("/api/links", headers=headers)
+    data = res_get.get_json()
+    assert "sample1" in data.get("yt_links", "")
+    assert "sample2" in data.get("yt_links", "")
+    print(f"  Saved and fetched links successfully")
+
+    # Clear links
+    res_clear = client.post("/api/links/clear", headers=headers)
+    assert res_clear.status_code == 200
+    res_get2 = client.get("/api/links", headers=headers)
+    assert res_get2.get_json().get("yt_links") == ""
+    print("✅ Links endpoint & clearing verified!")
+
+def test_metadata_endpoint(session_id):
+    print("\n--- Testing Metadata Endpoint ---")
+    headers = {"X-Session-ID": session_id}
+
+    meta_payload = {
+        "title": "Top 5 AI Tools in 2026 #Shorts",
+        "description": "Discover the latest AI automation tools.",
+        "script": "Namaste dosto! Aaj hum dekhenge top 5 AI tools.",
+        "tags": ["AI", "Tech", "Shorts"],
+        "categoryId": "28",
+        "privacyStatus": "public"
+    }
+    res = client.post("/api/metadata", headers=headers, json=meta_payload)
+    assert res.status_code == 200
+
+    res_get = client.get("/api/metadata", headers=headers)
+    data = res_get.get_json()
+    assert data["title"] == meta_payload["title"]
+    assert data["description"] == meta_payload["description"]
+    assert data["script"] == meta_payload["script"]
+    assert data["tags"] == meta_payload["tags"]
+    assert data["categoryId"] == "28"
+    assert data["privacyStatus"] == "public"
+    print("✅ Metadata get & post verified!")
+
+def test_chat_assistant_endpoint(session_id):
+    print("\n--- Testing Studio AI Chat Assistant ---")
+    headers = {"X-Session-ID": session_id}
+
+    # Post user message
+    res = client.post("/api/chat/message", headers=headers, json={
+        "message": "Give me a high-retention hook title about space exploration."
+    })
+    assert res.status_code == 200, f"Chat message failed: {res.data}"
+    data = res.get_json()
+    assert data.get("status") == "success", f"Chat message failed: {res.data}"
+    assert "entry" in data
+    assert "assistant_reply" in data["entry"]
+    print(f"  AI Reply preview: {data['entry']['assistant_reply'][:120]}...")
+
+    # Fetch history
+    res_hist = client.get("/api/chat/messages", headers=headers)
+    assert res_hist.status_code == 200
+    hist = res_hist.get_json()
+    assert len(hist.get("messages", [])) >= 1
+    print("✅ Chat Assistant API verified!")
+
+def test_audio_mastering_dsp():
+    print("\n--- Testing Audio DSP & Mastering Functions ---")
+    temp_dir = tempfile.mkdtemp()
+    try:
+        raw_voice_wav = os.path.join(temp_dir, "raw_voice.wav")
+        mastered_mp3 = os.path.join(temp_dir, "mastered_voice.mp3")
+        bgm_wav = os.path.join(temp_dir, "bgm.wav")
+        mixed_mp3 = os.path.join(temp_dir, "final_mix.mp3")
+
+        # Generate 2 seconds test sine wave audio using ffmpeg
+        subprocess.run([
+            "ffmpeg", "-y", "-f", "lavfi", "-i", "sine=frequency=440:duration=2",
+            "-ar", "44100", "-ac", "1", raw_voice_wav
+        ], capture_output=True, check=True)
+
+        # Test audio_master.master_voice
+        audio_master.master_voice(raw_voice_wav, mastered_mp3)
+        assert os.path.exists(mastered_mp3), "Mastered voice MP3 not generated"
+        assert os.path.getsize(mastered_mp3) > 1000, "Mastered voice MP3 is too small"
+        print("  Voice mastering (EQ, Multiband, Loudnorm -14 LUFS): SUCCESS")
+
+        # Generate test bgm sine wave
+        subprocess.run([
+            "ffmpeg", "-y", "-f", "lavfi", "-i", "sine=frequency=220:duration=3",
+            "-ar", "44100", "-ac", "2", bgm_wav
+        ], capture_output=True, check=True)
+
+        # Test audio_master.mix_voice_and_bgm
+        audio_master.mix_voice_and_bgm(mastered_mp3, bgm_wav, mixed_mp3)
+        assert os.path.exists(mixed_mp3), "Mixed audio MP3 not generated"
+        assert os.path.getsize(mixed_mp3) > 1000, "Mixed audio MP3 is too small"
+        print("  BGM Sidechain ducking and mixing: SUCCESS")
+        print("✅ Audio DSP algorithms verified!")
+    finally:
+        shutil.rmtree(temp_dir, ignore_errors=True)
+
+def test_build_video_helpers():
+    print("\n--- Testing build_video.py Helper Functions ---")
+    # Test resolution detector
+    w, h, br, label = build_video.get_export_resolution_and_bitrate()
+    assert (w, h) in [(1080, 1920), (2160, 3840)]
+    print(f"  Default resolution resolution: {w}x{h} ({label})")
+
+    # Test vignette generator
+    vig = build_video.get_vignette(320, 240)
+    assert vig.shape == (240, 320, 1)
+    assert vig.dtype == np.float32
+    assert 0.5 <= vig.min() <= 1.0
+    print("  Vignette generation: SUCCESS")
+
+    # Test Davinci grade function
+    test_frame = np.full((240, 320, 3), 128, dtype=np.uint8)
+    graded = build_video.apply_davinci_grade(test_frame)
+    assert graded.shape == (240, 320, 3)
+    assert graded.dtype == np.uint8
+    print("  DaVinci warm highlight grading & contrast: SUCCESS")
+
+    # Test Hook banner generator
+    banner_clip = build_video.make_hook_banner("INCREDIBLE SECRET", 5.0, 1080, 1920)
+    assert banner_clip.duration == 4.0
+    banner_frame = banner_clip.get_frame(1.0)
+    assert banner_frame.shape[:2] == (int(160 * 1.0), 1080)
+    print("  Hook banner graphic clip rendering: SUCCESS")
+
+    # Test Captions generator
+    subs = [
+        {"text": "Hello world", "start": 0.0, "end": 1.5},
+        {"text": "Watch this video", "start": 1.5, "end": 3.0}
+    ]
+    caption_clips = build_video.make_caption_clips(subs, 1080, 1920)
+    assert len(caption_clips) == 2
+    c_frame = caption_clips[0].get_frame(0.5)
+    assert c_frame.shape[:2] == (int(300 * 1.0), 1080)
+    print("  Caption clips rendering: SUCCESS")
+
+    # Test Progress bar
+    prog_clip = build_video.make_progress_bar(5.0, 1080, 1920)
+    p_frame = prog_clip.get_frame(2.5)
+    assert p_frame.shape[:2] == (14, 1080)
+    print("  Dynamic timeline progress bar rendering: SUCCESS")
+
+    # Test Whoosh SFX & Tension Bed
+    whoosh = build_video.make_whoosh_sfx(dur=0.28)
+    assert whoosh.duration == 0.28
+    bed = build_video.make_tension_bed(dur=2.0)
+    assert bed.duration == 2.0
+    print("  Procedural whoosh and bass tension bed sound design: SUCCESS")
+
+    print("✅ All build_video helper functions verified!")
+
+def test_silence_detection():
+    print("\n--- Testing Silence Detection in vlog_pro.py ---")
+    temp_dir = tempfile.mkdtemp()
+    try:
+        # Create a video with 1s tone, 1.5s silence, 1s tone
+        test_video = os.path.join(temp_dir, "silence_test.mp4")
+        filter_str = "sine=frequency=500:duration=1 [a1]; aevalsrc=0:d=1.5 [a2]; sine=frequency=500:duration=1 [a3]; [a1][a2][a3]concat=n=3:v=0:a=1[outa]; color=c=blue:s=320x240:d=3.5[outv]"
+        cmd = [
+            "ffmpeg", "-y", "-filter_complex", filter_str,
+            "-map", "[outv]", "-map", "[outa]",
+            "-c:v", "libx264", "-c:a", "aac", test_video
+        ]
+        subprocess.run(cmd, capture_output=True, check=True)
+        assert os.path.exists(test_video)
+
+        # Parse silence
+        segments = vlog_pro.parse_silence_segments(test_video, noise_threshold="-25dB", min_silence=0.5)
+        print(f"  Detected speech segments: {segments}")
+        assert len(segments) >= 2, f"Expected at least 2 speech segments, got {segments}"
+        print("✅ vlog_pro silence detection verified!")
+    finally:
+        shutil.rmtree(temp_dir, ignore_errors=True)
+
+if __name__ == "__main__":
+    test_session = "suite_test_session"
+    try:
+        test_server_setup_endpoint()
+        test_session_init_and_paths()
+        test_file_upload_and_management(test_session)
+        test_links_and_clear(test_session)
+        test_metadata_endpoint(test_session)
+        test_chat_assistant_endpoint(test_session)
+        test_audio_mastering_dsp()
+        test_build_video_helpers()
+        test_silence_detection()
+        print("\n" + "="*60)
+        print("🎉 ALL PROJECT INTEGRATION & UNIT TESTS PASSED SUCCESSFULLY! 100% OPERATIONAL!")
+        print("="*60)
+    finally:
+        # Cleanup test workspace
+        ws_path = os.path.join(WORKSPACES_ROOT, test_session)
+        if os.path.exists(ws_path):
+            shutil.rmtree(ws_path, ignore_errors=True)

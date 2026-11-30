@@ -98,11 +98,11 @@ def test_index_serving():
     res = client.get("/")
     assert res.status_code == 200
     html = res.data.decode("utf-8")
-    assert "AI VIDEO STUDIO" in html
-    assert "Input Folders (Click a folder to view & add files)" in html
+    assert "VIDEO AUTOMATION" in html or "AI Video Studio" in html
+    assert "Choose Platform & Automation Mode" in html
     assert "CURRENT_SESSION" in html
-    assert "switchFolder" in html
-    print("✅ index.html serves cleanly with new folder-first UI!")
+    assert "switchMediaTab" in html
+    print("✅ index.html serves cleanly with modern studio UI!")
 
 if __name__ == "__main__":
     try:
