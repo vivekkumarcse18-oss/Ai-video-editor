@@ -119,7 +119,7 @@ def run_autopilot():
         raw_ai = os.path.join(AUDIO_DIR, "raw_ai.mp3")
         script_text = (meta.get("script") or "").strip()
         if not script_text:
-            script_text = "Dosto, kya aapko pata hai duniya ke 3 sabse ajeeb secrets? Number ek, is video ko dhyan se dekho aur channel ko follow zaroor karo!"
+            raise ValueError("No voiceover script provided! Please paste your script in the Voice & Script tab or upload your own voiceover.")
         asyncio.run(generate_ai_voice(script_text, raw_ai, subs_out))
         master_voice(raw_ai, audio_out)
 

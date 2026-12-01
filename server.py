@@ -42,21 +42,16 @@ def get_session_info():
 
             meta_path = os.path.join(ws_dir, "metadata.json")
             if not os.path.exists(meta_path):
-                root_meta = os.path.join(BASE_DIR, "metadata.json")
-                if os.path.exists(root_meta):
-                    try:
-                        shutil.copy2(root_meta, meta_path)
-                    except Exception:
-                        pass
-                if not os.path.exists(meta_path):
-                    with open(meta_path, "w", encoding="utf-8") as mf:
-                        json.dump({
-                            "title": "My Awesome Video",
-                            "description": "Created with AI Video Studio",
-                            "tags": ["shorts", "viral"],
-                            "script": "",
-                            "prompts": []
-                        }, mf, indent=2)
+                with open(meta_path, "w", encoding="utf-8") as mf:
+                    json.dump({
+                        "title": "",
+                        "description": "",
+                        "tags": [],
+                        "categoryId": "22",
+                        "privacyStatus": "public",
+                        "script": "",
+                        "prompts": []
+                    }, mf, indent=2)
 
             # Touch workspace to keep mtime fresh
             try:
@@ -669,9 +664,11 @@ def handle_metadata():
         except Exception as e:
             return jsonify({"error": f"Error reading metadata.json: {str(e)}"}), 500
     return jsonify({
-        "title": "My Awesome Video",
-        "description": "Created with AI Video Studio",
-        "tags": ["shorts", "viral"],
+        "title": "",
+        "description": "",
+        "tags": [],
+        "categoryId": "22",
+        "privacyStatus": "public",
         "script": "",
         "prompts": []
     })

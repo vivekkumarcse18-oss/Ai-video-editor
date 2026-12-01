@@ -283,7 +283,8 @@ if __name__ == "__main__":
         print("🎉 ALL PROJECT INTEGRATION & UNIT TESTS PASSED SUCCESSFULLY! 100% OPERATIONAL!")
         print("="*60)
     finally:
-        # Cleanup test workspace
-        ws_path = os.path.join(WORKSPACES_ROOT, test_session)
-        if os.path.exists(ws_path):
-            shutil.rmtree(ws_path, ignore_errors=True)
+        # Cleanup test workspaces
+        for tid in [test_session, "test_suite_session_123"]:
+            ws_path = os.path.join(WORKSPACES_ROOT, tid)
+            if os.path.exists(ws_path):
+                shutil.rmtree(ws_path, ignore_errors=True)
