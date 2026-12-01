@@ -315,11 +315,11 @@ def render_cuts_with_ffmpeg(cut_specs, audio_path, out_path, total_dur, target_w
 
         grade_filter = ""
         if grade_mode == "cinematic":
-            grade_filter = ",eq=contrast=1.10:brightness=0.01:saturation=1.18,vignette=PI/5"
+            grade_filter = ",eq=contrast=1.10:brightness=0.01:saturation=1.18"
         elif grade_mode == "vivid":
-            grade_filter = ",eq=contrast=1.18:saturation=1.35,vignette=PI/6"
+            grade_filter = ",eq=contrast=1.18:saturation=1.35"
         elif grade_mode == "dark":
-            grade_filter = ",eq=contrast=1.12:brightness=-0.05:saturation=0.90,vignette=PI/4"
+            grade_filter = ",eq=contrast=1.14:brightness=-0.06:saturation=0.90"
 
         in_idx = 0
         for i, (clip_path, start_t, cut_dur) in enumerate(cut_specs):
@@ -410,6 +410,9 @@ def render_cuts_with_ffmpeg(cut_specs, audio_path, out_path, total_dur, target_w
         fc_str = ";".join(fc_parts)
 
         os.makedirs(os.path.dirname(out_path), exist_ok=True)
+        crf_val = "20" if target_w >= 2160 else "22"
+        max_rate = "25000k" if target_w >= 2160 else "8000k"
+        buf_sz = "50000k" if target_w >= 2160 else "16000k"
         cmd = [
             "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
             *inputs,
@@ -417,10 +420,11 @@ def render_cuts_with_ffmpeg(cut_specs, audio_path, out_path, total_dur, target_w
             "-map", f"[{cur_v}]",
             "-map", f"{aud_idx}:a",
             "-c:v", "libx264", "-preset", "veryfast",
-            "-b:v", bitrate, "-maxrate", bitrate,
+            "-crf", crf_val, "-maxrate", max_rate, "-bufsize", buf_sz,
             "-pix_fmt", "yuv420p", "-r", "30",
             "-c:a", "aac", "-b:a", "192k",
             "-t", f"{total_dur:.3f}",
+            "-threads", "0",
             "-movflags", "+faststart",
             out_path
         ]

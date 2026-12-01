@@ -127,16 +127,6 @@ def build_insta_reel():
 
     music_path = get_insta_audio(ref_vid)
     bgm = AudioFileClip(music_path)
-    total_dur = min(bgm.duration, ref_dur if ref_vid else 30.0)
-    bgm = bgm.subclip(0, total_dur)
-    if not cfg.get("bgm_enabled", True):
-        bgm = bgm.volumex(0.0)
-    else:
-        vol_scale = float(cfg.get("bgm_volume", 0.12)) / 0.12
-        bgm = bgm.volumex(max(0.15, min(1.5, vol_scale)))
-
-    grade_mode = cfg.get("color_grade", "cinematic")
-    zoom_punch = cfg.get("zoom_punch", True)
 
     raws = sorted([
         f for f in glob.glob(os.path.join(RAW_DIR, "*.*"))
@@ -170,6 +160,24 @@ def build_insta_reel():
 
     if not raws:
         raise FileNotFoundError("Raw video clips missing. Kripya pehle apni video clip (.mp4) upload karein!")
+
+    is_synth_fallback = os.path.basename(music_path) == "rhythm_beat.mp3"
+    if not ref_vid and is_synth_fallback:
+        total_raw_dur = sum(probe_video_duration(r) for r in raws)
+        target_len = min(18.0, max(5.0, total_raw_dur))
+    else:
+        target_len = ref_dur if ref_vid else 25.0
+
+    total_dur = min(bgm.duration, target_len)
+    bgm = bgm.subclip(0, total_dur)
+    if not cfg.get("bgm_enabled", True):
+        bgm = bgm.volumex(0.0)
+    else:
+        vol_scale = float(cfg.get("bgm_volume", 0.12)) / 0.12
+        bgm = bgm.volumex(max(0.15, min(1.5, vol_scale)))
+
+    grade_mode = cfg.get("color_grade", "cinematic")
+    zoom_punch = cfg.get("zoom_punch", True)
 
     print(f"3. Auto-editing {len(raws)} clips matching reference pacing ({cut_speed}s cuts) at {target_w}x{target_h}...")
     cut_specs = []
