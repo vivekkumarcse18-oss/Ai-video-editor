@@ -267,6 +267,49 @@ def test_silence_detection():
     finally:
         shutil.rmtree(temp_dir, ignore_errors=True)
 
+def test_exports_preview_and_download(session_id):
+    print("\n--- Testing Export Listing, Video Preview Streaming & Download ---")
+    headers = {"X-Session-ID": session_id}
+    ws_dir = os.path.join(WORKSPACES_ROOT, session_id)
+    export_dir = os.path.join(ws_dir, "Export")
+    os.makedirs(export_dir, exist_ok=True)
+
+    # Missing download should return 404 JSON cleanly
+    r_missing = client.get("/api/download/final_video.mp4", headers=headers)
+    assert r_missing.status_code == 404
+
+    # Create a small valid MP4 in Export/
+    out_mp4 = os.path.join(export_dir, "pro_self_video.mp4")
+    subprocess.run([
+        "ffmpeg", "-y", "-f", "lavfi", "-i", "color=c=red:s=320x240:d=1",
+        "-c:v", "libx264", "-pix_fmt", "yuv420p", out_mp4
+    ], capture_output=True, check=True)
+    file_size = os.path.getsize(out_mp4)
+    assert file_size > 0
+
+    # Check /api/exports structure
+    r_exp = client.get("/api/exports", headers=headers)
+    assert r_exp.status_code == 200
+    exp_data = r_exp.get_json()
+    assert "exports" in exp_data and isinstance(exp_data["exports"], list)
+    pro_entry = [x for x in exp_data["exports"] if x["name"] == "pro_self_video.mp4"][0]
+    assert pro_entry["exists"] is True
+
+    # Check /api/video/<filename> partial streaming with oversized Range clamping
+    r_vid = client.get("/api/video/pro_self_video.mp4", headers={**headers, "Range": "bytes=0-99999999"})
+    assert r_vid.status_code == 206
+    assert r_vid.headers.get("Content-Range") == f"bytes 0-{file_size - 1}/{file_size}"
+    assert len(r_vid.data) == file_size
+
+    # Check HEAD and GET on /api/download/ (including final_video.mp4 fallback)
+    r_head = client.head("/api/download/final_video.mp4", headers=headers)
+    assert r_head.status_code == 200
+    r_dl = client.get("/api/download/pro_self_video.mp4", headers=headers)
+    assert r_dl.status_code == 200
+    assert "attachment" in (r_dl.headers.get("Content-Disposition") or "")
+    assert len(r_dl.data) == file_size
+    print("✅ Export listing, Range preview streaming, and download verified!")
+
 if __name__ == "__main__":
     test_session = "suite_test_session"
     try:
@@ -279,6 +322,7 @@ if __name__ == "__main__":
         test_audio_mastering_dsp()
         test_build_video_helpers()
         test_silence_detection()
+        test_exports_preview_and_download(test_session)
         print("\n" + "="*60)
         print("🎉 ALL PROJECT INTEGRATION & UNIT TESTS PASSED SUCCESSFULLY! 100% OPERATIONAL!")
         print("="*60)

@@ -94,7 +94,8 @@ class MultiSessionQueueManager:
                 "logs": [],
                 "subscribers": [],
                 "start_time": 0,
-                "quality": "auto"
+                "quality": "auto",
+                "error_message": ""
             }
         return self.sessions[session_id]
 
@@ -156,6 +157,7 @@ class MultiSessionQueueManager:
             state["script"] = script_name
             state["quality"] = quality
             state["start_time"] = time.time()
+            state["error_message"] = ""
             state["logs"].clear()
             self.waiting_queue.append(session_id)
             queue_pos = len(self.waiting_queue)
@@ -206,11 +208,14 @@ class MultiSessionQueueManager:
                 with self.lock:
                     state["process"] = proc
 
+                last_err_line = ""
                 for line in iter(proc.stdout.readline, ''):
                     if not line:
                         break
                     clean_line = line.rstrip()
                     if clean_line:
+                        if any(tok in clean_line.lower() for tok in ["error", "exception", "filenotfound", "valueerror", "runtimeerror", "traceback"]):
+                            last_err_line = clean_line
                         self.broadcast(session_id, {
                             "type": "log",
                             "engine": engine_name,
@@ -220,8 +225,13 @@ class MultiSessionQueueManager:
 
                 proc.stdout.close()
                 rc = proc.wait()
+                if rc != 0 and last_err_line:
+                    with self.lock:
+                        state["error_message"] = last_err_line
             except Exception as e:
                 rc = -1
+                with self.lock:
+                    state["error_message"] = str(e)
                 self.broadcast(session_id, {
                     "type": "error",
                     "engine": engine_name,
@@ -232,9 +242,10 @@ class MultiSessionQueueManager:
                 with self.lock:
                     state["process"] = None
                     state["status"] = "done" if rc == 0 else "error"
+                    err_msg = state.get("error_message", "")
                     self.active_workers_count = max(0, self.active_workers_count - 1)
 
-                status_msg = "✅ Completed successfully!" if rc == 0 else f"❌ Process terminated with exit code {rc}"
+                status_msg = "✅ Completed successfully!" if rc == 0 else (err_msg or f"❌ Process terminated with exit code {rc}")
                 self.broadcast(session_id, {
                     "type": "complete",
                     "success": (rc == 0),
@@ -308,7 +319,8 @@ class MultiSessionQueueManager:
                     "queue_position": -1,
                     "uptime": 0,
                     "active_workers": self.active_workers_count,
-                    "max_workers": self.max_workers
+                    "max_workers": self.max_workers,
+                    "error_message": ""
                 }
             is_running = state["status"] in ["queued", "running"]
             q_pos = self.waiting_queue.index(session_id) + 1 if session_id in self.waiting_queue else (0 if state["status"] == "running" else -1)
@@ -320,7 +332,8 @@ class MultiSessionQueueManager:
                 "queue_position": q_pos,
                 "uptime": uptime,
                 "active_workers": self.active_workers_count,
-                "max_workers": self.max_workers
+                "max_workers": self.max_workers,
+                "error_message": state.get("error_message", "")
             }
 
 queue_manager = MultiSessionQueueManager(max_workers=3)
@@ -356,19 +369,29 @@ def send_file_partial(file_path):
         return jsonify({"error": "File not found"}), 404
 
     size = os.path.getsize(file_path)
+    if size <= 0:
+        return jsonify({"error": "Video file is empty"}), 404
+
     range_header = request.headers.get('Range', None)
 
     if not range_header:
-        return send_file(file_path, mimetype='video/mp4', as_attachment=False)
+        resp = send_file(file_path, mimetype='video/mp4', as_attachment=False)
+        resp.headers['Accept-Ranges'] = 'bytes'
+        resp.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
+        return resp
 
     byte_range = re.search(r'bytes=(\d+)-(\d*)', range_header)
     if not byte_range:
-        return send_file(file_path, mimetype='video/mp4')
+        resp = send_file(file_path, mimetype='video/mp4', as_attachment=False)
+        resp.headers['Accept-Ranges'] = 'bytes'
+        resp.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
+        return resp
 
     start = int(byte_range.group(1))
     end = int(byte_range.group(2)) if byte_range.group(2) else size - 1
+    end = min(end, size - 1)
 
-    if start >= size:
+    if start >= size or end < start:
         return Response("Requested range not satisfiable", status=416, headers={'Content-Range': f'bytes */{size}'})
 
     length = end - start + 1
@@ -390,6 +413,7 @@ def send_file_partial(file_path):
     response.headers['Content-Range'] = f'bytes {start}-{end}/{size}'
     response.headers['Accept-Ranges'] = 'bytes'
     response.headers['Content-Length'] = str(length)
+    response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
     return response
 
 # --- API Endpoints ---
@@ -841,9 +865,20 @@ def download_export(filename):
     paths = get_workspace_paths(ws_dir)
     clean_name = os.path.basename(filename)
     file_path = os.path.join(paths["export"], clean_name)
-    if os.path.exists(file_path):
-        return send_file(file_path, as_attachment=True, download_name=clean_name)
-    return jsonify({"error": "File not found"}), 404
+
+    if not os.path.exists(file_path) and clean_name == "final_video.mp4":
+        for fallback_name in ["pro_self_video.mp4", "insta_reel.mp4", "final_reel.mp4"]:
+            cand = os.path.join(paths["export"], fallback_name)
+            if os.path.exists(cand) and os.path.getsize(cand) > 0:
+                file_path = cand
+                clean_name = fallback_name
+                break
+
+    if os.path.exists(file_path) and os.path.getsize(file_path) > 0:
+        resp = send_file(file_path, mimetype="video/mp4", as_attachment=True, download_name=clean_name)
+        resp.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+        return resp
+    return jsonify({"error": "Rendered video file not found. Please generate a video first."}), 404
 
 # --- NLE Timeline & Reference Video Streaming Endpoints ---
 @app.route("/api/reference/video", methods=["GET"])

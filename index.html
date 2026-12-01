@@ -789,8 +789,53 @@
     .video-viewport-matte video {
       width: 100%;
       height: 100%;
-      object-fit: cover;
+      object-fit: contain;
+      background: #090d16;
       display: block;
+    }
+
+    .player-empty-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      color: #cbd5e1;
+      background: radial-gradient(circle at center, rgba(30, 41, 59, 0.85) 0%, rgba(9, 13, 22, 0.96) 100%);
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .player-empty-overlay.hidden {
+      display: none;
+    }
+
+    .player-empty-icon {
+      font-size: 36px;
+      margin-bottom: 10px;
+      opacity: 0.9;
+    }
+
+    .player-empty-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #f8fafc;
+      margin-bottom: 6px;
+    }
+
+    .player-empty-sub {
+      font-size: 11.5px;
+      color: #94a3b8;
+      line-height: 1.5;
+    }
+
+    .btn-download-main.disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+      box-shadow: none;
     }
 
     .safe-zone-overlay {
@@ -1329,7 +1374,7 @@
             Aapka video successfully ban kar ready ho gaya hai. Aap ise seedhe download kar sakte hain ya player me dekh sakte hain!
           </div>
           <div style="display:flex; gap:10px; margin-top:16px; width:100%;">
-            <a class="btn btn-success" id="btnCompleteDownload" href="#" download style="flex:1; padding:12px; font-weight:700;">
+            <a class="btn btn-success" id="btnCompleteDownload" href="#" download onclick="return handleDownloadClick(event)" style="flex:1; padding:12px; font-weight:700;">
               ⬇️ Download MP4
             </a>
             <button class="btn" onclick="resetToGenerateNew()" style="flex:1; padding:12px;">
@@ -1376,9 +1421,14 @@
 
         <!-- 9:16 Cinema Matte Viewport -->
         <div class="video-viewport-matte" id="videoMatteContainer">
-          <video id="studioMainPlayer" playsinline controls preload="metadata">
+          <video id="studioMainPlayer" playsinline controls preload="auto">
             Your browser does not support HTML5 video.
           </video>
+          <div class="player-empty-overlay" id="playerEmptyOverlay">
+            <div class="player-empty-icon">🎬</div>
+            <div class="player-empty-title">Video Preview Play Area</div>
+            <div class="player-empty-sub" id="playerEmptySub">Edit a video to preview and watch it here before downloading.</div>
+          </div>
           <div class="safe-zone-overlay" id="safeZoneOverlay">
             <span class="safe-zone-badge">9:16 SAFE ZONE</span>
           </div>
@@ -1390,11 +1440,11 @@
             <button class="btn btn-sm" onclick="toggleSafeZoneGuide()" title="Toggle Safe-Zone overlay guides">
               🔲 Safe-Zone Guide
             </button>
-            <span id="playerActiveLabel" style="font-size:11.5px; color:var(--text-muted); font-family:var(--font-mono);">final_video.mp4</span>
+            <span id="playerActiveLabel" style="font-size:11.5px; color:var(--text-muted); font-family:var(--font-mono);">No video loaded</span>
           </div>
 
           <!-- Big Download Button -->
-          <a class="btn-download-main" id="btnDownloadMain" href="#" download>
+          <a class="btn-download-main disabled" id="btnDownloadMain" href="#" download onclick="return handleDownloadClick(event)">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
             <span>⬇️ DOWNLOAD MP4 VIDEO</span>
           </a>
@@ -1511,10 +1561,12 @@
     // --- 1. Session & State Management ---
     let CURRENT_SESSION = localStorage.getItem("studio_session_id") || "";
     let ACTIVE_ENGINE = "auto_pilot"; // auto_pilot, vlog_pro, insta_reel
-    let ACTIVE_VIDEO = "final_video.mp4";
+    let ACTIVE_VIDEO = "";
+    let HAS_RENDERED_VIDEO = false;
     let ACTIVE_SOURCE = "output"; // output vs reference
     let IS_JOB_RUNNING = false;
     let SSE_EVENT_SOURCE = null;
+    let STATUS_POLL_TIMER = null;
 
     function getSessionHeaders() {
       return { "X-Session-ID": CURRENT_SESSION };
@@ -1789,15 +1841,109 @@
 
     // --- 4. Video Player & Downloads ---
     const studioVideo = document.getElementById("studioMainPlayer");
+    const playerEmptyOverlay = document.getElementById("playerEmptyOverlay");
+    const playerEmptySub = document.getElementById("playerEmptySub");
 
-    function loadVideoPlayer(filename) {
-      ACTIVE_VIDEO = filename;
-      studioVideo.src = `/api/video/${filename}?session_id=${CURRENT_SESSION}&t=${Date.now()}`;
-      document.getElementById("playerActiveLabel").innerText = filename;
-      const dlBtn = document.getElementById("btnDownloadMain");
-      dlBtn.href = `/api/download/${filename}?session_id=${CURRENT_SESSION}`;
-      dlBtn.download = filename;
+    studioVideo.addEventListener("loadeddata", () => {
+      if (playerEmptyOverlay) playerEmptyOverlay.classList.add("hidden");
+    });
+
+    studioVideo.addEventListener("error", () => {
+      if (ACTIVE_SOURCE === "reference") {
+        if (playerEmptyOverlay) playerEmptyOverlay.classList.remove("hidden");
+        if (playerEmptySub) playerEmptySub.innerText = "No reference video available for this session yet.";
+      } else if (!HAS_RENDERED_VIDEO) {
+        clearVideoPlayer("Edit a video to preview and watch it here before downloading.");
+      }
+    });
+
+    function setDownloadButtons(filename) {
+      const mainBtn = document.getElementById("btnDownloadMain");
+      const completeBtn = document.getElementById("btnCompleteDownload");
+      if (filename && HAS_RENDERED_VIDEO) {
+        const dlUrl = `/api/download/${encodeURIComponent(filename)}?session_id=${encodeURIComponent(CURRENT_SESSION)}&t=${Date.now()}`;
+        if (mainBtn) {
+          mainBtn.href = dlUrl;
+          mainBtn.download = filename;
+          mainBtn.classList.remove("disabled");
+        }
+        if (completeBtn) {
+          completeBtn.href = dlUrl;
+          completeBtn.download = filename;
+        }
+      } else {
+        if (mainBtn) {
+          mainBtn.href = "#";
+          mainBtn.removeAttribute("download");
+          mainBtn.classList.add("disabled");
+        }
+        if (completeBtn) {
+          completeBtn.href = "#";
+          completeBtn.removeAttribute("download");
+        }
+      }
+    }
+
+    function clearVideoPlayer(msg) {
+      ACTIVE_VIDEO = "";
+      HAS_RENDERED_VIDEO = false;
+      studioVideo.pause();
+      studioVideo.removeAttribute("src");
       studioVideo.load();
+      document.getElementById("playerActiveLabel").innerText = "No video loaded";
+      if (playerEmptyOverlay) playerEmptyOverlay.classList.remove("hidden");
+      if (playerEmptySub && msg) playerEmptySub.innerText = msg;
+      setDownloadButtons("");
+    }
+
+    function loadVideoPlayer(filename, autoPlay = false) {
+      if (!filename) {
+        clearVideoPlayer("Edit a video to preview and watch it here before downloading.");
+        return;
+      }
+      ACTIVE_VIDEO = filename;
+      HAS_RENDERED_VIDEO = true;
+      ACTIVE_SOURCE = "output";
+      document.getElementById("btnSrcOutput").classList.add("active");
+      document.getElementById("btnSrcRef").classList.remove("active");
+
+      const streamUrl = `/api/video/${encodeURIComponent(filename)}?session_id=${encodeURIComponent(CURRENT_SESSION)}&t=${Date.now()}`;
+      studioVideo.src = streamUrl;
+      document.getElementById("playerActiveLabel").innerText = `${filename} (Preview)`;
+      if (playerEmptyOverlay) playerEmptyOverlay.classList.add("hidden");
+      setDownloadButtons(filename);
+      studioVideo.load();
+      if (autoPlay) {
+        studioVideo.muted = true;
+        studioVideo.play().catch(() => {});
+      }
+    }
+
+    async function handleDownloadClick(event, explicitFile = null) {
+      if (event) event.preventDefault();
+      const targetFile = explicitFile || ACTIVE_VIDEO;
+      if (!targetFile) {
+        showToast("Please edit/generate a video first before downloading.");
+        return false;
+      }
+      const dlUrl = `/api/download/${encodeURIComponent(targetFile)}?session_id=${encodeURIComponent(CURRENT_SESSION)}&t=${Date.now()}`;
+      try {
+        const check = await fetch(dlUrl, { method: "HEAD" });
+        if (!check.ok) {
+          showToast("Video file not ready yet. Please render or refresh exports.");
+          return false;
+        }
+        const a = document.createElement("a");
+        a.href = dlUrl;
+        a.download = targetFile;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        showToast(`Downloading ${targetFile}...`);
+      } catch (e) {
+        showToast(`Download error: ${e.message}`);
+      }
+      return false;
     }
 
     function switchVideoSource(src) {
@@ -1806,11 +1952,15 @@
       document.getElementById("btnSrcRef").classList.toggle("active", src === "reference");
 
       if (src === "reference") {
-        studioVideo.src = `/api/reference/video?session_id=${CURRENT_SESSION}`;
+        studioVideo.src = `/api/reference/video?session_id=${encodeURIComponent(CURRENT_SESSION)}&t=${Date.now()}`;
         document.getElementById("playerActiveLabel").innerText = "ref_sample.mp4 (Reference)";
         studioVideo.load();
       } else {
-        loadVideoPlayer(ACTIVE_VIDEO);
+        if (ACTIVE_VIDEO) {
+          loadVideoPlayer(ACTIVE_VIDEO, false);
+        } else {
+          clearVideoPlayer("Edit a video to preview and watch it here before downloading.");
+        }
       }
     }
 
@@ -1823,12 +1973,18 @@
       const container = document.getElementById("exportHistoryList");
       try {
         const res = await apiFetch("/api/exports");
-        const list = await res.json();
-        const existing = list.filter(x => x.exists);
+        const data = await res.json();
+        const list = Array.isArray(data) ? data : (data.exports || []);
+        const existing = list.filter(x => x.exists).sort((a, b) => {
+          if (a.mtime === b.mtime) {
+            return a.name === "final_video.mp4" ? -1 : (b.name === "final_video.mp4" ? 1 : 0);
+          }
+          return (b.mtime || "").localeCompare(a.mtime || "");
+        });
 
         if (existing.length === 0) {
           container.innerHTML = `<div class="empty-hint">No exported videos yet. Click Generate to build your first video!</div>`;
-          return;
+          return [];
         }
 
         container.innerHTML = "";
@@ -1836,20 +1992,22 @@
           const row = document.createElement("div");
           row.className = "file-item-row";
           row.innerHTML = `
-            <div class="file-name-col" style="cursor:pointer;" onclick="loadVideoPlayer('${exp.name}')">
+            <div class="file-name-col" style="cursor:pointer;" onclick="loadVideoPlayer('${exp.name}', true)">
               <span class="file-badge" style="background:#fee2e2; color:#dc2626;">MP4</span>
               <strong>${exp.name}</strong>
             </div>
             <div class="file-actions-col">
               <span class="file-size-txt">${exp.size_mb} MB</span>
-              <button class="btn btn-sm btn-mode-primary" onclick="loadVideoPlayer('${exp.name}')">Play</button>
-              <a class="btn btn-sm btn-success" href="/api/download/${exp.name}?session_id=${CURRENT_SESSION}" download="${exp.name}">⬇️</a>
+              <button class="btn btn-sm btn-mode-primary" onclick="loadVideoPlayer('${exp.name}', true)">▶ Preview</button>
+              <a class="btn btn-sm btn-success" href="/api/download/${encodeURIComponent(exp.name)}?session_id=${encodeURIComponent(CURRENT_SESSION)}" download="${exp.name}" onclick="return handleDownloadClick(event, '${exp.name}')">⬇️</a>
             </div>
           `;
           container.appendChild(row);
         });
+        return existing;
       } catch (e) {
         container.innerHTML = `<div class="empty-hint">Could not load export history.</div>`;
+        return [];
       }
     }
 
@@ -1895,6 +2053,7 @@
           IS_JOB_RUNNING = true;
           showToast(`Video editing started...`);
           connectLogStream();
+          startStatusPolling();
         } else {
           showToast(`Error: ${data.error}`);
           document.getElementById("boxStateLoading").style.display = "none";
@@ -1936,23 +2095,44 @@
             }
           } else if (data.type === "complete" || data.type === "end") {
             const isSuccess = data.type === "complete" ? Boolean(data.success) : (data.code === 0);
-            handleJobFinished(isSuccess, data.engine);
+            handleJobFinished(isSuccess, data.engine, data.message || "");
           } else if (data.type === "error") {
-            handleJobFinished(false, data.engine);
+            handleJobFinished(false, data.engine, data.line || data.message || "");
           } else if (data.type === "status") {
             if (!data.is_running && IS_JOB_RUNNING) {
-              handleJobFinished(true, data.current_engine);
+              handleJobFinished(data.status === "done", data.current_engine, data.error_message || "");
             }
           }
         } catch (e) {}
       };
 
       SSE_EVENT_SOURCE.onerror = () => {
-        // SSE disconnected or closed
+        // Fallback status polling continues automatically
       };
     }
 
-    function handleJobFinished(success, engine) {
+    function startStatusPolling() {
+      if (STATUS_POLL_TIMER) clearInterval(STATUS_POLL_TIMER);
+      STATUS_POLL_TIMER = setInterval(async () => {
+        if (!IS_JOB_RUNNING) {
+          clearInterval(STATUS_POLL_TIMER);
+          STATUS_POLL_TIMER = null;
+          return;
+        }
+        try {
+          const res = await apiFetch("/api/status");
+          const st = await res.json();
+          if (!st.is_running && (st.status === "done" || st.status === "error")) {
+            handleJobFinished(st.status === "done", st.current_engine, st.error_message || "");
+          }
+        } catch (e) {}
+      }, 2000);
+    }
+
+    async function handleJobFinished(success, engine, errorMsg = "") {
+      if (!IS_JOB_RUNNING && document.getElementById("boxStateLoading").style.display === "none") {
+        return;
+      }
       IS_JOB_RUNNING = false;
       document.getElementById("boxStateLoading").style.display = "none";
 
@@ -1960,21 +2140,28 @@
         SSE_EVENT_SOURCE.close();
         SSE_EVENT_SOURCE = null;
       }
+      if (STATUS_POLL_TIMER) {
+        clearInterval(STATUS_POLL_TIMER);
+        STATUS_POLL_TIMER = null;
+      }
 
       if (success) {
+        const exportsList = await loadExportHistory();
+        const previewFile = (exportsList && exportsList.length > 0) ? exportsList[0].name : "final_video.mp4";
         document.getElementById("boxStateComplete").style.display = "block";
         document.getElementById("boxStateError").style.display = "none";
-        const dlBtn = document.getElementById("btnCompleteDownload");
-        if (dlBtn) dlBtn.href = `/api/download/final_video.mp4?session_id=${CURRENT_SESSION}`;
 
-        showToast("🎉 Video ready!");
-        loadVideoPlayer("final_video.mp4");
-        loadExportHistory();
-        syncAllWorkspaceData();
+        loadVideoPlayer(previewFile, true);
+        await syncAllWorkspaceData();
+        showToast("🎉 Video ready! Previewing in play area before download.");
       } else {
         document.getElementById("boxStateError").style.display = "block";
         document.getElementById("boxStateComplete").style.display = "none";
-        showToast("Generation error. Please check video clips.");
+        const errEl = document.getElementById("txtErrorMessage");
+        if (errEl && errorMsg) {
+          errEl.innerText = errorMsg;
+        }
+        showToast("Generation error. Please check video clips or script.");
       }
     }
 
@@ -2027,6 +2214,7 @@
           document.getElementById("boxStateLoading").style.display = "block";
           document.getElementById("txtCurrentActionText").innerText = "Uploading to YouTube...";
           connectLogStream();
+          startStatusPolling();
         }
       } catch (e) {
         showToast(`Upload failed: ${e.message}`);
@@ -2081,20 +2269,25 @@
 
     // --- 8. Master Sync ---
     async function syncAllWorkspaceData() {
-      await Promise.all([
+      const results = await Promise.all([
         loadWorkspaceFiles(),
         loadSavedLinks(),
         loadMetadata(),
         loadExportHistory()
       ]);
+      return results[3] || [];
     }
 
     // Initialization
     window.addEventListener("DOMContentLoaded", async () => {
       await initSession();
-      await syncAllWorkspaceData();
       selectEngineMode("auto_pilot");
-      loadVideoPlayer("final_video.mp4");
+      const exportsList = await syncAllWorkspaceData();
+      if (exportsList && exportsList.length > 0) {
+        loadVideoPlayer(exportsList[0].name, false);
+      } else {
+        clearVideoPlayer("Edit a video to preview and watch it here before downloading.");
+      }
     });
   </script>
 </body>
