@@ -1805,10 +1805,10 @@
         const res = await apiFetch("/api/files");
         const data = await res.json();
 
-        // 1. Clips List
+        // 1. Clips List (only real video files)
         const clipsContainer = document.getElementById("fileListClips");
         clipsContainer.innerHTML = "";
-        const clips = data.raw_video || [];
+        const clips = (data.raw_video || []).filter(c => /\.(mp4|mov|mkv|webm|avi)$/i.test(c.name));
         document.getElementById("badgeClipCount").innerText = `(${clips.length})`;
         document.getElementById("txtClipCountSummary").innerText = `${clips.length} clip(s)`;
 
@@ -1832,13 +1832,16 @@
           });
         }
 
-        // 2. Audio List
+        // 2. Audio List (only user-uploaded audio files, hide internal .json/.txt)
         const voiceContainer = document.getElementById("fileListVoice");
         const bgmContainer = document.getElementById("fileListBgm");
         voiceContainer.innerHTML = "";
         bgmContainer.innerHTML = "";
 
-        const audioFiles = data.audio || [];
+        const audioFiles = (data.audio || []).filter(a =>
+          /\.(mp3|wav|m4a|aac|ogg)$/i.test(a.name) &&
+          !["raw_ai.mp3", "voiceover.mp3", "rhythm_beat.mp3"].includes(a.name.toLowerCase())
+        );
         audioFiles.forEach(a => {
           const row = document.createElement("div");
           row.className = "file-item-row";

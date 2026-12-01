@@ -619,29 +619,40 @@ def list_files():
     session_id, ws_dir = get_session_info()
     paths = get_workspace_paths(ws_dir)
 
-    def get_dir_files(folder, relative_name):
+    def get_dir_files(folder, relative_name, allowed_exts=None, ignore_names=None):
         res = []
+        ignore_set = {n.lower() for n in (ignore_names or [])}
         if os.path.exists(folder):
             for f in os.listdir(folder):
                 full_path = os.path.join(folder, f)
-                if os.path.isfile(full_path):
-                    st = os.stat(full_path)
-                    res.append({
-                        "name": f,
-                        "relative": f"{relative_name}/{f}",
-                        "size": st.st_size,
-                        "size_mb": round(st.st_size / (1024 * 1024), 2),
-                        "mtime": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(st.st_mtime))
-                    })
+                if not os.path.isfile(full_path):
+                    continue
+                low = f.lower()
+                if low in ignore_set:
+                    continue
+                if allowed_exts and not low.endswith(allowed_exts):
+                    continue
+                st = os.stat(full_path)
+                res.append({
+                    "name": f,
+                    "relative": f"{relative_name}/{f}",
+                    "size": st.st_size,
+                    "size_mb": round(st.st_size / (1024 * 1024), 2),
+                    "mtime": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(st.st_mtime))
+                })
         return res
+
+    video_exts = (".mp4", ".mov", ".mkv", ".webm", ".avi")
+    audio_exts = (".mp3", ".wav", ".m4a", ".aac", ".ogg")
+    internal_audio = {"raw_ai.mp3", "voiceover.mp3", "rhythm_beat.mp3"}
 
     return jsonify({
         "session_id": session_id,
-        "raw_video": get_dir_files(paths["raw"], "Raw video"),
-        "audio": get_dir_files(paths["audio"], "audio"),
-        "references": get_dir_files(paths["ref"], "References"),
-        "export": get_dir_files(paths["export"], "Export"),
-        "videos": get_dir_files(paths["videos"], "videos")
+        "raw_video": get_dir_files(paths["raw"], "Raw video", allowed_exts=video_exts),
+        "audio": get_dir_files(paths["audio"], "audio", allowed_exts=audio_exts, ignore_names=internal_audio),
+        "references": get_dir_files(paths["ref"], "References", allowed_exts=video_exts),
+        "export": get_dir_files(paths["export"], "Export", allowed_exts=video_exts),
+        "videos": get_dir_files(paths["videos"], "videos", allowed_exts=video_exts)
     })
 
 @app.route("/api/files/<folder_key>/<filename>", methods=["DELETE"])
