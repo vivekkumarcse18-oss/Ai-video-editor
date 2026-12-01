@@ -11,6 +11,7 @@ import subprocess
 from concurrent.futures import ThreadPoolExecutor
 from importlib.metadata import version, PackageNotFoundError
 from flask import Flask, request, jsonify, Response, send_file
+from edit_config import load_edit_config, save_edit_config, apply_chat_command, DEFAULT_EDIT_CONFIG
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 WORKSPACES_ROOT = os.path.join(BASE_DIR, "workspaces")
@@ -714,7 +715,8 @@ def execute_engine(engine):
         return jsonify({"error": f"Unknown engine: {engine}"}), 400
 
     payload = request.get_json(silent=True) or {}
-    quality = payload.get("quality", "auto").strip().lower()
+    cfg_quality = load_edit_config(ws_dir).get("quality", "auto")
+    quality = (payload.get("quality") or cfg_quality).strip().lower()
     if quality not in ["auto", "1080p", "4k"]:
         quality = "auto"
 
@@ -1008,44 +1010,44 @@ def get_timeline():
         }
     })
 
-# --- Video Feedback & AI Studio Chat ---
+# --- Video Feedback & AI Director Chat ---
 FEEDBACK_LOG_PATH = os.path.join(BASE_DIR, "user_feedback.json")
 
-def generate_assistant_reply(user_msg, active_vid=""):
-    msg = user_msg.lower()
-    vid_hint = f" regarding '{active_vid}'" if active_vid else ""
-    if any(k in msg for k in ["caption", "sub", "subtitle", "word", "text", "timing"]):
-        return (f"✍️ Caption Feedback Noted{vid_hint}! Timings are generated via Faster-Whisper int8 model. "
-                f"Tip: If captions drift, make sure the voiceover has clear pronunciation and brief natural pauses.")
-    elif any(k in msg for k in ["sound", "audio", "voice", "bgm", "music", "loud", "noise", "volume"]):
-        return (f"🎙️ Audio Feedback Logged{vid_hint}! The studio automatically applies -25dB noise suppression, "
-                f"radio EQ, and 6:1 BGM auto-ducking (-14 LUFS). If BGM feels too prominent, you can upload a milder BGM.")
-    elif any(k in msg for k in ["quality", "blur", "4k", "1080p", "resolution", "pixel"]):
-        return (f"📺 Resolution Guide: You can select '4K Ultra HD (2160x3840 @ 35 Mbps)' in Step 4 before rendering. "
-                f"In 'Auto' mode, if your raw clip is 4K, 4K will be exported automatically!")
-    elif any(k in msg for k in ["slow", "time", "speed", "stuck", "render", "fast"]):
-        return (f"⚡ Render Engine Info: Rendering uses multi-threaded libx264 with CPU threading. "
-                f"1-minute shorts typically take 15-45 seconds depending on effects and caption length.")
-    elif any(k in msg for k in ["cut", "jump", "silence", "vlog"]):
-        return (f"✂️ Jump-Cut Feedback: Vlog Pro automatically slices silences below -30dB with alternating "
-                f"punch-zooms (1.08x) and DaVinci color grading.")
-    else:
-        return (f"✅ Thank you! Your feedback/issue report{vid_hint} has been successfully recorded. "
-                f"Our studio automation pipeline monitors these logs to continuously improve video renders.")
+@app.route("/api/edit-config", methods=["GET", "POST"])
+def handle_edit_config():
+    session_id, ws_dir = get_session_info()
+    if request.method == "POST":
+        data = request.get_json(silent=True) or {}
+        cfg = load_edit_config(ws_dir)
+        for k in DEFAULT_EDIT_CONFIG:
+            if k in data:
+                cfg[k] = data[k]
+        save_edit_config(ws_dir, cfg)
+        return jsonify({"status": "success", "edit_config": cfg, "session_id": session_id})
+    return jsonify({"status": "success", "edit_config": load_edit_config(ws_dir), "session_id": session_id})
+
+@app.route("/api/edit-config/reset", methods=["POST"])
+def reset_edit_config():
+    session_id, ws_dir = get_session_info()
+    cfg = save_edit_config(ws_dir, dict(DEFAULT_EDIT_CONFIG))
+    return jsonify({"status": "success", "edit_config": cfg, "session_id": session_id})
 
 @app.route("/api/chat/message", methods=["POST"])
 def post_chat_message():
     session_id, ws_dir = get_session_info()
+    paths = get_workspace_paths(ws_dir)
     data = request.get_json(silent=True) or {}
     user_text = (data.get("message") or "").strip()
     active_vid = (data.get("video") or "").strip()
-    category = data.get("category", "feedback")
+    category = data.get("category", "command")
 
     if not user_text:
         return jsonify({"error": "Message is empty"}), 400
 
     now_str = time.strftime("%Y-%m-%d %H:%M:%S")
-    bot_reply = generate_assistant_reply(user_text, active_vid)
+    bot_reply, changes, updated_cfg, meta_updated, trigger_render = apply_chat_command(
+        user_text, ws_dir, paths["meta"]
+    )
 
     new_entry = {
         "id": f"msg_{int(time.time()*1000)}",
@@ -1054,6 +1056,7 @@ def post_chat_message():
         "category": category,
         "user_message": user_text,
         "assistant_reply": bot_reply,
+        "applied_changes": changes,
         "timestamp": now_str
     }
 
@@ -1085,6 +1088,10 @@ def post_chat_message():
     return jsonify({
         "status": "success",
         "entry": new_entry,
+        "applied_changes": changes,
+        "edit_config": updated_cfg,
+        "meta_updated": meta_updated,
+        "trigger_render": trigger_render,
         "session_id": session_id
     })
 

@@ -2,6 +2,7 @@ from audio_master import master_voice, mix_voice_and_bgm
 import os, glob, json, shutil, asyncio, subprocess, requests, edge_tts
 from build_video import build_video
 from upload_youtube import upload_video
+from edit_config import load_edit_config
 
 import sys
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -14,8 +15,8 @@ AUDIO_DIR = os.path.join(BASE_DIR, "audio")
 os.makedirs(VIDEOS_DIR, exist_ok=True)
 os.makedirs(RAW_DIR, exist_ok=True)
 
-async def generate_ai_voice(text, audio_out, subs_out):
-    communicate = edge_tts.Communicate(text, "hi-IN-MadhurNeural", rate="+12%", pitch="+2Hz")
+async def generate_ai_voice(text, audio_out, subs_out, rate="+12%"):
+    communicate = edge_tts.Communicate(text, "hi-IN-MadhurNeural", rate=rate, pitch="+2Hz")
     words = []
     with open(audio_out, "wb") as f:
         async for chunk in communicate.stream():
@@ -120,7 +121,8 @@ def run_autopilot():
         script_text = (meta.get("script") or "").strip()
         if not script_text:
             raise ValueError("No voiceover script provided! Please paste your script in the Voice & Script tab or upload your own voiceover.")
-        asyncio.run(generate_ai_voice(script_text, raw_ai, subs_out))
+        cfg = load_edit_config(BASE_DIR)
+        asyncio.run(generate_ai_voice(script_text, raw_ai, subs_out, rate=cfg.get("voice_speed", "+12%")))
         master_voice(raw_ai, audio_out)
 
     links_file = os.path.join(RAW_DIR, "links.txt")

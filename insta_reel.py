@@ -15,6 +15,7 @@ except (ImportError, ModuleNotFoundError):
         from moviepy.video.compositing.concatenate import concatenate_videoclips
 
 from build_video import crop_and_pro_fx, get_export_resolution_and_bitrate
+from edit_config import load_edit_config
 
 import sys
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -108,14 +109,29 @@ def get_insta_audio(ref_vid):
     raise FileNotFoundError("Audio track missing. Kripya apna audio (.mp3) upload karein ya Instagram link dalein.")
 
 def build_insta_reel():
+    cfg = load_edit_config(BASE_DIR)
     target_w, target_h, bitrate, quality_label = get_export_resolution_and_bitrate(RAW_DIR)
     print(f"🎬 Insta Reel Export Mode: {quality_label} -> Canvas: {target_w}x{target_h} @ {bitrate}")
 
     ref_vid, cut_speed, ref_dur = fetch_reference_style()
+    pace = cfg.get("cut_pace", "normal")
+    if pace == "fast":
+        cut_speed = 1.1
+    elif pace == "slow":
+        cut_speed = 3.0
+
     music_path = get_insta_audio(ref_vid)
     bgm = AudioFileClip(music_path)
     total_dur = min(bgm.duration, ref_dur if ref_vid else 30.0)
     bgm = bgm.subclip(0, total_dur)
+    if not cfg.get("bgm_enabled", True):
+        bgm = bgm.volumex(0.0)
+    else:
+        vol_scale = float(cfg.get("bgm_volume", 0.12)) / 0.12
+        bgm = bgm.volumex(max(0.15, min(1.5, vol_scale)))
+
+    grade_mode = cfg.get("color_grade", "cinematic")
+    zoom_punch = cfg.get("zoom_punch", True)
 
     raws = sorted([
         f for f in glob.glob(os.path.join(RAW_DIR, "*.*"))
@@ -141,14 +157,14 @@ def build_insta_reel():
         starts = np.linspace(0, max(0.1, src.duration - per_dur), num_cuts)
         for idx, st in enumerate(starts):
             sub = src.subclip(st, min(st + per_dur, src.duration))
-            v_clips.append(crop_and_pro_fx(sub, idx, target_w, target_h))
+            v_clips.append(crop_and_pro_fx(sub, idx, target_w, target_h, grade_mode=grade_mode, zoom_punch=zoom_punch))
     else:
         per_dur = total_dur / len(raws)
         for idx, vp in enumerate(raws):
             c = VideoFileClip(vp).without_audio()
             if c.duration < per_dur:
                 c = concatenate_videoclips([c] * (int(per_dur // c.duration) + 1))
-            v_clips.append(crop_and_pro_fx(c.subclip(0, per_dur), idx, target_w, target_h))
+            v_clips.append(crop_and_pro_fx(c.subclip(0, per_dur), idx, target_w, target_h, grade_mode=grade_mode, zoom_punch=zoom_punch))
 
     final_reel = concatenate_videoclips(v_clips, method="compose").set_audio(bgm)
     out_path = os.path.join(EXPORT_DIR, "insta_reel.mp4")

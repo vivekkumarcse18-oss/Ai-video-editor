@@ -1,0 +1,366 @@
+import os
+import re
+import json
+import copy
+
+DEFAULT_EDIT_CONFIG = {
+    "captions_enabled": True,
+    "caption_color": "yellow",       # yellow, white, cyan, green, red, orange, pink
+    "caption_size": "medium",        # small, medium, large
+    "caption_position": "bottom",    # top, center, bottom
+    "hook_enabled": True,
+    "hook_color": "red",             # red, blue, purple, green, black, gold
+    "hook_duration": 4.0,
+    "progress_bar_enabled": True,
+    "progress_bar_color": "red",     # red, blue, green, gold, white
+    "color_grade": "cinematic",      # cinematic, vivid, dark, natural
+    "bgm_enabled": True,
+    "bgm_volume": 0.12,
+    "voice_speed": "+12%",           # -8%, +0%, +12%, +22%
+    "cut_pace": "normal",            # fast, normal, slow
+    "silence_threshold": "-30dB",    # -24dB, -30dB, -38dB
+    "zoom_punch": True,
+    "quality": "auto"                # auto, 1080p, 4k
+}
+
+COLOR_RGB_MAP = {
+    "yellow": (255, 230, 0),
+    "white": (255, 255, 255),
+    "cyan": (0, 235, 255),
+    "green": (34, 197, 94),
+    "red": (239, 68, 68),
+    "orange": (249, 115, 22),
+    "pink": (244, 114, 182),
+    "blue": (37, 99, 235),
+    "purple": (147, 51, 234),
+    "black": (20, 20, 24),
+    "gold": (234, 179, 8)
+}
+
+COLOR_ALIASES = {
+    "yellow": ["yellow", "peela", "pila", "gold"],
+    "white": ["white", "safed", "svet"],
+    "cyan": ["cyan", "sky", "aqua", "light blue"],
+    "green": ["green", "hara"],
+    "red": ["red", "laal", "lal"],
+    "orange": ["orange", "narangi"],
+    "pink": ["pink", "gulabi"],
+    "blue": ["blue", "neela", "nila"],
+    "purple": ["purple", "violet", "jamuni"],
+    "black": ["black", "kala", "dark"],
+    "gold": ["gold", "golden", "sunahra"]
+}
+
+
+def get_config_path(base_dir):
+    return os.path.join(base_dir, "edit_config.json")
+
+
+def load_edit_config(base_dir):
+    """Loads per-workspace edit_config.json merged with studio defaults."""
+    cfg = copy.deepcopy(DEFAULT_EDIT_CONFIG)
+    cfg_path = get_config_path(base_dir)
+    if os.path.exists(cfg_path):
+        try:
+            with open(cfg_path, "r", encoding="utf-8") as f:
+                saved = json.load(f)
+            if isinstance(saved, dict):
+                cfg.update(saved)
+        except Exception:
+            pass
+    return cfg
+
+
+def save_edit_config(base_dir, cfg):
+    """Persists edit_config.json cleanly."""
+    os.makedirs(base_dir, exist_ok=True)
+    cfg_path = get_config_path(base_dir)
+    with open(cfg_path, "w", encoding="utf-8") as f:
+        json.dump(cfg, f, ensure_ascii=False, indent=2)
+    return cfg
+
+
+def _detect_color(text, allowed):
+    for color in allowed:
+        for alias in COLOR_ALIASES.get(color, [color]):
+            if re.search(rf"\b{re.escape(alias)}\b", text):
+                return color
+    return None
+
+
+def _has_any(text, phrases):
+    return any(p in text for p in phrases)
+
+
+def apply_chat_command(user_msg, base_dir, meta_path):
+    """
+    Parses natural-language Hinglish/English editing instructions from chat,
+    updates edit_config.json and metadata.json as needed, and returns:
+    (reply_text, applied_changes_list, updated_config, meta_updated, trigger_render)
+    """
+    raw = (user_msg or "").strip()
+    msg = raw.lower()
+    cfg = load_edit_config(base_dir)
+    changes = []
+    meta_updated = False
+    trigger_render = False
+
+    meta = {"title": "", "description": "", "tags": [], "categoryId": "22", "privacyStatus": "public", "script": "", "prompts": []}
+    if os.path.exists(meta_path):
+        try:
+            with open(meta_path, "r", encoding="utf-8") as f:
+                loaded = json.load(f)
+            if isinstance(loaded, dict):
+                meta.update(loaded)
+        except Exception:
+            pass
+
+    # 1. Reset command
+    if _has_any(msg, ["reset settings", "default settings", "reset edit", "sab reset", "reset all"]):
+        cfg = copy.deepcopy(DEFAULT_EDIT_CONFIG)
+        save_edit_config(base_dir, cfg)
+        return (
+            "🔄 All video edit settings have been reset to studio defaults (Yellow medium captions, Red hook banner, Cinematic grade, Normal pace).",
+            ["Reset all edit settings to defaults"],
+            cfg,
+            False,
+            False
+        )
+
+    # 2. Explicit script or title/banner text updates
+    script_match = re.match(r"^(?:script|voiceover|text)\s*[:\-]\s*(.+)$", raw, flags=re.IGNORECASE | re.DOTALL)
+    if script_match:
+        new_script = script_match.group(1).strip()
+        meta["script"] = new_script
+        meta_updated = True
+        changes.append(f"Script updated ({len(new_script.split())} words)")
+
+    title_match = re.match(r"^(?:title|banner|hook)\s*[:\-]\s*(.+)$", raw, flags=re.IGNORECASE)
+    if title_match:
+        new_title = title_match.group(1).strip().strip('"\'')
+        meta["title"] = new_title
+        cfg["hook_enabled"] = bool(new_title)
+        meta_updated = True
+        changes.append(f"Hook/Title set to '{new_title}'")
+
+    # 3. Captions controls
+    if _has_any(msg, ["caption", "subtitle", "subs", "text"]):
+        if _has_any(msg, ["no caption", "hide caption", "remove caption", "caption off", "disable caption",
+                          "caption hata", "hata do caption", "subtitle hata", "no subtitle", "without caption"]):
+            cfg["captions_enabled"] = False
+            changes.append("Captions turned OFF")
+        elif _has_any(msg, ["show caption", "enable caption", "caption on", "add caption", "caption lagao", "caption chalu"]):
+            cfg["captions_enabled"] = True
+            changes.append("Captions turned ON")
+
+        c_col = _detect_color(msg, ["yellow", "white", "cyan", "green", "red", "orange", "pink"])
+        if c_col:
+            cfg["caption_enabled"] = True
+            cfg["captions_enabled"] = True
+            cfg["caption_color"] = c_col
+            changes.append(f"Caption color -> {c_col.upper()}")
+
+        if _has_any(msg, ["large", "big", "bada", "badi", "mota", "huge"]):
+            cfg["captions_enabled"] = True
+            cfg["caption_size"] = "large"
+            changes.append("Caption size -> LARGE")
+        elif _has_any(msg, ["small", "chota", "chhota", "mini", "tiny"]):
+            cfg["captions_enabled"] = True
+            cfg["caption_size"] = "small"
+            changes.append("Caption size -> SMALL")
+        elif _has_any(msg, ["medium", "normal size"]):
+            cfg["caption_size"] = "medium"
+            changes.append("Caption size -> MEDIUM")
+
+        if _has_any(msg, ["top", "upar", "upper"]):
+            cfg["captions_enabled"] = True
+            cfg["caption_position"] = "top"
+            changes.append("Caption position -> TOP")
+        elif _has_any(msg, ["center", "middle", "beech", "mid"]):
+            cfg["captions_enabled"] = True
+            cfg["caption_position"] = "center"
+            changes.append("Caption position -> CENTER")
+        elif _has_any(msg, ["bottom", "neeche", "niche", "lower"]):
+            cfg["captions_enabled"] = True
+            cfg["caption_position"] = "bottom"
+            changes.append("Caption position -> BOTTOM")
+
+    # 4. Hook banner controls
+    if _has_any(msg, ["banner", "hook"]) and not title_match:
+        if _has_any(msg, ["no banner", "hide banner", "remove banner", "banner off", "banner hata", "hook hata", "no hook", "remove hook"]):
+            cfg["hook_enabled"] = False
+            changes.append("Hook Banner turned OFF")
+        elif _has_any(msg, ["show banner", "banner on", "enable banner", "banner lagao", "show hook"]):
+            cfg["hook_enabled"] = True
+            changes.append("Hook Banner turned ON")
+
+        b_col = _detect_color(msg, ["red", "blue", "purple", "green", "black", "gold"])
+        if b_col:
+            cfg["hook_enabled"] = True
+            cfg["hook_color"] = b_col
+            changes.append(f"Hook Banner color -> {b_col.upper()}")
+
+    # 5. Progress bar controls
+    if "progress" in msg:
+        if _has_any(msg, ["no progress", "hide progress", "remove progress", "progress off", "progress bar hata", "progress hata"]):
+            cfg["progress_bar_enabled"] = False
+            changes.append("Progress Bar turned OFF")
+        elif _has_any(msg, ["show progress", "progress on", "progress lagao"]):
+            cfg["progress_bar_enabled"] = True
+            changes.append("Progress Bar turned ON")
+        p_col = _detect_color(msg, ["red", "blue", "green", "gold", "white"])
+        if p_col:
+            cfg["progress_bar_enabled"] = True
+            cfg["progress_bar_color"] = p_col
+            changes.append(f"Progress Bar color -> {p_col.upper()}")
+
+    # 6. BGM / Music controls
+    if _has_any(msg, ["music", "bgm", "background audio", "gaana", "song"]):
+        if _has_any(msg, ["no music", "no bgm", "mute music", "remove music", "music off", "bgm off", "music hata", "bgm hata", "band"]):
+            cfg["bgm_enabled"] = False
+            changes.append("Background Music muted/disabled")
+        elif _has_any(msg, ["music on", "bgm on", "enable music", "add music", "music lagao"]):
+            cfg["bgm_enabled"] = True
+            changes.append("Background Music enabled")
+        if _has_any(msg, ["low", "kam", "soft", "quiet", "halka", "dheema", "reduce", "down"]):
+            cfg["bgm_enabled"] = True
+            cfg["bgm_volume"] = 0.05
+            changes.append("BGM Volume -> LOW (5%)")
+        elif _has_any(msg, ["high", "loud", "zyada", "jyada", "badhao", "up", "tez"]):
+            cfg["bgm_enabled"] = True
+            cfg["bgm_volume"] = 0.25
+            changes.append("BGM Volume -> HIGH (25%)")
+        elif _has_any(msg, ["medium", "normal"]):
+            cfg["bgm_enabled"] = True
+            cfg["bgm_volume"] = 0.12
+            changes.append("BGM Volume -> NORMAL (12%)")
+
+    # 7. Voice speed
+    if _has_any(msg, ["voice", "speech", "speaking", "awaaz"]):
+        if _has_any(msg, ["fast", "tez", "speed up", "jaldi"]):
+            cfg["voice_speed"] = "+22%"
+            changes.append("AI Voice speed -> FAST (+22%)")
+        elif _has_any(msg, ["slow", "dheema", "aaram"]):
+            cfg["voice_speed"] = "+0%"
+            changes.append("AI Voice speed -> CALM (+0%)")
+        elif _has_any(msg, ["normal", "medium"]):
+            cfg["voice_speed"] = "+12%"
+            changes.append("AI Voice speed -> ENERGETIC (+12%)")
+
+    # 8. Pacing / Cuts / Silence / Zoom
+    if _has_any(msg, ["fast cut", "fast pace", "tez cut", "jaldi cut", "quick cut", "fast cuts"]):
+        cfg["cut_pace"] = "fast"
+        changes.append("Clip cut pacing -> FAST")
+    elif _has_any(msg, ["slow cut", "slow pace", "dheema cut", "long clips", "slow cuts"]):
+        cfg["cut_pace"] = "slow"
+        changes.append("Clip cut pacing -> SLOW")
+    elif _has_any(msg, ["normal cut", "normal pace"]):
+        cfg["cut_pace"] = "normal"
+        changes.append("Clip cut pacing -> NORMAL")
+
+    if "zoom" in msg:
+        if _has_any(msg, ["no zoom", "zoom off", "remove zoom", "zoom hata", "disable zoom"]):
+            cfg["zoom_punch"] = False
+            changes.append("Dynamic Punch-Zoom -> OFF")
+        elif _has_any(msg, ["zoom on", "add zoom", "punch zoom", "enable zoom"]):
+            cfg["zoom_punch"] = True
+            changes.append("Dynamic Punch-Zoom -> ON")
+
+    if _has_any(msg, ["tight cut", "aggressive cut", "tighter"]):
+        cfg["silence_threshold"] = "-24dB"
+        changes.append("Jump-cut silence threshold -> TIGHT (-24dB)")
+    elif _has_any(msg, ["gentle cut", "keep pause"]):
+        cfg["silence_threshold"] = "-38dB"
+        changes.append("Jump-cut silence threshold -> GENTLE (-38dB)")
+
+    # 9. Color Grade / Filter
+    if _has_any(msg, ["no filter", "natural look", "natural color", "filter hata", "no color"]):
+        cfg["color_grade"] = "natural"
+        changes.append("Color Grade -> NATURAL (Raw)")
+    elif _has_any(msg, ["vivid", "vibrant", "bright", "colorful"]):
+        cfg["color_grade"] = "vivid"
+        changes.append("Color Grade -> VIVID")
+    elif _has_any(msg, ["dark look", "moody", "dark vignette"]):
+        cfg["color_grade"] = "dark"
+        changes.append("Color Grade -> DARK MOODY")
+    elif _has_any(msg, ["cinematic", "warm", "davinci"]):
+        cfg["color_grade"] = "cinematic"
+        changes.append("Color Grade -> CINEMATIC WARM")
+
+    # 10. Quality
+    if _has_any(msg, ["4k", "ultra hd", "2160"]):
+        cfg["quality"] = "4k"
+        meta["quality"] = "4k"
+        meta_updated = True
+        changes.append("Export Quality -> 4K Ultra HD")
+    elif _has_any(msg, ["1080", "full hd"]):
+        cfg["quality"] = "1080p"
+        meta["quality"] = "1080p"
+        meta_updated = True
+        changes.append("Export Quality -> 1080p Full HD")
+    elif _has_any(msg, ["auto quality"]):
+        cfg["quality"] = "auto"
+        meta["quality"] = "auto"
+        meta_updated = True
+        changes.append("Export Quality -> AUTO")
+
+    # 11. Re-edit / Render trigger
+    if _has_any(msg, ["re-edit", "reedit", "render again", "apply changes", "apply & re-edit",
+                      "dubara edit", "dobara edit", "edit karo", "video banao", "generate now", "apply now"]):
+        trigger_render = True
+
+    # Persist updates
+    cfg.pop("caption_enabled", None)
+    if changes:
+        save_edit_config(base_dir, cfg)
+    if meta_updated:
+        with open(meta_path, "w", encoding="utf-8") as f:
+            json.dump(meta, f, ensure_ascii=False, indent=2)
+
+    # Show current config query
+    if not changes and not trigger_render and _has_any(msg, ["show setting", "current setting", "settings", "status", "kya setting"]):
+        summary = (
+            f"🎛️ Current Video Edit Settings:\n"
+            f"• Captions: {'ON' if cfg['captions_enabled'] else 'OFF'} ({cfg['caption_color']}, {cfg['caption_size']}, {cfg['caption_position']})\n"
+            f"• Hook Banner: {'ON' if cfg['hook_enabled'] else 'OFF'} ({cfg['hook_color']})\n"
+            f"• Progress Bar: {'ON' if cfg['progress_bar_enabled'] else 'OFF'} ({cfg['progress_bar_color']})\n"
+            f"• Color Grade: {cfg['color_grade'].upper()} | Zoom: {'ON' if cfg['zoom_punch'] else 'OFF'}\n"
+            f"• BGM: {'ON (' + str(int(cfg['bgm_volume']*100)) + '%)' if cfg['bgm_enabled'] else 'OFF'} | Voice: {cfg['voice_speed']}\n"
+            f"• Cut Pace: {cfg['cut_pace'].upper()} | Quality: {cfg['quality'].upper()}"
+        )
+        return summary, [], cfg, False, False
+
+    # Construct reply
+    if changes and trigger_render:
+        bullet = "\n".join(f"• {c}" for c in changes)
+        reply = f"✅ Applied your edits:\n{bullet}\n\n🎬 Re-rendering your video now with these settings!"
+        return reply, changes, cfg, meta_updated, True
+    elif changes:
+        bullet = "\n".join(f"• {c}" for c in changes)
+        reply = (
+            f"✅ Settings updated as requested:\n{bullet}\n\n"
+            f"Click **\"⚡ Apply & Re-Edit Video\"** below (or type **\"re-edit\"**) to render the updated video in your play area!"
+        )
+        return reply, changes, cfg, meta_updated, False
+    elif trigger_render:
+        return "🎬 Starting video re-edit with your current settings! You can watch it in the play area once finished.", [], cfg, False, True
+
+    # Helpful conversational fallback if no direct command matched
+    if _has_any(msg, ["caption", "sub", "subtitle", "timing"]):
+        reply = "✍️ Try commands like: `Caption white & large`, `Caption center me karo`, or `No caption` to customize captions directly!"
+    elif _has_any(msg, ["sound", "audio", "voice", "bgm", "music", "volume"]):
+        reply = "🎙️ Try commands like: `Music low karo`, `No music`, or `Voice fast karo` to adjust audio mix!"
+    elif _has_any(msg, ["quality", "4k", "1080p", "resolution"]):
+        reply = "📺 Try `4K quality` or `1080p` to switch export resolution immediately!"
+    elif _has_any(msg, ["slow", "time", "speed", "render", "fast"]):
+        reply = "⚡ Try `Fast cuts`, `Slow cuts`, or `Re-edit` to adjust pacing and re-render!"
+    else:
+        reply = (
+            "🤖 Main aapke commands se video edit kar sakta hoon! Examples:\n"
+            "• `Caption white aur bada karo`\n"
+            "• `No banner` ya `Title: My Awesome Vlog`\n"
+            "• `Music low karo` ya `No music`\n"
+            "• `Fast cuts`, `No zoom`, `Natural look`, `4K quality`\n"
+            "• `Re-edit` (updated video turant render karne ke liye)"
+        )
+    return reply, [], cfg, False, False

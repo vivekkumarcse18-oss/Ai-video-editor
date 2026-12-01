@@ -1476,37 +1476,47 @@
 
   </main>
 
-  <!-- ================= FLOATING CHAT & ISSUE REPORTER ================= -->
+  <!-- ================= FLOATING AI DIRECTOR & EDIT CHAT ================= -->
   <button class="chat-floating-btn" onclick="toggleChatDrawer()">
     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-    <span>Help & Feedback</span>
+    <span>AI Edit Chat</span>
   </button>
 
   <div class="chat-drawer" id="chatDrawer">
     <div class="chat-header">
       <div class="chat-header-title">
-        <span>💬 Video Automation Assistant</span>
+        <span>🤖 AI Video Editor &amp; Guide</span>
       </div>
-      <button style="background:none; border:none; color:var(--text-dim); font-size:16px; cursor:pointer;" onclick="toggleChatDrawer()">✕</button>
+      <div style="display:flex; align-items:center; gap:8px;">
+        <button class="btn btn-sm" style="padding:3px 8px; font-size:11px;" onclick="quickSendChat('Reset settings')" title="Reset all edit settings to defaults">Reset</button>
+        <button style="background:none; border:none; color:var(--text-dim); font-size:16px; cursor:pointer;" onclick="toggleChatDrawer()">✕</button>
+      </div>
     </div>
 
     <div class="chat-messages-scroll" id="chatMessagesScroll">
       <div class="chat-msg bot">
-        Namaste! Video mein koi dikkat aa rahi hai (captions, audio, cut timing, ya slow render)? Mujhe bataiye, main turant help karunga!
+        Namaste! Main aapka AI Video Director hoon. Aap mujhe command dekar apni video customize kar sakte hain:<br><br>
+        • <b>Captions:</b> "Caption white aur bada karo" / "No caption"<br>
+        • <b>Banner / Title:</b> "No banner" / "Title: Mera Vlog"<br>
+        • <b>Audio:</b> "Music low karo" / "No music" / "Voice fast"<br>
+        • <b>Style &amp; Speed:</b> "Fast cuts", "No zoom", "Natural look", "4K"<br>
+        • <b>Render:</b> "Re-edit" likhkar turant video dubara banayein!
       </div>
     </div>
 
-    <!-- Quick Feedback Chips -->
+    <!-- Quick Edit Command Chips -->
     <div class="chat-chips-row">
-      <div class="chat-chip" onclick="quickSendChat('Captions are not syncing properly')">Captions drift</div>
-      <div class="chat-chip" onclick="quickSendChat('Audio volume is too loud/quiet')">Audio issue</div>
-      <div class="chat-chip" onclick="quickSendChat('How to export in 4K resolution?')">4K export</div>
-      <div class="chat-chip" onclick="quickSendChat('Render is taking long time')">Render speed</div>
+      <div class="chat-chip" onclick="quickSendChat('Caption white and large')">Caption white &amp; big</div>
+      <div class="chat-chip" onclick="quickSendChat('No banner')">No banner</div>
+      <div class="chat-chip" onclick="quickSendChat('Music low karo')">Music low</div>
+      <div class="chat-chip" onclick="quickSendChat('Fast cuts')">Fast cuts</div>
+      <div class="chat-chip" onclick="quickSendChat('Show settings')">Settings</div>
+      <div class="chat-chip" style="border-color:var(--mode-color); color:var(--mode-color); font-weight:700;" onclick="quickSendChat('Re-edit')">⚡ Re-Edit Now</div>
     </div>
 
     <div class="chat-input-bar">
-      <input type="text" class="input-field" id="chatInputText" placeholder="Write issue or question..." onkeydown="if(event.key==='Enter') sendChatMessage()">
-      <button class="btn btn-mode-primary btn-sm" onclick="sendChatMessage()">Send</button>
+      <input type="text" class="input-field" id="chatInputText" placeholder="Guide AI (e.g. Caption white karo, Music kam)..." onkeydown="if(event.key==='Enter') sendChatMessage()">
+      <button class="btn btn-mode-primary btn-sm" onclick="sendChatMessage()">Apply</button>
     </div>
   </div>
 
@@ -2221,7 +2231,7 @@
       }
     }
 
-    // --- 7. Assistant Chat & Feedback Widget ---
+    // --- 7. AI Video Editor Chat & Command Controller ---
     function toggleChatDrawer() {
       document.getElementById("chatDrawer").classList.toggle("open");
     }
@@ -2241,15 +2251,29 @@
           body: JSON.stringify({
             message: msg,
             video: ACTIVE_VIDEO,
-            category: "feedback"
+            category: "command"
           })
         });
         const data = await res.json();
+        const hasChanges = Array.isArray(data.applied_changes) && data.applied_changes.length > 0;
+        if (data.meta_updated) {
+          await loadMetadata();
+        }
         if (data.entry && data.entry.assistant_reply) {
-          appendChatMessage("bot", data.entry.assistant_reply);
+          appendChatMessage("bot", data.entry.assistant_reply, hasChanges && !data.trigger_render);
+        }
+        if (hasChanges) {
+          showToast(`Updated: ${data.applied_changes[0]}`);
+        }
+        if (data.trigger_render) {
+          if (!IS_JOB_RUNNING) {
+            startVideoAutomation();
+          } else {
+            showToast("A video render is already running...");
+          }
         }
       } catch (e) {
-        appendChatMessage("bot", "Feedback received and saved to server log. Thank you!");
+        appendChatMessage("bot", "Command could not be processed right now. Please try again.");
       }
     }
 
@@ -2258,11 +2282,24 @@
       sendChatMessage();
     }
 
-    function appendChatMessage(sender, text) {
+    function appendChatMessage(sender, text, showApplyBtn = false) {
       const scroll = document.getElementById("chatMessagesScroll");
       const msg = document.createElement("div");
       msg.className = `chat-msg ${sender}`;
       msg.innerText = text;
+      if (showApplyBtn) {
+        const btnWrap = document.createElement("div");
+        btnWrap.style.marginTop = "8px";
+        const btn = document.createElement("button");
+        btn.className = "btn btn-sm btn-mode-primary";
+        btn.innerText = "⚡ Apply & Re-Edit Video";
+        btn.onclick = () => {
+          if (!IS_JOB_RUNNING) startVideoAutomation();
+          else showToast("Render already in progress...");
+        };
+        btnWrap.appendChild(btn);
+        msg.appendChild(btnWrap);
+      }
       scroll.appendChild(msg);
       scroll.scrollTop = scroll.scrollHeight;
     }

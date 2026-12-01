@@ -1,5 +1,6 @@
 import os, sys, glob, re, subprocess, shutil
 from build_video import crop_and_pro_fx, get_export_resolution_and_bitrate
+from edit_config import load_edit_config
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 if SCRIPT_DIR not in sys.path:
@@ -52,8 +53,15 @@ def parse_silence_segments(video_path, noise_threshold="-30dB", min_silence=0.15
     return speech_segments
 
 def run_vlog_pro():
+    cfg = load_edit_config(BASE_DIR)
     target_w, target_h, bitrate, quality_label = get_export_resolution_and_bitrate(RAW_DIR)
-    print(f"🎬 Vlog Pro Export Mode: {quality_label} -> Target Canvas: {target_w}x{target_h} @ {bitrate}")
+    silence_thresh = cfg.get("silence_threshold", "-30dB")
+    zoom_punch = cfg.get("zoom_punch", True)
+    bgm_enabled = cfg.get("bgm_enabled", True)
+    bgm_vol = float(cfg.get("bgm_volume", 0.12))
+    color_grade = cfg.get("color_grade", "cinematic")
+    print(f"🎬 Vlog Pro Export Mode: {quality_label} -> Canvas: {target_w}x{target_h} @ {bitrate}")
+    print(f"🎛️ Edit Config: Silence={silence_thresh}, Zoom={zoom_punch}, BGM={bgm_enabled}({bgm_vol}), Grade={color_grade}")
 
     print("[1/4] Scanning Raw video folder for talking-head vlog clips...")
     raws = sorted([
@@ -73,7 +81,7 @@ def run_vlog_pro():
             raise FileNotFoundError("Raw video folder mein apni clips (.mp4, .mov, .mkv) daalo!")
 
     print(f"Found {len(raws)} clip(s): {[os.path.basename(r) for r in raws]}")
-    print("[2/4] Detecting silence & cutting dead air (noise: -30dB, min: 0.15s)...")
+    print(f"[2/4] Detecting silence & cutting dead air (noise: {silence_thresh}, min: 0.15s)...")
 
     inputs = []
     filters = []
@@ -83,7 +91,7 @@ def run_vlog_pro():
 
     for clip_path in raws:
         clip_name = os.path.basename(clip_path)
-        segs = parse_silence_segments(clip_path)
+        segs = parse_silence_segments(clip_path, noise_threshold=silence_thresh)
         k = len(segs)
         print(f"   -> {clip_name}: Kept {k} active speech segments")
 
@@ -107,7 +115,7 @@ def run_vlog_pro():
         for j in range(k):
             ss, ee = segs[j]
             # Dynamic subtle zoom punch for alternating cuts
-            if j % 2 == 1:
+            if zoom_punch and j % 2 == 1:
                 vfilter = f"{vl[j]}trim=start={ss:.3f}:end={ee:.3f},setpts=PTS-STARTPTS,scale=1.08*iw:-1,crop={target_w}:{target_h}[sv{total_segments}]"
             else:
                 vfilter = f"{vl[j]}trim=start={ss:.3f}:end={ee:.3f},setpts=PTS-STARTPTS[sv{total_segments}]"
@@ -128,22 +136,34 @@ def run_vlog_pro():
 
     # Check for optional background music
     bgm_path = os.path.join(AUDIO_DIR, "bgm.mp3")
-    has_bgm = os.path.exists(bgm_path)
+    has_bgm = bgm_enabled and os.path.exists(bgm_path)
+    grade_vf = ""
+    if color_grade == "vivid":
+        grade_vf = ",eq=contrast=1.15:saturation=1.35"
+    elif color_grade == "dark":
+        grade_vf = ",eq=contrast=1.12:brightness=-0.06:saturation=0.90"
+    elif color_grade == "cinematic":
+        grade_vf = ",eq=contrast=1.08:saturation=1.15"
+
     if has_bgm:
         print("[4/4] Ducking background music under speech audio...")
         inputs.extend(["-stream_loop", "-1", "-i", bgm_path])
         bgm_idx = in_idx
         filters.append(
-            f"[{bgm_idx}:a]volume=0.12[bgm];"
+            f"[{bgm_idx}:a]volume={bgm_vol}[bgm];"
             f"[bgm][mergeda]sidechaincompress=threshold=0.03:ratio=5:attack=40:release=300[ducked];"
             f"[mergeda][ducked]amix=inputs=2:duration=first:dropout_transition=2,loudnorm=I=-14:TP=-1.5:LRA=7[outa];"
-            f"[mergedv]null[outv]"
+            f"[mergedv]{'null' if not grade_vf else grade_vf.lstrip(',')}[outv]"
         )
         map_v, map_a = "[outv]", "[outa]"
     else:
         print("[4/4] Normalizing speech audio with broadcast loudnorm...")
         filters.append("[mergeda]loudnorm=I=-14:TP=-1.5:LRA=7[outa]")
-        map_v, map_a = "[mergedv]", "[outa]"
+        if grade_vf:
+            filters.append(f"[mergedv]{grade_vf.lstrip(',')}[outv]")
+            map_v, map_a = "[outv]", "[outa]"
+        else:
+            map_v, map_a = "[mergedv]", "[outa]"
 
     out_file = os.path.join(EXPORT_DIR, "pro_self_video.mp4")
     alt_file = os.path.join(EXPORT_DIR, "final_reel.mp4")

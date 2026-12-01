@@ -154,6 +154,60 @@ def test_chat_assistant_endpoint(session_id):
     assert len(hist.get("messages", [])) >= 1
     print("✅ Chat Assistant API verified!")
 
+def test_chat_edit_commands(session_id):
+    print("\n--- Testing AI Video Director Chat Commands ---")
+    headers = {"X-Session-ID": session_id}
+
+    # 1. Multi-command in Hinglish + English
+    res = client.post("/api/chat/message", headers=headers, json={
+        "message": "Caption white aur large karo, music low karo, no banner, fast cuts, natural look"
+    })
+    assert res.status_code == 200
+    data = res.get_json()
+    cfg = data["edit_config"]
+    assert cfg["captions_enabled"] is True
+    assert cfg["caption_color"] == "white"
+    assert cfg["caption_size"] == "large"
+    assert cfg["bgm_volume"] == 0.05
+    assert cfg["hook_enabled"] is False
+    assert cfg["cut_pace"] == "fast"
+    assert cfg["color_grade"] == "natural"
+    assert len(data["applied_changes"]) >= 5
+    print("  Multi-command parsing & edit_config persistence: SUCCESS")
+
+    # 2. Title & Script update via chat
+    res2 = client.post("/api/chat/message", headers=headers, json={
+        "message": "Title: MY CUSTOM VLOG"
+    })
+    assert res2.status_code == 200
+    d2 = res2.get_json()
+    assert d2["meta_updated"] is True
+    meta = client.get("/api/metadata", headers=headers).get_json()
+    assert meta["title"] == "MY CUSTOM VLOG"
+    print("  Chat title/metadata update: SUCCESS")
+
+    # 3. Re-edit trigger command
+    res3 = client.post("/api/chat/message", headers=headers, json={"message": "Re-edit"})
+    assert res3.status_code == 200
+    assert res3.get_json()["trigger_render"] is True
+    print("  Re-edit trigger detection: SUCCESS")
+
+    # 4. Reset endpoint
+    res_reset = client.post("/api/edit-config/reset", headers=headers)
+    assert res_reset.status_code == 200
+    assert res_reset.get_json()["edit_config"]["caption_color"] == "yellow"
+    print("  Edit config reset: SUCCESS")
+
+    # 5. Verify build_video custom colors/sizes render cleanly
+    custom_caps = build_video.make_caption_clips(
+        [{"text": "Test", "start": 0.0, "end": 1.0}],
+        1080, 1920, caption_color="cyan", caption_size="large", caption_pos="center"
+    )
+    assert len(custom_caps) == 1
+    custom_banner = build_video.make_hook_banner("CUSTOM", 5.0, 1080, 1920, banner_color="blue")
+    assert custom_banner.duration == 4.0
+    print("✅ AI Chat Video Editor commands verified!")
+
 def test_audio_mastering_dsp():
     print("\n--- Testing Audio DSP & Mastering Functions ---")
     temp_dir = tempfile.mkdtemp()
@@ -319,6 +373,7 @@ if __name__ == "__main__":
         test_links_and_clear(test_session)
         test_metadata_endpoint(test_session)
         test_chat_assistant_endpoint(test_session)
+        test_chat_edit_commands(test_session)
         test_audio_mastering_dsp()
         test_build_video_helpers()
         test_silence_detection()
