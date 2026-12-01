@@ -364,6 +364,77 @@ def test_exports_preview_and_download(session_id):
     assert len(r_dl.data) == file_size
     print("✅ Export listing, Range preview streaming, and download verified!")
 
+def test_vlog_pro_silent_clip():
+    print("\n--- Testing vlog_pro.py with Silent Video Clip ---")
+    temp_dir = tempfile.mkdtemp(prefix="test_vlog_silent_")
+    try:
+        raw_dir = os.path.join(temp_dir, "Raw video")
+        exp_dir = os.path.join(temp_dir, "Export")
+        aud_dir = os.path.join(temp_dir, "audio")
+        for d in [raw_dir, exp_dir, aud_dir]:
+            os.makedirs(d, exist_ok=True)
+
+        silent_vid = os.path.join(raw_dir, "silent.mp4")
+        subprocess.run([
+            "ffmpeg", "-y", "-f", "lavfi", "-i", "color=c=blue:s=720x1280:d=2",
+            "-c:v", "libx264", "-pix_fmt", "yuv420p", silent_vid
+        ], capture_output=True, check=True)
+
+        old_base, old_raw, old_exp, old_aud = vlog_pro.BASE_DIR, vlog_pro.RAW_DIR, vlog_pro.EXPORT_DIR, vlog_pro.AUDIO_DIR
+        try:
+            vlog_pro.BASE_DIR = temp_dir
+            vlog_pro.RAW_DIR = raw_dir
+            vlog_pro.EXPORT_DIR = exp_dir
+            vlog_pro.AUDIO_DIR = aud_dir
+            os.environ["EXPORT_QUALITY"] = "1080p"
+            vlog_pro.run_vlog_pro()
+            assert os.path.exists(os.path.join(exp_dir, "final_video.mp4"))
+            assert os.path.exists(os.path.join(exp_dir, "pro_self_video.mp4"))
+            print("✅ vlog_pro silent clip fallback verified!")
+        finally:
+            vlog_pro.BASE_DIR, vlog_pro.RAW_DIR, vlog_pro.EXPORT_DIR, vlog_pro.AUDIO_DIR = old_base, old_raw, old_exp, old_aud
+    finally:
+        shutil.rmtree(temp_dir, ignore_errors=True)
+
+def test_insta_reel_short_clip():
+    print("\n--- Testing insta_reel.py with Short Clip & Synth Audio ---")
+    import insta_reel
+    temp_dir = tempfile.mkdtemp(prefix="test_insta_short_")
+    try:
+        raw_dir = os.path.join(temp_dir, "Raw video")
+        ref_dir = os.path.join(temp_dir, "References")
+        aud_dir = os.path.join(temp_dir, "audio")
+        exp_dir = os.path.join(temp_dir, "Export")
+        for d in [raw_dir, ref_dir, aud_dir, exp_dir]:
+            os.makedirs(d, exist_ok=True)
+
+        clip_vid = os.path.join(raw_dir, "short.mp4")
+        subprocess.run([
+            "ffmpeg", "-y", "-f", "lavfi", "-i", "color=c=green:s=720x1280:d=1.5",
+            "-c:v", "libx264", "-pix_fmt", "yuv420p", clip_vid
+        ], capture_output=True, check=True)
+
+        bgm_mp3 = os.path.join(aud_dir, "bgm.mp3")
+        subprocess.run([
+            "ffmpeg", "-y", "-f", "lavfi", "-i", "sine=frequency=220:duration=3",
+            "-c:a", "libmp3lame", "-b:a", "128k", bgm_mp3
+        ], capture_output=True, check=True)
+
+        old_dirs = (insta_reel.BASE_DIR, insta_reel.RAW_DIR, insta_reel.REF_DIR, insta_reel.AUDIO_DIR, insta_reel.EXPORT_DIR)
+        try:
+            insta_reel.BASE_DIR, insta_reel.RAW_DIR, insta_reel.REF_DIR, insta_reel.AUDIO_DIR, insta_reel.EXPORT_DIR = (
+                temp_dir, raw_dir, ref_dir, aud_dir, exp_dir
+            )
+            os.environ["EXPORT_QUALITY"] = "1080p"
+            insta_reel.build_insta_reel()
+            assert os.path.exists(os.path.join(exp_dir, "insta_reel.mp4"))
+            assert os.path.exists(os.path.join(exp_dir, "final_video.mp4"))
+            print("✅ insta_reel short clip render verified!")
+        finally:
+            insta_reel.BASE_DIR, insta_reel.RAW_DIR, insta_reel.REF_DIR, insta_reel.AUDIO_DIR, insta_reel.EXPORT_DIR = old_dirs
+    finally:
+        shutil.rmtree(temp_dir, ignore_errors=True)
+
 if __name__ == "__main__":
     test_session = "suite_test_session"
     try:
@@ -377,6 +448,8 @@ if __name__ == "__main__":
         test_audio_mastering_dsp()
         test_build_video_helpers()
         test_silence_detection()
+        test_vlog_pro_silent_clip()
+        test_insta_reel_short_clip()
         test_exports_preview_and_download(test_session)
         print("\n" + "="*60)
         print("🎉 ALL PROJECT INTEGRATION & UNIT TESTS PASSED SUCCESSFULLY! 100% OPERATIONAL!")

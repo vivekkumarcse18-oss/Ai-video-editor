@@ -678,8 +678,26 @@ def handle_metadata():
 
     if request.method == "POST":
         data = request.get_json(silent=True) or {}
+        existing = {
+            "title": "",
+            "description": "",
+            "tags": [],
+            "categoryId": "22",
+            "privacyStatus": "public",
+            "script": "",
+            "prompts": []
+        }
+        if os.path.exists(meta_path):
+            try:
+                with open(meta_path, "r", encoding="utf-8") as f:
+                    loaded = json.load(f)
+                if isinstance(loaded, dict):
+                    existing.update(loaded)
+            except Exception:
+                pass
+        existing.update(data)
         with open(meta_path, "w", encoding="utf-8") as f:
-            json.dump(data, f, ensure_ascii=False, indent=2)
+            json.dump(existing, f, ensure_ascii=False, indent=2)
         return jsonify({"status": "success", "message": "metadata.json updated", "session_id": session_id})
 
     if os.path.exists(meta_path):

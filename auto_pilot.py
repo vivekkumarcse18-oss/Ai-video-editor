@@ -106,9 +106,17 @@ def download_moving_videos(queries):
             pass
 
 def run_autopilot():
-    meta = json.load(open(os.path.join(BASE_DIR, "metadata.json"), "r", encoding="utf-8"))
+    meta_path = os.path.join(BASE_DIR, "metadata.json")
+    meta = {}
+    if os.path.exists(meta_path):
+        try:
+            with open(meta_path, "r", encoding="utf-8") as f:
+                meta = json.load(f)
+        except Exception:
+            meta = {}
     audio_out = os.path.join(AUDIO_DIR, "voiceover.mp3")
     subs_out = os.path.join(AUDIO_DIR, "subs.json")
+    os.makedirs(AUDIO_DIR, exist_ok=True)
     my_voices = glob.glob(os.path.join(AUDIO_DIR, "my_voice.*"))
 
     if my_voices:

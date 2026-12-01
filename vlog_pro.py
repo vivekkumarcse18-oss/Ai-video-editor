@@ -52,6 +52,16 @@ def parse_silence_segments(video_path, noise_threshold="-30dB", min_silence=0.15
 
     return speech_segments
 
+def has_audio_stream(video_path):
+    try:
+        res = subprocess.run(
+            ["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=codec_type", "-of", "csv=p=0", video_path],
+            capture_output=True, text=True, timeout=10
+        )
+        return bool(res.stdout.strip())
+    except Exception:
+        return True
+
 def run_vlog_pro():
     cfg = load_edit_config(BASE_DIR)
     target_w, target_h, bitrate, quality_label = get_export_resolution_and_bitrate(RAW_DIR)
@@ -70,6 +80,25 @@ def run_vlog_pro():
     ])
 
     if not raws:
+        links_file = os.path.join(RAW_DIR, "links.txt")
+        if os.path.exists(links_file):
+            urls = [l.strip() for l in open(links_file, "r", encoding="utf-8") if l.strip().startswith("http")]
+            for i, u in enumerate(urls, 1):
+                out_tpl = os.path.join(RAW_DIR, f"yt_clip_{i:02d}.mp4")
+                try:
+                    print(f"Downloading video clip {i}/{len(urls)} from link...")
+                    subprocess.run([
+                        "yt-dlp", "-f", "bestvideo[ext=mp4][height<=1080]+bestaudio[ext=m4a]/best[ext=mp4]/best",
+                        "--merge-output-format", "mp4", "-o", out_tpl, u
+                    ], check=True, timeout=90)
+                except Exception as e:
+                    print(f"Warning: could not download link {u}: {e}")
+            raws = sorted([
+                f for f in glob.glob(os.path.join(RAW_DIR, "*.*"))
+                if f.lower().endswith((".mp4", ".mov", ".mkv", ".webm"))
+            ])
+
+    if not raws:
         vids = sorted([
             f for f in glob.glob(os.path.join(BASE_DIR, "videos", "*.*"))
             if f.lower().endswith((".mp4", ".mov", ".mkv"))
@@ -78,7 +107,7 @@ def run_vlog_pro():
             print(f"No files in Raw video, falling back to {len(vids)} clips in videos/ folder.")
             raws = vids
         else:
-            raise FileNotFoundError("Raw video folder mein apni clips (.mp4, .mov, .mkv) daalo!")
+            raise FileNotFoundError("Raw video folder mein apni clips (.mp4, .mov, .mkv) upload karein!")
 
     print(f"Found {len(raws)} clip(s): {[os.path.basename(r) for r in raws]}")
     print(f"[2/4] Detecting silence & cutting dead air (noise: {silence_thresh}, min: 0.15s)...")
@@ -91,16 +120,28 @@ def run_vlog_pro():
 
     for clip_path in raws:
         clip_name = os.path.basename(clip_path)
-        segs = parse_silence_segments(clip_path, noise_threshold=silence_thresh)
+        clip_has_audio = has_audio_stream(clip_path)
+        segs = parse_silence_segments(clip_path, noise_threshold=silence_thresh) if clip_has_audio else [(0.0, 5.0)]
         k = len(segs)
-        print(f"   -> {clip_name}: Kept {k} active speech segments")
+        print(f"   -> {clip_name}: Kept {k} active segments (audio={clip_has_audio})")
 
+        v_in_idx = in_idx
         inputs.extend(["-i", clip_path])
-        vchain = f"[{in_idx}:v]scale={target_w}:{target_h}:force_original_aspect_ratio=decrease,pad={target_w}:{target_h}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=30,format=yuv420p"
-        achain = f"[{in_idx}:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo"
+        in_idx += 1
 
-        vl = [f"[v{in_idx}_{j}]" for j in range(k)]
-        al = [f"[a{in_idx}_{j}]" for j in range(k)]
+        if clip_has_audio:
+            a_in_ref = f"[{v_in_idx}:a]"
+        else:
+            a_in_idx = in_idx
+            inputs.extend(["-f", "lavfi", "-t", "300", "-i", "anullsrc=channel_layout=stereo:sample_rate=48000"])
+            in_idx += 1
+            a_in_ref = f"[{a_in_idx}:a]"
+
+        vchain = f"[{v_in_idx}:v]scale={target_w}:{target_h}:force_original_aspect_ratio=decrease,pad={target_w}:{target_h}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=30,format=yuv420p"
+        achain = f"{a_in_ref}aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo"
+
+        vl = [f"[v{v_in_idx}_{j}]" for j in range(k)]
+        al = [f"[a{v_in_idx}_{j}]" for j in range(k)]
 
         if k == 1:
             vchain += vl[0]
@@ -125,8 +166,6 @@ def run_vlog_pro():
             filters.append(afilter)
             cin += f"[sv{total_segments}][sa{total_segments}]"
             total_segments += 1
-
-        in_idx += 1
 
     if total_segments == 0:
         raise RuntimeError("No active speech segments detected in any clips.")

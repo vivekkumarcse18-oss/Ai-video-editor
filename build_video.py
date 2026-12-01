@@ -293,6 +293,13 @@ def build_video():
     voice = AudioFileClip(audio_path)
     total_dur = voice.duration
     vids = sorted(glob.glob(os.path.join(BASE_DIR, "videos", "*.mp4")))
+    if not vids:
+        vids = sorted([
+            f for f in glob.glob(os.path.join(BASE_DIR, "Raw video", "*.*"))
+            if f.lower().endswith((".mp4", ".mov", ".mkv", ".webm"))
+        ])
+    if not vids:
+        raise FileNotFoundError("No video clips found! Please upload a clip or paste a valid YouTube link.")
     grade_mode = cfg.get("color_grade", "cinematic")
     zoom_punch = cfg.get("zoom_punch", True)
     cut_pace = cfg.get("cut_pace", "normal")
