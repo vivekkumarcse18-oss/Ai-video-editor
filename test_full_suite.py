@@ -364,6 +364,26 @@ def test_exports_preview_and_download(session_id):
     assert len(r_dl.data) == file_size
     print("✅ Export listing, Range preview streaming, and download verified!")
 
+def test_index_js_syntax():
+    print("\n--- Testing index.html JavaScript Syntax ---")
+    import re
+    with open("index.html", "r", encoding="utf-8") as f:
+        html = f.read()
+    m = re.search(r"<script>(.*?)</script>", html, re.S)
+    assert m, "Missing <script> tag in index.html"
+    js_path = os.path.join(tempfile.gettempdir(), "ui_syntax_check.js")
+    with open(js_path, "w", encoding="utf-8") as jf:
+        jf.write(m.group(1))
+    try:
+        r = subprocess.run(["node", "--check", js_path], capture_output=True, text=True)
+        assert r.returncode == 0, f"JS syntax error in index.html: {r.stderr}"
+        print("✅ index.html JavaScript syntax verified (node --check OK)!")
+    except FileNotFoundError:
+        print("⚠️ node not found; skipped node --check")
+    finally:
+        if os.path.exists(js_path):
+            os.remove(js_path)
+
 def test_vlog_pro_silent_clip():
     print("\n--- Testing vlog_pro.py with Silent Video Clip ---")
     temp_dir = tempfile.mkdtemp(prefix="test_vlog_silent_")
@@ -506,6 +526,7 @@ if __name__ == "__main__":
         test_insta_reel_short_clip()
         test_build_video_e2e_fast()
         test_exports_preview_and_download(test_session)
+        test_index_js_syntax()
         print("\n" + "="*60)
         print("🎉 ALL PROJECT INTEGRATION & UNIT TESTS PASSED SUCCESSFULLY! 100% OPERATIONAL!")
         print("="*60)

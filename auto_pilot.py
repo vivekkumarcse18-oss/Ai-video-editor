@@ -16,8 +16,9 @@ os.makedirs(VIDEOS_DIR, exist_ok=True)
 os.makedirs(RAW_DIR, exist_ok=True)
 
 async def generate_ai_voice(text, audio_out, subs_out, rate="+12%"):
-    communicate = edge_tts.Communicate(text, "hi-IN-MadhurNeural", rate=rate, pitch="+2Hz")
+    communicate = edge_tts.Communicate(text, "hi-IN-MadhurNeural", rate=rate, pitch="+2Hz", boundary="WordBoundary")
     words = []
+    sentences = []
     with open(audio_out, "wb") as f:
         async for chunk in communicate.stream():
             if chunk["type"] == "audio":
@@ -26,14 +27,21 @@ async def generate_ai_voice(text, audio_out, subs_out, rate="+12%"):
                 st = chunk["offset"] / 10000000.0
                 dur = chunk["duration"] / 10000000.0
                 words.append({"word": chunk["text"], "start": st, "end": st + dur})
-    grouped = [
-        {
-            "text": " ".join(x["word"] for x in words[i:i+3]),
-            "start": words[i]["start"],
-            "end": words[min(i+2, len(words)-1)]["end"]
-        }
-        for i in range(0, len(words), 3)
-    ]
+            elif chunk["type"] == "SentenceBoundary":
+                st = chunk["offset"] / 10000000.0
+                dur = chunk["duration"] / 10000000.0
+                sentences.append({"text": chunk["text"], "start": st, "end": st + dur})
+    if words:
+        grouped = [
+            {
+                "text": " ".join(x["word"] for x in words[i:i+3]),
+                "start": words[i]["start"],
+                "end": words[min(i+2, len(words)-1)]["end"]
+            }
+            for i in range(0, len(words), 3)
+        ]
+    else:
+        grouped = sentences
     json.dump(grouped, open(subs_out, "w", encoding="utf-8"), ensure_ascii=False)
 
 def transcribe_my_voice(audio_out, subs_out):

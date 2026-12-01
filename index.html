@@ -1764,7 +1764,13 @@
     async function initSession() {
       try {
         const res = await apiFetch(`/api/session/init?session_id=${CURRENT_SESSION}`);
-        const data = await res.json();
+        const rawText = await res.text();
+        let data = {};
+        try {
+          data = JSON.parse(rawText);
+        } catch (parseErr) {
+          data = { error: rawText || `Server error (HTTP ${res.status})` };
+        }
         CURRENT_SESSION = data.session_id;
         localStorage.setItem("studio_session_id", CURRENT_SESSION);
         const tag = CURRENT_SESSION.substring(0, 8);
@@ -1841,7 +1847,13 @@
             method: "POST",
             body: fd
           });
-          const data = await res.json();
+          const rawText = await res.text();
+        let data = {};
+        try {
+          data = JSON.parse(rawText);
+        } catch (parseErr) {
+          data = { error: rawText || `Server error (HTTP ${res.status})` };
+        }
           if (res.ok) {
             showToast(`Uploaded: ${data.filename}`);
           } else {
@@ -1967,7 +1979,13 @@
     async function loadWorkspaceFiles() {
       try {
         const res = await apiFetch("/api/files");
-        const data = await res.json();
+        const rawText = await res.text();
+        let data = {};
+        try {
+          data = JSON.parse(rawText);
+        } catch (parseErr) {
+          data = { error: rawText || `Server error (HTTP ${res.status})` };
+        }
 
         // 1. Clips List (only real video files)
         const clipsContainer = document.getElementById("fileListClips");
@@ -2034,7 +2052,13 @@
     async function loadSavedLinks() {
       try {
         const res = await apiFetch("/api/links");
-        const data = await res.json();
+        const rawText = await res.text();
+        let data = {};
+        try {
+          data = JSON.parse(rawText);
+        } catch (parseErr) {
+          data = { error: rawText || `Server error (HTTP ${res.status})` };
+        }
         document.getElementById("inputYtLinks").value = data.yt_links || "";
         document.getElementById("inputInstaLink").value = data.insta_link || "";
       } catch (e) {}
@@ -2108,7 +2132,7 @@
       document.getElementById("btnSrcOutput").classList.add("active");
       document.getElementById("btnSrcRef").classList.remove("active");
 
-      const streamUrl = `/api/video/${encodeURIComponent(filename)}?session_id=${encodeURIComponen t(CURRENT_SESSION)}&t=${Date.now()}`;
+      const streamUrl = `/api/video/${encodeURIComponent(filename)}?session_id=${encodeURIComponent(CURRENT_SESSION)}&t=${Date.now()}`;
       studioVideo.src = streamUrl;
       document.getElementById("playerActiveLabel").innerText = `${filename} (Preview)`;
       if (playerEmptyOverlay) playerEmptyOverlay.classList.add("hidden");
@@ -2174,7 +2198,13 @@
       const container = document.getElementById("exportHistoryList");
       try {
         const res = await apiFetch("/api/exports");
-        const data = await res.json();
+        const rawText = await res.text();
+        let data = {};
+        try {
+          data = JSON.parse(rawText);
+        } catch (parseErr) {
+          data = { error: rawText || `Server error (HTTP ${res.status})` };
+        }
         const list = Array.isArray(data) ? data : (data.exports || []);
         const existing = list.filter(x => x.exists).sort((a, b) => {
           if (a.mtime === b.mtime) {
@@ -2248,7 +2278,13 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ quality: quality })
         });
-        const data = await res.json();
+        const rawText = await res.text();
+        let data = {};
+        try {
+          data = JSON.parse(rawText);
+        } catch (parseErr) {
+          data = { error: rawText || `Server error (HTTP ${res.status})` };
+        }
 
         if (res.ok) {
           IS_JOB_RUNNING = true;
@@ -2306,7 +2342,7 @@
             }
           } else if (data.type === "complete" || data.type === "end") {
             const isSuccess = data.type === "complete" ? Boolean(data.success) : (data.code === 0);
-            handleJobFinished(isSuccess, data.engine, data.messa ge || "");
+            handleJobFinished(isSuccess, data.engine, data.message || "");
           } else if (data.type === "error") {
             handleJobFinished(false, data.engine, data.line || data.message || "");
           } else if (data.type === "status") {
@@ -2326,7 +2362,7 @@
       if (STATUS_POLL_TIMER) clearInterval(STATUS_POLL_TIMER);
       STATUS_POLL_TIMER = setInterval(async () => {
         if (!IS_JOB_RUNNING) {
-          clearInterval(STATUS_PO LL_TIMER);
+          clearInterval(STATUS_POLL_TIMER);
           STATUS_POLL_TIMER = null;
           return;
         }
@@ -2369,6 +2405,8 @@
         document.getElementById("boxStateError").style.display = "none";
 
         loadVideoPlayer(previewFile, true);
+        const matte = document.getElementById("videoMatteContainer");
+        if (matte) matte.scrollIntoView({ behavior: "smooth", block: "nearest" });
         await syncAllWorkspaceData();
         showToast("🎉 Video ready! Previewing in play area before download.");
       } else {
@@ -2461,7 +2499,13 @@
             category: "command"
           })
         });
-        const data = await res.json();
+        const rawText = await res.text();
+        let data = {};
+        try {
+          data = JSON.parse(rawText);
+        } catch (parseErr) {
+          data = { error: rawText || `Server error (HTTP ${res.status})` };
+        }
         const hasChanges = Array.isArray(data.applied_changes) && data.applied_changes.length > 0;
         if (data.meta_updated) {
           await loadMetadata();
@@ -2523,7 +2567,7 @@
     }
 
     // Initialization
-    window.addEvtLi"DOMContentLoaded", async () => {
+    window.addEventListener("DOMContentLoaded", async () => {
       await initSession();
       selectEngineMode("auto_pilot");
       const exportsList = await syncAllWorkspaceData();
