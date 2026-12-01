@@ -9,6 +9,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libglib2.0-0 \
     curl \
     git \
+    nodejs \
     && rm -rf /var/lib/apt/lists/*
 
 # Hugging Face Spaces runs as user 1000

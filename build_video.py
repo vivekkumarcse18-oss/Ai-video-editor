@@ -298,6 +298,57 @@ def probe_video_duration(path):
     except Exception:
         return 5.0
 
+def download_clip_from_url(url, out_path, base_dir=None):
+    """
+    Resilient yt-dlp downloader with multiple YouTube player_client fallbacks
+    and optional cookies.txt support for cloud deployments.
+    Returns (success: bool, error_message: str).
+    """
+    search_dirs = [d for d in [base_dir, BASE_DIR, SCRIPT_DIR] if d]
+    cookies_args = []
+    for d in search_dirs:
+        cp = os.path.join(d, "cookies.txt")
+        if os.path.exists(cp):
+            cookies_args = ["--cookies", cp]
+            break
+
+    strategies = [
+        [
+            "yt-dlp", "--no-playlist", "--geo-bypass",
+            "--extractor-args", "youtube:player_client=android,tv_embedded,web",
+            "-f", "bestvideo[ext=mp4][height<=1080]+bestaudio[ext=m4a]/best[ext=mp4]/best",
+            "--merge-output-format", "mp4",
+            *cookies_args,
+            "-o", out_path, url
+        ],
+        [
+            "yt-dlp", "--no-playlist", "--geo-bypass",
+            "--extractor-args", "youtube:player_client=ios,mweb",
+            "-f", "best[ext=mp4]/best",
+            "--merge-output-format", "mp4",
+            *cookies_args,
+            "-o", out_path, url
+        ]
+    ]
+
+    last_err = ""
+    for cmd in strategies:
+        if os.path.exists(out_path):
+            try:
+                os.remove(out_path)
+            except Exception:
+                pass
+        try:
+            res = subprocess.run(cmd, capture_output=True, text=True, timeout=90)
+            if res.returncode == 0 and os.path.exists(out_path) and os.path.getsize(out_path) > 1000:
+                return True, ""
+            err_lines = [l.strip() for l in (res.stderr or res.stdout or "").splitlines() if l.strip()]
+            if err_lines:
+                last_err = err_lines[-1]
+        except Exception as e:
+            last_err = str(e)
+    return False, last_err
+
 def render_cuts_with_ffmpeg(cut_specs, audio_path, out_path, total_dur, target_w, target_h, bitrate, cfg, subs=None, hook_title=""):
     """
     High-speed native FFmpeg renderer (~15-30x faster than Python frame-by-frame MoviePy).

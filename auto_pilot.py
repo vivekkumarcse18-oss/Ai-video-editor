@@ -1,6 +1,6 @@
 from audio_master import master_voice, mix_voice_and_bgm
 import os, glob, json, shutil, asyncio, subprocess, requests, edge_tts
-from build_video import build_video
+from build_video import build_video, download_clip_from_url
 from upload_youtube import upload_video
 from edit_config import load_edit_config
 
@@ -38,12 +38,16 @@ async def generate_ai_voice(text, audio_out, subs_out, rate="+12%"):
 
 def transcribe_my_voice(audio_out, subs_out):
     from faster_whisper import WhisperModel
-    model = WhisperModel("base", device="cpu", compute_type="int8")
+    try:
+        model = WhisperModel("base", device="cpu", compute_type="int8")
+    except Exception:
+        model = WhisperModel("tiny", device="cpu", compute_type="int8")
     segments, _ = model.transcribe(audio_out, word_timestamps=True)
     words = []
     for seg in segments:
-        for w in seg.words:
-            words.append({"word": w.word.strip(), "start": w.start, "end": w.end})
+        for w in (seg.words or []):
+            if (w.word or "").strip():
+                words.append({"word": w.word.strip(), "start": w.start, "end": w.end})
     grouped = [
         {
             "text": " ".join(x["word"] for x in words[i:i+3]),
@@ -57,17 +61,21 @@ def transcribe_my_voice(audio_out, subs_out):
 def download_yt_links(links_file):
     links = [l.strip() for l in open(links_file, "r", encoding="utf-8") if l.strip().startswith("http")]
     if not links:
-        return False
+        return False, ""
     for f in os.listdir(VIDEOS_DIR):
         os.remove(os.path.join(VIDEOS_DIR, f))
+    downloaded = 0
+    last_err = ""
     for i, url in enumerate(links, 1):
         print(f"Downloading YouTube video {i}/{len(links)}: {url}...")
         out_tpl = os.path.join(VIDEOS_DIR, f"{i:02d}.mp4")
-        subprocess.run([
-            "yt-dlp", "-f", "bestvideo[ext=mp4][height<=1080]+bestaudio[ext=m4a]/best[ext=mp4]/best",
-            "--merge-output-format", "mp4", "-o", out_tpl, url
-        ], check=True)
-    return True
+        ok, err = download_clip_from_url(url, out_tpl, base_dir=BASE_DIR)
+        if ok:
+            downloaded += 1
+        else:
+            last_err = err
+            print(f"Warning: could not download {url}: {err}")
+    return downloaded > 0, last_err
 
 def fetch_wikimedia_video(query):
     headers = {"User-Agent": "YTShortsBot/1.0 (contact@example.com)"}
@@ -136,10 +144,14 @@ def run_autopilot():
     links_file = os.path.join(RAW_DIR, "links.txt")
     raws = sorted([
         f for f in glob.glob(os.path.join(RAW_DIR, "*.*"))
-        if f.lower().endswith((".mp4", ".mov", ".mkv"))
+        if f.lower().endswith((".mp4", ".mov", ".mkv", ".webm"))
     ])
 
-    if os.path.exists(links_file) and download_yt_links(links_file):
+    yt_ok, yt_err = (False, "")
+    if os.path.exists(links_file):
+        yt_ok, yt_err = download_yt_links(links_file)
+
+    if yt_ok:
         print("2. Downloaded YouTube link(s) from Raw video/links.txt!")
     elif raws:
         for f in os.listdir(VIDEOS_DIR):
@@ -151,6 +163,9 @@ def run_autopilot():
         print("2. Fetching Free Moving HD Video Clips...")
         prompts = meta.get("prompts") or ["miami sunset city", "modern architecture neon", "street lights night"]
         download_moving_videos(prompts)
+        if not glob.glob(os.path.join(VIDEOS_DIR, "*.mp4")):
+            reason = f" ({yt_err})" if yt_err else ""
+            raise RuntimeError(f"YouTube download blocked on cloud server{reason}. Please upload an .mp4 clip directly in Step 2 -> Video Clips!")
 
     print("3. Rendering Pro Studio Master Edit...")
     build_video()

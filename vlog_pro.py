@@ -1,5 +1,5 @@
 import os, sys, glob, re, subprocess, shutil
-from build_video import crop_and_pro_fx, get_export_resolution_and_bitrate
+from build_video import crop_and_pro_fx, get_export_resolution_and_bitrate, download_clip_from_url
 from edit_config import load_edit_config
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -85,14 +85,10 @@ def run_vlog_pro():
             urls = [l.strip() for l in open(links_file, "r", encoding="utf-8") if l.strip().startswith("http")]
             for i, u in enumerate(urls, 1):
                 out_tpl = os.path.join(RAW_DIR, f"yt_clip_{i:02d}.mp4")
-                try:
-                    print(f"Downloading video clip {i}/{len(urls)} from link...")
-                    subprocess.run([
-                        "yt-dlp", "-f", "bestvideo[ext=mp4][height<=1080]+bestaudio[ext=m4a]/best[ext=mp4]/best",
-                        "--merge-output-format", "mp4", "-o", out_tpl, u
-                    ], check=True, timeout=90)
-                except Exception as e:
-                    print(f"Warning: could not download link {u}: {e}")
+                print(f"Downloading video clip {i}/{len(urls)} from link...")
+                ok, err = download_clip_from_url(u, out_tpl, base_dir=BASE_DIR)
+                if not ok:
+                    print(f"Warning: could not download link {u}: {err}")
             raws = sorted([
                 f for f in glob.glob(os.path.join(RAW_DIR, "*.*"))
                 if f.lower().endswith((".mp4", ".mov", ".mkv", ".webm"))
