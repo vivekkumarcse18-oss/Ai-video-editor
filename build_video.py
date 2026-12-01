@@ -349,6 +349,54 @@ def download_clip_from_url(url, out_path, base_dir=None):
             last_err = str(e)
     return False, last_err
 
+def _format_ass_time(sec):
+    sec = max(0.0, float(sec))
+    h = int(sec // 3600)
+    m = int((sec % 3600) // 60)
+    s = sec % 60
+    return f"{h}:{m:02d}:{s:05.2f}"
+
+def write_ass_subtitles(subs, ass_path, target_w, target_h, cfg):
+    """Generates a single lightweight .ass subtitle file with styled pill background."""
+    scale_factor = target_w / 1080.0
+    c_size = cfg.get("caption_size", "medium")
+    base_font_px = 60 if c_size == "small" else (96 if c_size == "large" else 76)
+    font_size = int(base_font_px * scale_factor)
+
+    c_color = cfg.get("caption_color", "yellow")
+    r, g, b = COLOR_RGB_MAP.get(c_color, (255, 230, 0))
+    primary_ass = f"&H00{b:02X}{g:02X}{r:02X}"
+
+    c_pos = cfg.get("caption_position", "bottom")
+    align = 8 if c_pos == "top" else (5 if c_pos == "center" else 2)
+    margin_v = int((340 if c_pos == "top" else (0 if c_pos == "center" else 360)) * scale_factor)
+    box_pad = max(12, int(20 * scale_factor))
+
+    lines = [
+        "[Script Info]",
+        "ScriptType: v4.00+",
+        f"PlayResX: {target_w}",
+        f"PlayResY: {target_h}",
+        "WrapStyle: 1",
+        "",
+        "[V4+ Styles]",
+        "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
+        f"Style: Default,DejaVu Sans,{font_size},{primary_ass},{primary_ass},&H00000000,&HD2000000,-1,0,0,0,100,100,0,0,3,{box_pad},0,{align},40,40,{margin_v},1",
+        "",
+        "[Events]",
+        "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text"
+    ]
+    for s in subs:
+        txt = (s.get("text") or "").strip().upper().replace("\n", " ").replace("{", "(").replace("}", ")")
+        if not txt:
+            continue
+        st = max(0.0, float(s.get("start", 0.0)))
+        en = max(st + 0.15, float(s.get("end", st + 0.5)))
+        lines.append(f"Dialogue: 0,{_format_ass_time(st)},{_format_ass_time(en)},Default,,0,0,0,,{txt}")
+
+    with open(ass_path, "w", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
+
 def render_cuts_with_ffmpeg(cut_specs, audio_path, out_path, total_dur, target_w, target_h, bitrate, cfg, subs=None, hook_title=""):
     """
     High-speed native FFmpeg renderer (~15-30x faster than Python frame-by-frame MoviePy).
@@ -433,34 +481,19 @@ def render_cuts_with_ffmpeg(cut_specs, audio_path, out_path, total_dur, target_w
             cur_v = "vhook"
             in_idx += 1
 
-        # Caption PNG overlays
+        # Captions burned via single ASS filter (zero extra input decoders, low RAM for long videos)
         if cfg.get("captions_enabled", True) and subs:
-            scale_factor = target_w / 1080.0
-            c_pos = cfg.get("caption_position", "bottom")
-            base_y = 340 if c_pos == "top" else (820 if c_pos == "center" else 1310)
-            y_pos = int(base_y * scale_factor)
-            c_color = cfg.get("caption_color", "yellow")
-            c_size = cfg.get("caption_size", "medium")
-            for k, s in enumerate(subs):
-                txt = (s.get("text") or "").strip()
-                if not txt:
-                    continue
-                st = max(0.0, float(s.get("start", 0.0)))
-                en = max(st + 0.15, float(s.get("end", st + 0.5)))
-                c_img = render_caption_image(txt, target_w=target_w, caption_color=c_color, caption_size=c_size)
-                c_png = os.path.join(temp_dir, f"sub_{k}.png")
-                c_img.save(c_png)
-                inputs.extend(["-i", c_png])
-                out_lbl = f"vsub{k}"
-                fc_parts.append(
-                    f"[{cur_v}][{in_idx}:v]overlay=x=(W-w)/2:y={y_pos}:repeatlast=1:enable='between(t,{st:.3f},{en:.3f})'[{out_lbl}]"
-                )
-                cur_v = out_lbl
-                in_idx += 1
+            has_text = any((s.get("text") or "").strip() for s in subs)
+            if has_text:
+                ass_path = os.path.join(temp_dir, "subs.ass")
+                write_ass_subtitles(subs, ass_path, target_w, target_h, cfg)
+                fc_parts.append(f"[{cur_v}]ass=subs.ass[vsub]")
+                cur_v = "vsub"
 
         fc_str = ";".join(fc_parts)
 
-        os.makedirs(os.path.dirname(out_path), exist_ok=True)
+        abs_out = os.path.abspath(out_path)
+        os.makedirs(os.path.dirname(abs_out), exist_ok=True)
         crf_val = "20" if target_w >= 2160 else "22"
         max_rate = "25000k" if target_w >= 2160 else "8000k"
         buf_sz = "50000k" if target_w >= 2160 else "16000k"
@@ -477,9 +510,9 @@ def render_cuts_with_ffmpeg(cut_specs, audio_path, out_path, total_dur, target_w
             "-t", f"{total_dur:.3f}",
             "-threads", "0",
             "-movflags", "+faststart",
-            out_path
+            abs_out
         ]
-        res = subprocess.run(cmd, capture_output=True, text=True)
+        res = subprocess.run(cmd, cwd=temp_dir, capture_output=True, text=True)
         if res.returncode != 0:
             err_tail = "\n".join((res.stderr or "").splitlines()[-15:])
             raise RuntimeError(f"FFmpeg render failed (code {res.returncode}): {err_tail}")
@@ -516,7 +549,7 @@ def build_video():
     if len(vids) == 1:
         src_dur = probe_video_duration(vids[0])
         pace_sec = 1.6 if cut_pace == "fast" else (5.0 if cut_pace == "slow" else 3.0)
-        num_cuts = max(3, int(total_dur // pace_sec))
+        num_cuts = min(12, max(3, int(total_dur // pace_sec)))
         per_dur = total_dur / num_cuts
         usable_start = min(2.0, src_dur * 0.1) if src_dur > per_dur * 1.5 else 0.0
         usable_end = max(usable_start, src_dur - per_dur)

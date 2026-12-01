@@ -179,7 +179,7 @@ def build_insta_reel():
     cut_specs = []
     if len(raws) == 1:
         src_dur = probe_video_duration(raws[0])
-        num_cuts = max(4, int(total_dur // cut_speed))
+        num_cuts = min(12, max(4, int(total_dur // cut_speed)))
         per_dur = total_dur / num_cuts
         max_start = max(0.0, src_dur - min(per_dur, src_dur * 0.8))
         starts = np.linspace(0.0, max_start, num_cuts)

@@ -1,12 +1,15 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>VIDEO AUTOMATION - AI Video Studio</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link
+    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap"
+    rel="stylesheet">
   <style>
     :root {
       /* Base Clean Light Palette */
@@ -298,9 +301,20 @@
       font-size: 19px;
     }
 
-    .mode-yt .engine-icon-pill { background: #fee2e2; color: #dc2626; }
-    .mode-vlog .engine-icon-pill { background: #e0f2fe; color: #0284c7; }
-    .mode-insta .engine-icon-pill { background: #fce7f3; color: #be185d; }
+    .mode-yt .engine-icon-pill {
+      background: #fee2e2;
+      color: #dc2626;
+    }
+
+    .mode-vlog .engine-icon-pill {
+      background: #e0f2fe;
+      color: #0284c7;
+    }
+
+    .mode-insta .engine-icon-pill {
+      background: #fce7f3;
+      color: #be185d;
+    }
 
     .engine-radio-check {
       width: 20px;
@@ -663,8 +677,15 @@
     }
 
     @keyframes fadeIn {
-      from { opacity: 0; transform: translateY(6px); }
-      to { opacity: 1; transform: translateY(0); }
+      from {
+        opacity: 0;
+        transform: translateY(6px);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
     }
 
     .loading-spinner-ring {
@@ -678,8 +699,13 @@
     }
 
     @keyframes spin {
-      0% { transform: rotate(0deg); }
-      100% { transform: rotate(360deg); }
+      0% {
+        transform: rotate(0deg);
+      }
+
+      100% {
+        transform: rotate(360deg);
+      }
     }
 
     .complete-icon-badge {
@@ -749,8 +775,13 @@
     }
 
     @keyframes indeterminate {
-      0% { left: -40%; }
-      100% { left: 100%; }
+      0% {
+        left: -40%;
+      }
+
+      100% {
+        left: 100%;
+      }
     }
 
     /* ================= 7. RIGHT COLUMN: PLAYER & EXPORTS ================= */
@@ -1125,7 +1156,7 @@
       border-radius: 30px;
       font-size: 13px;
       font-weight: 600;
-      box-shadow: 0 10px 30px rgba(0,0,0,0.25);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
       z-index: 300;
       opacity: 0;
       transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
@@ -1181,6 +1212,7 @@
     }
 
     @media (max-width: 640px) {
+
       .studio-card,
       .generate-action-card,
       .player-card {
@@ -1229,13 +1261,15 @@
     }
   </style>
 </head>
+
 <body data-mode="auto_pilot">
 
   <!-- ================= TOP HEADER ================= -->
   <header class="app-header">
     <div class="brand-group">
       <div class="brand-icon-box" id="brandIconBox">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.5"
+          stroke-linecap="round" stroke-linejoin="round">
           <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
         </svg>
       </div>
@@ -1254,7 +1288,9 @@
       <span id="engineHealthBadge" style="display:none;"><span id="engineHealthText"></span></span>
 
       <button class="btn btn-sm" onclick="syncAllWorkspaceData()" title="Refresh workspace data">
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"/></svg>
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2" />
+        </svg>
         <span>Refresh</span>
       </button>
     </div>
@@ -1294,18 +1330,18 @@
             </div>
             <div class="engine-title">Self-Vlog Jump-Cuts</div>
             <div class="engine-desc">Cuts silence pauses (< -30dB), adds 1.08x dynamic zoom & captions</div>
-          </div>
-
-          <!-- Mode 3: Instagram Reel Beat Sync -->
-          <div class="engine-card mode-insta" id="cardModeReel" onclick="selectEngineMode('insta_reel')">
-            <div class="engine-card-header">
-              <div class="engine-icon-pill">📸</div>
-              <div class="engine-radio-check"></div>
             </div>
-            <div class="engine-title">Instagram Reel</div>
-            <div class="engine-desc">Slices video cuts in rhythm with trending Instagram audio & style</div>
+
+            <!-- Mode 3: Instagram Reel Beat Sync -->
+            <div class="engine-card mode-insta" id="cardModeReel" onclick="selectEngineMode('insta_reel')">
+              <div class="engine-card-header">
+                <div class="engine-icon-pill">📸</div>
+                <div class="engine-radio-check"></div>
+              </div>
+              <div class="engine-title">Instagram Reel</div>
+              <div class="engine-desc">Slices video cuts in rhythm with trending Instagram audio & style</div>
+            </div>
           </div>
-        </div>
       </section>
 
       <!-- STEP 2: MEDIA INPUTS & SCRIPT -->
@@ -1339,12 +1375,14 @@
             <div class="dropzone-icon">📁</div>
             <div class="dropzone-title">Drop Raw Video Clips Here or Click to Upload</div>
             <div class="dropzone-sub">Supports .mp4, .mov, .mkv (Multiple files accepted)</div>
-            <input type="file" id="fileInputClips" multiple accept="video/*,.mp4,.mov,.mkv" style="display:none;" onchange="uploadSelectedFiles(this.files, 'raw')">
+            <input type="file" id="fileInputClips" multiple accept="video/*,.mp4,.mov,.mkv" style="display:none;"
+              onchange="uploadSelectedFiles(this.files, 'raw')">
           </div>
 
           <!-- YouTube Link Box -->
           <div class="link-box-row">
-            <input type="text" class="input-field" id="inputYtLinks" placeholder="Paste your video link here (or multiple URLs separated by newlines)...">
+            <input type="text" class="input-field" id="inputYtLinks"
+              placeholder="Paste your video link here (or multiple URLs separated by newlines)...">
             <button class="btn btn-mode-primary" onclick="saveYouTubeLinks()">Save Link</button>
             <button class="btn" onclick="clearSavedLink('yt')" title="Clear saved link">Clear</button>
           </div>
@@ -1364,21 +1402,27 @@
         <!-- SUB TAB 2: VOICE & SCRIPT -->
         <div class="tab-content-area" id="tabContentVoice">
           <div style="margin-bottom:14px;">
-            <label style="font-size:12.5px; font-weight:700; color:var(--text-main); display:flex; justify-content:space-between; margin-bottom:6px;">
+            <label
+              style="font-size:12.5px; font-weight:700; color:var(--text-main); display:flex; justify-content:space-between; margin-bottom:6px;">
               <span>📝 AI Hindi Voice Script (Auto-generates speech + subtitles)</span>
-              <span id="txtScriptWordCount" style="color:var(--accent-blue); font-family:var(--font-mono); font-size:11.5px;">0 words (~0s)</span>
+              <span id="txtScriptWordCount"
+                style="color:var(--accent-blue); font-family:var(--font-mono); font-size:11.5px;">0 words (~0s)</span>
             </label>
-            <textarea class="input-field" id="inputAiScript" placeholder="Paste your script here (supports Hindi, Hinglish, and English voiceovers)..." oninput="updateScriptCount()" onchange="saveMetadataChanges()"></textarea>
+            <textarea class="input-field" id="inputAiScript"
+              placeholder="Paste your script here (supports Hindi, Hinglish, and English voiceovers)..."
+              oninput="updateScriptCount()" onchange="saveMetadataChanges()"></textarea>
           </div>
 
           <div style="margin-top:16px; padding-top:16px; border-top:1px solid var(--border-color);">
             <div style="font-size:12.5px; font-weight:700; color:var(--text-main); margin-bottom:8px;">
               🎙️ OR Upload Your Own Voiceover (Optional)
             </div>
-            <div class="file-dropzone" style="padding:18px;" onclick="document.getElementById('fileInputVoice').click()">
+            <div class="file-dropzone" style="padding:18px;"
+              onclick="document.getElementById('fileInputVoice').click()">
               <div style="font-size:12.5px; font-weight:600;">Drop your recorded voice audio (.mp3, .wav)</div>
               <div class="dropzone-sub">Whisper will automatically generate word-level synced captions!</div>
-              <input type="file" id="fileInputVoice" accept="audio/*,.mp3,.wav,.m4a" style="display:none;" onchange="uploadSelectedFiles(this.files, 'voice')">
+              <input type="file" id="fileInputVoice" accept="audio/*,.mp3,.wav,.m4a" style="display:none;"
+                onchange="uploadSelectedFiles(this.files, 'voice')">
             </div>
             <div id="fileListVoice"></div>
           </div>
@@ -1391,8 +1435,10 @@
               <label style="font-size:12px; font-weight:700; color:var(--text-main); display:block; margin-bottom:6px;">
                 🏷️ Video Hook Banner Title
               </label>
-              <input type="text" class="input-field" id="inputHookTitle" placeholder="Enter your hook banner title here..." onchange="saveMetadataChanges()" style="width:100%;">
-              <span style="font-size:11px; color:var(--text-muted);">Shown in top red banner during the first 4 seconds.</span>
+              <input type="text" class="input-field" id="inputHookTitle"
+                placeholder="Enter your hook banner title here..." onchange="saveMetadataChanges()" style="width:100%;">
+              <span style="font-size:11px; color:var(--text-muted);">Shown in top red banner during the first 4
+                seconds.</span>
             </div>
 
             <div>
@@ -1412,13 +1458,15 @@
               🎵 Background Music (.mp3) or Instagram Audio URL
             </div>
             <div class="link-box-row">
-              <input type="text" class="input-field" id="inputInstaLink" placeholder="Paste your Instagram Reel link here for trending audio...">
+              <input type="text" class="input-field" id="inputInstaLink"
+                placeholder="Paste your Instagram Reel link here for trending audio...">
               <button class="btn btn-mode-primary" onclick="saveInstagramLink()">Save Link</button>
               <button class="btn" onclick="clearSavedLink('insta')" title="Clear saved link">Clear</button>
             </div>
             <div class="file-dropzone" style="padding:16px;" onclick="document.getElementById('fileInputBgm').click()">
               <div style="font-size:12.5px; font-weight:600;">Or Upload BGM Audio File (.mp3)</div>
-              <input type="file" id="fileInputBgm" accept="audio/*,.mp3,.wav" style="display:none;" onchange="uploadSelectedFiles(this.files, 'bgm')">
+              <input type="file" id="fileInputBgm" accept="audio/*,.mp3,.wav" style="display:none;"
+                onchange="uploadSelectedFiles(this.files, 'bgm')">
             </div>
             <div id="fileListBgm"></div>
           </div>
@@ -1429,7 +1477,9 @@
       <section class="generate-action-card">
         <!-- 1. Idle State: Big Action Button -->
         <button class="btn-generate" id="btnMainGenerate" onclick="startVideoAutomation()">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+            <polygon points="5 3 19 12 5 21 5 3" />
+          </svg>
           <span id="btnMainGenerateText">⚡ GENERATE YOUTUBE SHORTS</span>
         </button>
 
@@ -1438,15 +1488,18 @@
           <div class="loading-spinner-ring"></div>
           <div class="status-card-title">🎬 Video Editing in Progress...</div>
           <div class="status-card-desc" id="txtLoadingDesc">
-            AI aapke clips aur music ko process kar raha hai. Kripya thoda intezar karein (usually 30–50 seconds lagte hain)...
+            AI aapke clips aur music ko process kar raha hai. Kripya thoda intezar karein (usually 30–50 seconds lagte
+            hain)...
           </div>
           <div class="progress-bar-bg" style="margin: 16px 0 12px 0;">
             <div class="progress-bar-fill indeterminate" id="progressBarFill"></div>
           </div>
           <div style="display:flex; justify-content:space-between; align-items:center;">
-            <span id="txtCurrentActionText" style="font-size:12px; color:var(--mode-color); font-weight:700;">✨ Starting video engine...</span>
+            <span id="txtCurrentActionText" style="font-size:12px; color:var(--mode-color); font-weight:700;">✨ Starting
+              video engine...</span>
             <div style="display:flex; align-items:center; gap:10px;">
-              <span id="txtLoadingElapsed" style="font-size:11.5px; color:var(--text-muted); font-family:var(--font-mono);">0s</span>
+              <span id="txtLoadingElapsed"
+                style="font-size:11.5px; color:var(--text-muted); font-family:var(--font-mono);">0s</span>
               <button class="btn btn-sm btn-danger" onclick="stopActiveJob()">⏹ Cancel</button>
             </div>
           </div>
@@ -1457,10 +1510,12 @@
           <div class="complete-icon-badge">✓</div>
           <div class="status-card-title" style="color:#059669;">🎉 Video Editing Complete!</div>
           <div class="status-card-desc">
-            Aapka video successfully ban kar ready ho gaya hai. Aap ise seedhe download kar sakte hain ya player me dekh sakte hain!
+            Aapka video successfully ban kar ready ho gaya hai. Aap ise seedhe download kar sakte hain ya player me dekh
+            sakte hain!
           </div>
           <div style="display:flex; gap:10px; margin-top:16px; width:100%;">
-            <a class="btn btn-success" id="btnCompleteDownload" href="#" download onclick="return handleDownloadClick(event)" style="flex:1; padding:12px; font-weight:700;">
+            <a class="btn btn-success" id="btnCompleteDownload" href="#" download
+              onclick="return handleDownloadClick(event)" style="flex:1; padding:12px; font-weight:700;">
               ⬇️ Download MP4
             </a>
             <button class="btn" onclick="resetToGenerateNew()" style="flex:1; padding:12px;">
@@ -1500,7 +1555,8 @@
             <span>🎬 Video Player</span>
           </div>
           <div class="source-pills-row">
-            <button class="src-pill-btn active" id="btnSrcOutput" onclick="switchVideoSource('output')">Rendered Video</button>
+            <button class="src-pill-btn active" id="btnSrcOutput" onclick="switchVideoSource('output')">Rendered
+              Video</button>
             <button class="src-pill-btn" id="btnSrcRef" onclick="switchVideoSource('reference')">Ref Style Reel</button>
           </div>
         </div>
@@ -1513,7 +1569,8 @@
           <div class="player-empty-overlay" id="playerEmptyOverlay">
             <div class="player-empty-icon">🎬</div>
             <div class="player-empty-title">Video Preview Play Area</div>
-            <div class="player-empty-sub" id="playerEmptySub">Edit a video to preview and watch it here before downloading.</div>
+            <div class="player-empty-sub" id="playerEmptySub">Edit a video to preview and watch it here before
+              downloading.</div>
           </div>
           <div class="safe-zone-overlay" id="safeZoneOverlay">
             <span class="safe-zone-badge">9:16 SAFE ZONE</span>
@@ -1526,18 +1583,27 @@
             <button class="btn btn-sm" onclick="toggleSafeZoneGuide()" title="Toggle Safe-Zone overlay guides">
               🔲 Safe-Zone Guide
             </button>
-            <span id="playerActiveLabel" style="font-size:11.5px; color:var(--text-muted); font-family:var(--font-mono);">No video loaded</span>
+            <span id="playerActiveLabel"
+              style="font-size:11.5px; color:var(--text-muted); font-family:var(--font-mono);">No video loaded</span>
           </div>
 
           <!-- Big Download Button -->
-          <a class="btn-download-main disabled" id="btnDownloadMain" href="#" download onclick="return handleDownloadClick(event)">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <a class="btn-download-main disabled" id="btnDownloadMain" href="#" download
+            onclick="return handleDownloadClick(event)">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="7 10 12 15 17 10" />
+              <line x1="12" y1="15" x2="12" y2="3" />
+            </svg>
             <span>⬇️ DOWNLOAD MP4 VIDEO</span>
           </a>
 
           <!-- Publish to YouTube Modal Trigger -->
           <button class="btn-youtube-pub" onclick="openYouTubeModal()">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.5 12 3.5 12 3.5s-7.5 0-9.4.6A3 3 0 0 0 .5 6.2 31.4 31.4 0 0 0 0 12a31.4 31.4 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.6 9.4.6 9.4.6s7.5 0 9.4-.6a3 3 0 0 0 2.1-2.1 31.4 31.4 0 0 0 .5-5.8 31.4 31.4 0 0 0-.5-5.8zM9.5 15.6V8.4l6.3 3.6-6.3 3.6z"/></svg>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
+              <path
+                d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.5 12 3.5 12 3.5s-7.5 0-9.4.6A3 3 0 0 0 .5 6.2 31.4 31.4 0 0 0 0 12a31.4 31.4 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.6 9.4.6 9.4.6s7.5 0 9.4-.6a3 3 0 0 0 2.1-2.1 31.4 31.4 0 0 0 .5-5.8 31.4 31.4 0 0 0-.5-5.8zM9.5 15.6V8.4l6.3 3.6-6.3 3.6z" />
+            </svg>
             <span>Publish Directly to YouTube</span>
           </button>
         </div>
@@ -1564,7 +1630,9 @@
 
   <!-- ================= FLOATING AI DIRECTOR & EDIT CHAT ================= -->
   <button class="chat-floating-btn" onclick="toggleChatDrawer()">
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+    </svg>
     <span>AI Edit Chat</span>
   </button>
 
@@ -1574,8 +1642,10 @@
         <span>🤖 AI Video Editor &amp; Guide</span>
       </div>
       <div style="display:flex; align-items:center; gap:8px;">
-        <button class="btn btn-sm" style="padding:3px 8px; font-size:11px;" onclick="quickSendChat('Reset settings')" title="Reset all edit settings to defaults">Reset</button>
-        <button style="background:none; border:none; color:var(--text-dim); font-size:16px; cursor:pointer;" onclick="toggleChatDrawer()">✕</button>
+        <button class="btn btn-sm" style="padding:3px 8px; font-size:11px;" onclick="quickSendChat('Reset settings')"
+          title="Reset all edit settings to defaults">Reset</button>
+        <button style="background:none; border:none; color:var(--text-dim); font-size:16px; cursor:pointer;"
+          onclick="toggleChatDrawer()">✕</button>
       </div>
     </div>
 
@@ -1597,11 +1667,14 @@
       <div class="chat-chip" onclick="quickSendChat('Music low karo')">Music low</div>
       <div class="chat-chip" onclick="quickSendChat('Fast cuts')">Fast cuts</div>
       <div class="chat-chip" onclick="quickSendChat('Show settings')">Settings</div>
-      <div class="chat-chip" style="border-color:var(--mode-color); color:var(--mode-color); font-weight:700;" onclick="quickSendChat('Re-edit')">⚡ Re-Edit Now</div>
+      <div class="chat-chip" style="border-color:var(--mode-color); color:var(--mode-color); font-weight:700;"
+        onclick="quickSendChat('Re-edit')">⚡ Re-Edit Now</div>
     </div>
 
     <div class="chat-input-bar">
-      <input type="text" class="input-field" id="chatInputText" placeholder="Guide AI (e.g. Caption white karo, Music kam)..." onkeydown="if(event.key==='Enter') sendChatMessage()">
+      <input type="text" class="input-field" id="chatInputText"
+        placeholder="Guide AI (e.g. Caption white karo, Music kam)..."
+        onkeydown="if(event.key==='Enter') sendChatMessage()">
       <button class="btn btn-mode-primary btn-sm" onclick="sendChatMessage()">Apply</button>
     </div>
   </div>
@@ -1613,27 +1686,37 @@
         <div class="card-title">
           <span>🚀 Publish Video to YouTube</span>
         </div>
-        <button style="background:none; border:none; color:var(--text-dim); font-size:18px; cursor:pointer;" onclick="closeYouTubeModal()">✕</button>
+        <button style="background:none; border:none; color:var(--text-dim); font-size:18px; cursor:pointer;"
+          onclick="closeYouTubeModal()">✕</button>
       </div>
 
       <div style="display:flex; flex-direction:column; gap:12px; margin-top:10px;">
         <div>
-          <label style="font-size:12px; font-weight:700; color:var(--text-main); display:block; margin-bottom:4px;">Video Title (#shorts)</label>
-          <input type="text" class="input-field" id="modalYtTitle" style="width:100%;" placeholder="Enter your video title here...">
+          <label
+            style="font-size:12px; font-weight:700; color:var(--text-main); display:block; margin-bottom:4px;">Video
+            Title (#shorts)</label>
+          <input type="text" class="input-field" id="modalYtTitle" style="width:100%;"
+            placeholder="Enter your video title here...">
         </div>
 
         <div>
-          <label style="font-size:12px; font-weight:700; color:var(--text-main); display:block; margin-bottom:4px;">Description</label>
-          <textarea class="input-field" id="modalYtDesc" style="width:100%; min-height:70px;" placeholder="Enter your video description and hashtags here..."></textarea>
+          <label
+            style="font-size:12px; font-weight:700; color:var(--text-main); display:block; margin-bottom:4px;">Description</label>
+          <textarea class="input-field" id="modalYtDesc" style="width:100%; min-height:70px;"
+            placeholder="Enter your video description and hashtags here..."></textarea>
         </div>
 
         <div>
-          <label style="font-size:12px; font-weight:700; color:var(--text-main); display:block; margin-bottom:4px;">Tags (comma-separated)</label>
-          <input type="text" class="input-field" id="modalYtTags" style="width:100%;" placeholder="Enter comma-separated tags here...">
+          <label style="font-size:12px; font-weight:700; color:var(--text-main); display:block; margin-bottom:4px;">Tags
+            (comma-separated)</label>
+          <input type="text" class="input-field" id="modalYtTags" style="width:100%;"
+            placeholder="Enter comma-separated tags here...">
         </div>
 
         <div>
-          <label style="font-size:12px; font-weight:700; color:var(--text-main); display:block; margin-bottom:4px;">Privacy Status</label>
+          <label
+            style="font-size:12px; font-weight:700; color:var(--text-main); display:block; margin-bottom:4px;">Privacy
+            Status</label>
           <select class="input-field" id="modalYtPrivacy" style="width:100%;">
             <option value="public" selected>Public (Instant)</option>
             <option value="unlisted">Unlisted</option>
@@ -1860,7 +1943,7 @@
         document.getElementById("modalYtDesc").value = meta.description || "";
         document.getElementById("modalYtTags").value = (meta.tags || []).join(", ");
         document.getElementById("modalYtPrivacy").value = meta.privacyStatus || "public";
-        if (meta.quality) document.getElementById("selExportQuality").value = meta.quality;
+        if (meta.quality) document.getElementById("selExpo rtQuality").value = meta.quality;
         updateScriptCount();
       } catch (e) {}
     }
@@ -1874,7 +1957,7 @@
       try {
         await apiFetch("/api/metadata", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "applicatio n/json" },
           body: JSON.stringify(payload)
         });
       } catch (e) {}
@@ -1943,7 +2026,7 @@
           }
         });
       } catch (e) {
-        console.error("Failed to load workspace files", e);
+        console.error( "Failed to load workspace files", e);
       }
     }
 
@@ -2025,7 +2108,7 @@
       document.getElementById("btnSrcOutput").classList.add("active");
       document.getElementById("btnSrcRef").classList.remove("active");
 
-      const streamUrl = `/api/video/${encodeURIComponent(filename)}?session_id=${encodeURIComponent(CURRENT_SESSION)}&t=${Date.now()}`;
+      const streamUrl = `/api/video/${encodeURIComponent(filename)}?session_id=${encodeURIComponen t(CURRENT_SESSION)}&t=${Date.now()}`;
       studioVideo.src = streamUrl;
       document.getElementById("playerActiveLabel").innerText = `${filename} (Preview)`;
       if (playerEmptyOverlay) playerEmptyOverlay.classList.add("hidden");
@@ -2223,7 +2306,7 @@
             }
           } else if (data.type === "complete" || data.type === "end") {
             const isSuccess = data.type === "complete" ? Boolean(data.success) : (data.code === 0);
-            handleJobFinished(isSuccess, data.engine, data.message || "");
+            handleJobFinished(isSuccess, data.engine, data.messa ge || "");
           } else if (data.type === "error") {
             handleJobFinished(false, data.engine, data.line || data.message || "");
           } else if (data.type === "status") {
@@ -2243,7 +2326,7 @@
       if (STATUS_POLL_TIMER) clearInterval(STATUS_POLL_TIMER);
       STATUS_POLL_TIMER = setInterval(async () => {
         if (!IS_JOB_RUNNING) {
-          clearInterval(STATUS_POLL_TIMER);
+          clearInterval(STATUS_PO LL_TIMER);
           STATUS_POLL_TIMER = null;
           return;
         }
@@ -2252,6 +2335,8 @@
           const st = await res.json();
           if (!st.is_running && (st.status === "done" || st.status === "error")) {
             handleJobFinished(st.status === "done", st.current_engine, st.error_message || "");
+          } else if (!st.is_running && st.status === "idle" && (Date.now() - JOB_START_MS) > 5000) {
+            handleJobFinished(false, ACTIVE_ENGINE, "Render interrupted on server (memory limit or server restart). Please try a shorter clip/audio or 1080p quality.");
           }
         } catch (e) {}
       }, 2000);
@@ -2291,7 +2376,7 @@
         document.getElementById("boxStateComplete").style.display = "none";
         const errEl = document.getElementById("txtErrorMessage");
         if (errEl && errorMsg) {
-          errEl.innerText = errorMsg;
+          errEl.innerText  = errorMsg;
         }
         showToast("Generation error. Please check video clips or script.");
       }
@@ -2438,7 +2523,7 @@
     }
 
     // Initialization
-    window.addEventListener("DOMContentLoaded", async () => {
+    window.addEvtLi"DOMContentLoaded", async () => {
       await initSession();
       selectEngineMode("auto_pilot");
       const exportsList = await syncAllWorkspaceData();
@@ -2450,4 +2535,5 @@
     });
   </script>
 </body>
+
 </html>
