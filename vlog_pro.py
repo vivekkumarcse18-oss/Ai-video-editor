@@ -214,7 +214,7 @@ def run_vlog_pro():
         *inputs,
         "-filter_complex", filter_complex,
         "-map", map_v, "-map", map_a,
-        "-c:v", "libx264", "-preset", "fast",
+        "-c:v", "libx264", "-preset", "veryfast",
         "-b:v", bitrate, "-maxrate", bitrate, "-bufsize", buf_size,
         "-pix_fmt", "yuv420p", "-r", "30",
         "-c:a", "aac", "-b:a", "192k",

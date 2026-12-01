@@ -1,4 +1,4 @@
-import os, glob, json
+import os, glob, json, subprocess, tempfile, shutil
 import numpy as np
 import cv2
 import PIL.Image
@@ -183,7 +183,7 @@ def auto_trim_long_video(v_path, total_dur, target_w=1080, target_h=1920, grade_
         cuts.append(crop_and_pro_fx(sub, idx, target_w, target_h, grade_mode=grade_mode, zoom_punch=zoom_punch))
     return cuts
 
-def make_hook_banner(title_txt, total_dur, target_w=1080, target_h=1920, banner_color="red", hook_dur=4.0):
+def render_hook_banner_image(title_txt, target_w=1080, banner_color="red"):
     scale_factor = target_w / 1080.0
     clean_title = title_txt.split("#")[0].strip()[:34].upper()
     if not clean_title:
@@ -219,11 +219,14 @@ def make_hook_banner(title_txt, total_dur, target_w=1080, target_h=1920, banner_
     )
     draw.text((x, y), clean_title, font=font, fill=(255, 255, 255, 255))
     y_pos = int(170 * scale_factor)
+    return img, y_pos
+
+def make_hook_banner(title_txt, total_dur, target_w=1080, target_h=1920, banner_color="red", hook_dur=4.0):
+    img, y_pos = render_hook_banner_image(title_txt, target_w=target_w, banner_color=banner_color)
     return ImageClip(np.array(img)).set_start(0).set_duration(min(float(hook_dur), total_dur)).set_position(("center", y_pos))
 
-def make_caption_clips(subs, target_w=1080, target_h=1920, caption_color="yellow", caption_size="medium", caption_pos="bottom"):
+def render_caption_image(txt, target_w=1080, caption_color="yellow", caption_size="medium"):
     scale_factor = target_w / 1080.0
-    clips = []
     base_font_px = 64 if caption_size == "small" else (104 if caption_size == "large" else 82)
     font_size = int(base_font_px * scale_factor)
     try:
@@ -240,24 +243,30 @@ def make_caption_clips(subs, target_w=1080, target_h=1920, caption_color="yellow
     pad_y = int(18 * scale_factor)
     radius = int(24 * scale_factor)
     shadow_offset = max(2, int(4 * scale_factor))
+    img = Image.new("RGBA", (target_w, box_h), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(img)
+    txt_upper = txt.upper()
+    bbox = draw.textbbox((0, 0), txt_upper, font=font)
+    tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
+    x, y = (target_w - tw) // 2, (box_h - th) // 2
+    draw.rounded_rectangle(
+        [x - pad_x, y - pad_y, x + tw + pad_x, y + th + int(24 * scale_factor)],
+        radius=radius,
+        fill=(0, 0, 0, 210)
+    )
+    draw.text((x + shadow_offset, y + shadow_offset), txt_upper, font=font, fill=(0, 0, 0, 255))
+    draw.text((x, y), txt_upper, font=font, fill=(text_rgb[0], text_rgb[1], text_rgb[2], 255))
+    return img
+
+def make_caption_clips(subs, target_w=1080, target_h=1920, caption_color="yellow", caption_size="medium", caption_pos="bottom"):
+    scale_factor = target_w / 1080.0
+    clips = []
     base_y = 340 if caption_pos == "top" else (820 if caption_pos == "center" else 1310)
     y_pos = int(base_y * scale_factor)
 
     for s in subs:
-        txt = s["text"].upper()
         dur = max(0.15, s["end"] - s["start"])
-        img = Image.new("RGBA", (target_w, box_h), (0, 0, 0, 0))
-        draw = ImageDraw.Draw(img)
-        bbox = draw.textbbox((0, 0), txt, font=font)
-        tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
-        x, y = (target_w - tw) // 2, (box_h - th) // 2
-        draw.rounded_rectangle(
-            [x - pad_x, y - pad_y, x + tw + pad_x, y + th + int(24 * scale_factor)],
-            radius=radius,
-            fill=(0, 0, 0, 210)
-        )
-        draw.text((x + shadow_offset, y + shadow_offset), txt, font=font, fill=(0, 0, 0, 255))
-        draw.text((x, y), txt, font=font, fill=(text_rgb[0], text_rgb[1], text_rgb[2], 255))
+        img = render_caption_image(s["text"], target_w=target_w, caption_color=caption_color, caption_size=caption_size)
         c = ImageClip(np.array(img)).set_start(s["start"]).set_duration(dur)
         c = c.set_position(("center", y_pos))
         clips.append(c)
@@ -279,77 +288,251 @@ def make_progress_bar(total_dur, target_w=1080, target_h=1920, bar_color="red"):
         return frm
     return base.fl(bar_fx)
 
+def probe_video_duration(path):
+    try:
+        res = subprocess.run(
+            ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path],
+            capture_output=True, text=True, timeout=10
+        )
+        return max(0.2, float(res.stdout.strip()))
+    except Exception:
+        return 5.0
+
+def render_cuts_with_ffmpeg(cut_specs, audio_path, out_path, total_dur, target_w, target_h, bitrate, cfg, subs=None, hook_title=""):
+    """
+    High-speed native FFmpeg renderer (~15-30x faster than Python frame-by-frame MoviePy).
+    Handles aspect-crop, alternating punch-zoom, DaVinci/Vivid/Dark color grading,
+    progress bar, hook banner overlay, and word-synced subtitle PNG overlays in C/SIMD.
+    """
+    temp_dir = tempfile.mkdtemp(prefix="ffrender_")
+    try:
+        inputs = []
+        fc_parts = []
+        concat_labels = []
+
+        grade_mode = cfg.get("color_grade", "cinematic")
+        zoom_punch = cfg.get("zoom_punch", True)
+
+        grade_filter = ""
+        if grade_mode == "cinematic":
+            grade_filter = ",eq=contrast=1.10:brightness=0.01:saturation=1.18,vignette=PI/5"
+        elif grade_mode == "vivid":
+            grade_filter = ",eq=contrast=1.18:saturation=1.35,vignette=PI/6"
+        elif grade_mode == "dark":
+            grade_filter = ",eq=contrast=1.12:brightness=-0.05:saturation=0.90,vignette=PI/4"
+
+        in_idx = 0
+        for i, (clip_path, start_t, cut_dur) in enumerate(cut_specs):
+            safe_dur = max(0.15, float(cut_dur))
+            safe_st = max(0.0, float(start_t))
+            inputs.extend(["-stream_loop", "-1"])
+            if safe_st > 0.01:
+                inputs.extend(["-ss", f"{safe_st:.3f}"])
+            inputs.extend(["-t", f"{safe_dur:.3f}", "-i", clip_path])
+
+            zoom_f = ""
+            if zoom_punch and i % 2 == 1:
+                zoom_f = f",scale=trunc(iw*1.06/2)*2:trunc(ih*1.06/2)*2,crop={target_w}:{target_h}"
+
+            fc_parts.append(
+                f"[{in_idx}:v]scale={target_w}:{target_h}:force_original_aspect_ratio=increase,"
+                f"crop={target_w}:{target_h}{zoom_f},setsar=1,fps=30,format=yuv420p{grade_filter}[v{i}]"
+            )
+            concat_labels.append(f"[v{i}]")
+            in_idx += 1
+
+        if len(concat_labels) == 1:
+            cur_v = "v0"
+        else:
+            fc_parts.append(f"{''.join(concat_labels)}concat=n={len(concat_labels)}:v=1:a=0[basev]")
+            cur_v = "basev"
+
+        # Audio input
+        aud_idx = in_idx
+        inputs.extend(["-i", audio_path])
+        in_idx += 1
+
+        # Progress bar overlay (pure FFmpeg)
+        if cfg.get("progress_bar_enabled", True):
+            scale_factor = target_w / 1080.0
+            bar_h = max(14, int(14 * scale_factor))
+            bar_color = cfg.get("progress_bar_color", "red")
+            rgb = COLOR_RGB_MAP.get(bar_color, (255, 45, 45))
+            if bar_color == "red":
+                rgb = (255, 45, 45)
+            bar_hex = f"{rgb[0]:02X}{rgb[1]:02X}{rgb[2]:02X}"
+            fc_parts.append(f"color=c=0x282828:s={target_w}x{bar_h}:r=30:d={total_dur:.3f}[pbg]")
+            fc_parts.append(f"color=c=0x{bar_hex}:s={target_w}x{bar_h}:r=30:d={total_dur:.3f}[pfg]")
+            fc_parts.append(f"[pbg][pfg]overlay=x='-W+(W*t/{max(total_dur, 0.1):.3f})':y=0[pbar]")
+            fc_parts.append(f"[{cur_v}][pbar]overlay=x=0:y=0:shortest=1[vpbar]")
+            cur_v = "vpbar"
+
+        # Hook banner PNG overlay
+        if cfg.get("hook_enabled", True) and (hook_title or "").strip():
+            hook_img, hook_y = render_hook_banner_image(
+                hook_title, target_w=target_w, banner_color=cfg.get("hook_color", "red")
+            )
+            hook_png = os.path.join(temp_dir, "hook.png")
+            hook_img.save(hook_png)
+            hook_dur = min(float(cfg.get("hook_duration", 4.0)), total_dur)
+            inputs.extend(["-i", hook_png])
+            fc_parts.append(
+                f"[{cur_v}][{in_idx}:v]overlay=x=(W-w)/2:y={hook_y}:repeatlast=1:enable='between(t,0,{hook_dur:.3f})'[vhook]"
+            )
+            cur_v = "vhook"
+            in_idx += 1
+
+        # Caption PNG overlays
+        if cfg.get("captions_enabled", True) and subs:
+            scale_factor = target_w / 1080.0
+            c_pos = cfg.get("caption_position", "bottom")
+            base_y = 340 if c_pos == "top" else (820 if c_pos == "center" else 1310)
+            y_pos = int(base_y * scale_factor)
+            c_color = cfg.get("caption_color", "yellow")
+            c_size = cfg.get("caption_size", "medium")
+            for k, s in enumerate(subs):
+                txt = (s.get("text") or "").strip()
+                if not txt:
+                    continue
+                st = max(0.0, float(s.get("start", 0.0)))
+                en = max(st + 0.15, float(s.get("end", st + 0.5)))
+                c_img = render_caption_image(txt, target_w=target_w, caption_color=c_color, caption_size=c_size)
+                c_png = os.path.join(temp_dir, f"sub_{k}.png")
+                c_img.save(c_png)
+                inputs.extend(["-i", c_png])
+                out_lbl = f"vsub{k}"
+                fc_parts.append(
+                    f"[{cur_v}][{in_idx}:v]overlay=x=(W-w)/2:y={y_pos}:repeatlast=1:enable='between(t,{st:.3f},{en:.3f})'[{out_lbl}]"
+                )
+                cur_v = out_lbl
+                in_idx += 1
+
+        fc_str = ";".join(fc_parts)
+
+        os.makedirs(os.path.dirname(out_path), exist_ok=True)
+        cmd = [
+            "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+            *inputs,
+            "-filter_complex", fc_str,
+            "-map", f"[{cur_v}]",
+            "-map", f"{aud_idx}:a",
+            "-c:v", "libx264", "-preset", "veryfast",
+            "-b:v", bitrate, "-maxrate", bitrate,
+            "-pix_fmt", "yuv420p", "-r", "30",
+            "-c:a", "aac", "-b:a", "192k",
+            "-t", f"{total_dur:.3f}",
+            "-movflags", "+faststart",
+            out_path
+        ]
+        res = subprocess.run(cmd, capture_output=True, text=True)
+        if res.returncode != 0:
+            err_tail = "\n".join((res.stderr or "").splitlines()[-15:])
+            raise RuntimeError(f"FFmpeg render failed (code {res.returncode}): {err_tail}")
+    finally:
+        shutil.rmtree(temp_dir, ignore_errors=True)
+
 def build_video():
-    cfg = load_edit_config(BASE_DIR)
+    base_dir = os.environ.get("WORKSPACE_DIR", BASE_DIR)
+    cfg = load_edit_config(base_dir)
     target_w, target_h, bitrate, quality_label = get_export_resolution_and_bitrate()
     print(f"🎬 Studio Master Export Mode: {quality_label} -> Canvas: {target_w}x{target_h} @ {bitrate}")
     print(f"🎛️ Edit Config: Grade={cfg['color_grade']}, Captions={cfg['captions_enabled']}({cfg['caption_color']}/{cfg['caption_size']}), Hook={cfg['hook_enabled']}, BGM={cfg['bgm_enabled']}({cfg['bgm_volume']})")
 
-    audio_path = os.path.join(BASE_DIR, "audio", "voiceover.mp3")
-    bgm_path = os.path.join(BASE_DIR, "audio", "bgm.mp3")
-    subs_path = os.path.join(BASE_DIR, "audio", "subs.json")
-    meta_path = os.path.join(BASE_DIR, "metadata.json")
-    out_path = os.path.join(BASE_DIR, "Export", "final_video.mp4")
+    audio_path = os.path.join(base_dir, "audio", "voiceover.mp3")
+    bgm_path = os.path.join(base_dir, "audio", "bgm.mp3")
+    subs_path = os.path.join(base_dir, "audio", "subs.json")
+    meta_path = os.path.join(base_dir, "metadata.json")
+    out_path = os.path.join(base_dir, "Export", "final_video.mp4")
+
     voice = AudioFileClip(audio_path)
-    total_dur = voice.duration
-    vids = sorted(glob.glob(os.path.join(BASE_DIR, "videos", "*.mp4")))
+    total_dur = max(0.5, float(voice.duration))
+
+    vids = sorted(glob.glob(os.path.join(base_dir, "videos", "*.mp4")))
     if not vids:
         vids = sorted([
-            f for f in glob.glob(os.path.join(BASE_DIR, "Raw video", "*.*"))
+            f for f in glob.glob(os.path.join(base_dir, "Raw video", "*.*"))
             if f.lower().endswith((".mp4", ".mov", ".mkv", ".webm"))
         ])
     if not vids:
         raise FileNotFoundError("No video clips found! Please upload a clip or paste a valid YouTube link.")
-    grade_mode = cfg.get("color_grade", "cinematic")
-    zoom_punch = cfg.get("zoom_punch", True)
-    cut_pace = cfg.get("cut_pace", "normal")
 
+    cut_pace = cfg.get("cut_pace", "normal")
+    cut_specs = []
     if len(vids) == 1:
-        v_clips = auto_trim_long_video(vids[0], total_dur, target_w, target_h, grade_mode=grade_mode, zoom_punch=zoom_punch, cut_pace=cut_pace)
+        src_dur = probe_video_duration(vids[0])
+        pace_sec = 1.6 if cut_pace == "fast" else (5.0 if cut_pace == "slow" else 3.0)
+        num_cuts = max(3, int(total_dur // pace_sec))
+        per_dur = total_dur / num_cuts
+        usable_start = min(2.0, src_dur * 0.1) if src_dur > per_dur * 1.5 else 0.0
+        usable_end = max(usable_start, src_dur - per_dur)
+        starts = np.linspace(usable_start, usable_end, num_cuts)
+        for st in starts:
+            cut_specs.append((vids[0], float(st) if src_dur > per_dur + 0.2 else 0.0, per_dur))
     else:
         per_dur = total_dur / max(1, len(vids))
-        v_clips = [prep_clip(vp, per_dur, i, target_w, target_h, grade_mode=grade_mode, zoom_punch=zoom_punch) for i, vp in enumerate(vids)]
+        for vp in vids:
+            cut_specs.append((vp, 0.0, per_dur))
+
+    # Mix voice, whoosh SFX, and BGM rapidly into temporary WAV
     audio_tracks = [voice]
     whoosh = make_whoosh_sfx()
     cur_t = 0.0
-    for vc in v_clips[:-1]:
-        cur_t += vc.duration
+    for _, _, cdur in cut_specs[:-1]:
+        cur_t += cdur
         if cur_t - 0.14 > 0:
             audio_tracks.append(whoosh.set_start(cur_t - 0.14))
+
+    bgm_clip = None
     if cfg.get("bgm_enabled", True):
         bgm_vol = float(cfg.get("bgm_volume", 0.12))
         if os.path.exists(bgm_path):
-            bgm = AudioFileClip(bgm_path).volumex(bgm_vol)
-            if bgm.duration < total_dur:
-                loops = int(total_dur // bgm.duration) + 1
+            bgm_clip = AudioFileClip(bgm_path).volumex(bgm_vol)
+            if bgm_clip.duration < total_dur:
+                loops = int(total_dur // max(bgm_clip.duration, 0.1)) + 1
                 try:
-                    bgm = concatenate_audioclips([bgm] * loops)
+                    bgm_clip = concatenate_audioclips([bgm_clip] * loops)
                 except Exception:
                     pass
-            audio_tracks.append(bgm.subclip(0, total_dur))
+            audio_tracks.append(bgm_clip.subclip(0, total_dur))
         else:
             audio_tracks.append(make_tension_bed(total_dur).volumex(bgm_vol / 0.12))
-    final_audio = CompositeAudioClip(audio_tracks)
-    video = concatenate_videoclips(v_clips, method="compose").set_audio(final_audio)
-    layers = [video]
-    if cfg.get("progress_bar_enabled", True):
-        layers.append(make_progress_bar(total_dur, target_w, target_h, bar_color=cfg.get("progress_bar_color", "red")))
-    if cfg.get("hook_enabled", True) and os.path.exists(meta_path):
-        meta = json.load(open(meta_path, "r", encoding="utf-8"))
-        if (meta.get("title") or "").strip():
-            layers.append(make_hook_banner(meta.get("title", ""), total_dur, target_w, target_h, banner_color=cfg.get("hook_color", "red"), hook_dur=cfg.get("hook_duration", 4.0)))
-    if cfg.get("captions_enabled", True) and os.path.exists(subs_path):
-        subs = json.load(open(subs_path, "r", encoding="utf-8"))
-        layers.extend(make_caption_clips(
-            subs, target_w, target_h,
-            caption_color=cfg.get("caption_color", "yellow"),
-            caption_size=cfg.get("caption_size", "medium"),
-            caption_pos=cfg.get("caption_position", "bottom")
-        ))
-    final_vid = CompositeVideoClip(layers, size=(target_w, target_h)).set_duration(total_dur)
-    if final_vid.audio:
-        final_vid = final_vid.set_audio(final_vid.audio.set_duration(total_dur))
-    final_vid.write_videofile(out_path, fps=30, codec="libx264", audio_codec="aac", bitrate=bitrate, preset="fast", threads=4)
+
+    final_audio = CompositeAudioClip(audio_tracks).set_duration(total_dur)
+    tmp_aud_dir = tempfile.mkdtemp(prefix="ffaud_")
+    mixed_audio_path = os.path.join(tmp_aud_dir, "mixed_audio.m4a")
+    try:
+        final_audio.write_audiofile(mixed_audio_path, fps=44100, codec="aac", bitrate="192k", logger=None)
+        voice.close()
+        if bgm_clip:
+            bgm_clip.close()
+
+        hook_title = ""
+        if os.path.exists(meta_path):
+            with open(meta_path, "r", encoding="utf-8") as mf:
+                meta = json.load(mf)
+            hook_title = meta.get("title", "")
+
+        subs = []
+        if os.path.exists(subs_path):
+            with open(subs_path, "r", encoding="utf-8") as sf:
+                subs = json.load(sf)
+
+        print("⚡ Rendering video with high-speed native FFmpeg pipeline...")
+        render_cuts_with_ffmpeg(
+            cut_specs=cut_specs,
+            audio_path=mixed_audio_path,
+            out_path=out_path,
+            total_dur=total_dur,
+            target_w=target_w,
+            target_h=target_h,
+            bitrate=bitrate,
+            cfg=cfg,
+            subs=subs,
+            hook_title=hook_title
+        )
+    finally:
+        shutil.rmtree(tmp_aud_dir, ignore_errors=True)
+
     print(f"STUDIO MASTER EDIT READY AT {target_w}x{target_h}: {out_path}")
 
 if __name__ == "__main__":

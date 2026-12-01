@@ -426,12 +426,66 @@ def test_insta_reel_short_clip():
                 temp_dir, raw_dir, ref_dir, aud_dir, exp_dir
             )
             os.environ["EXPORT_QUALITY"] = "1080p"
+            import time as _t
+            t0 = _t.time()
             insta_reel.build_insta_reel()
+            elapsed = _t.time() - t0
             assert os.path.exists(os.path.join(exp_dir, "insta_reel.mp4"))
             assert os.path.exists(os.path.join(exp_dir, "final_video.mp4"))
-            print("✅ insta_reel short clip render verified!")
+            print(f"✅ insta_reel fast FFmpeg render verified in {elapsed:.2f}s!")
         finally:
             insta_reel.BASE_DIR, insta_reel.RAW_DIR, insta_reel.REF_DIR, insta_reel.AUDIO_DIR, insta_reel.EXPORT_DIR = old_dirs
+    finally:
+        shutil.rmtree(temp_dir, ignore_errors=True)
+
+def test_build_video_e2e_fast():
+    print("\n--- Testing build_video.py Fast FFmpeg E2E Render ---")
+    import time as _t
+    temp_dir = tempfile.mkdtemp(prefix="test_bv_fast_")
+    try:
+        vids_dir = os.path.join(temp_dir, "videos")
+        aud_dir = os.path.join(temp_dir, "audio")
+        exp_dir = os.path.join(temp_dir, "Export")
+        for d in [vids_dir, aud_dir, exp_dir]:
+            os.makedirs(d, exist_ok=True)
+
+        clip_vid = os.path.join(vids_dir, "01.mp4")
+        subprocess.run([
+            "ffmpeg", "-y", "-f", "lavfi", "-i", "testsrc=duration=2:size=1080x1920:rate=30",
+            "-c:v", "libx264", "-pix_fmt", "yuv420p", clip_vid
+        ], capture_output=True, check=True)
+
+        voice_mp3 = os.path.join(aud_dir, "voiceover.mp3")
+        subprocess.run([
+            "ffmpeg", "-y", "-f", "lavfi", "-i", "sine=frequency=440:duration=2",
+            "-c:a", "libmp3lame", "-b:a", "128k", voice_mp3
+        ], capture_output=True, check=True)
+
+        with open(os.path.join(aud_dir, "subs.json"), "w", encoding="utf-8") as f:
+            json.dump([{"text": "FAST RENDER TEST", "start": 0.0, "end": 1.5}], f)
+        with open(os.path.join(temp_dir, "metadata.json"), "w", encoding="utf-8") as f:
+            json.dump({"title": "FAST STUDIO"}, f)
+
+        old_env = os.environ.get("WORKSPACE_DIR")
+        old_q = os.environ.get("EXPORT_QUALITY")
+        try:
+            os.environ["WORKSPACE_DIR"] = temp_dir
+            os.environ["EXPORT_QUALITY"] = "1080p"
+            t0 = _t.time()
+            build_video.build_video()
+            elapsed = _t.time() - t0
+            out_mp4 = os.path.join(exp_dir, "final_video.mp4")
+            assert os.path.exists(out_mp4) and os.path.getsize(out_mp4) > 10000
+            print(f"✅ build_video fast FFmpeg E2E render verified in {elapsed:.2f}s!")
+        finally:
+            if old_env is None:
+                os.environ.pop("WORKSPACE_DIR", None)
+            else:
+                os.environ["WORKSPACE_DIR"] = old_env
+            if old_q is None:
+                os.environ.pop("EXPORT_QUALITY", None)
+            else:
+                os.environ["EXPORT_QUALITY"] = old_q
     finally:
         shutil.rmtree(temp_dir, ignore_errors=True)
 
@@ -450,6 +504,7 @@ if __name__ == "__main__":
         test_silence_detection()
         test_vlog_pro_silent_clip()
         test_insta_reel_short_clip()
+        test_build_video_e2e_fast()
         test_exports_preview_and_download(test_session)
         print("\n" + "="*60)
         print("🎉 ALL PROJECT INTEGRATION & UNIT TESTS PASSED SUCCESSFULLY! 100% OPERATIONAL!")

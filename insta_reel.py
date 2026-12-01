@@ -1,20 +1,19 @@
-import os, glob, subprocess, shutil
+import os, glob, subprocess, shutil, tempfile
 import numpy as np
 import PIL.Image
 if not hasattr(PIL.Image, "ANTIALIAS"):
     PIL.Image.ANTIALIAS = PIL.Image.Resampling.LANCZOS
 
 try:
-    from moviepy.editor import VideoFileClip, AudioFileClip, concatenate_videoclips
+    from moviepy.editor import VideoFileClip, AudioFileClip
 except (ImportError, ModuleNotFoundError):
     try:
-        from moviepy import VideoFileClip, AudioFileClip, concatenate_videoclips
+        from moviepy import VideoFileClip, AudioFileClip
     except Exception:
         from moviepy.video.io.VideoFileClip import VideoFileClip
         from moviepy.audio.io.AudioFileClip import AudioFileClip
-        from moviepy.video.compositing.concatenate import concatenate_videoclips
 
-from build_video import crop_and_pro_fx, get_export_resolution_and_bitrate
+from build_video import get_export_resolution_and_bitrate, render_cuts_with_ffmpeg, probe_video_duration
 from edit_config import load_edit_config
 
 import sys
@@ -173,37 +172,47 @@ def build_insta_reel():
         raise FileNotFoundError("Raw video clips missing. Kripya pehle apni video clip (.mp4) upload karein!")
 
     print(f"3. Auto-editing {len(raws)} clips matching reference pacing ({cut_speed}s cuts) at {target_w}x{target_h}...")
-    v_clips = []
+    cut_specs = []
     if len(raws) == 1:
-        src = VideoFileClip(raws[0]).without_audio()
-        src_dur = max(0.2, float(src.duration or 0.2))
-        num_cuts = max(5, int(total_dur // cut_speed))
+        src_dur = probe_video_duration(raws[0])
+        num_cuts = max(4, int(total_dur // cut_speed))
         per_dur = total_dur / num_cuts
         max_start = max(0.0, src_dur - min(per_dur, src_dur * 0.8))
         starts = np.linspace(0.0, max_start, num_cuts)
-        for idx, st in enumerate(starts):
-            end_t = min(st + per_dur, src_dur)
-            if end_t - st < 0.1:
-                st = 0.0
-                end_t = src_dur
-            sub = src.subclip(st, end_t)
-            if sub.duration < per_dur:
-                reps = int(per_dur // max(sub.duration, 0.1)) + 1
-                sub = concatenate_videoclips([sub] * reps).subclip(0, per_dur)
-            v_clips.append(crop_and_pro_fx(sub, idx, target_w, target_h, grade_mode=grade_mode, zoom_punch=zoom_punch))
+        for st in starts:
+            cut_specs.append((raws[0], float(st) if src_dur > per_dur + 0.2 else 0.0, per_dur))
     else:
         per_dur = total_dur / len(raws)
-        for idx, vp in enumerate(raws):
-            c = VideoFileClip(vp).without_audio()
-            if c.duration < per_dur:
-                c = concatenate_videoclips([c] * (int(per_dur // max(c.duration, 0.1)) + 1))
-            v_clips.append(crop_and_pro_fx(c.subclip(0, per_dur), idx, target_w, target_h, grade_mode=grade_mode, zoom_punch=zoom_punch))
+        for vp in raws:
+            cut_specs.append((vp, 0.0, per_dur))
 
-    final_reel = concatenate_videoclips(v_clips, method="compose")
-    safe_dur = min(final_reel.duration, bgm.duration)
-    final_reel = final_reel.subclip(0, safe_dur).set_audio(bgm.subclip(0, safe_dur))
+    tmp_aud_dir = tempfile.mkdtemp(prefix="instaaud_")
     out_path = os.path.join(EXPORT_DIR, "insta_reel.mp4")
-    final_reel.write_videofile(out_path, fps=30, codec="libx264", audio_codec="aac", bitrate=bitrate, preset="fast", threads=2)
+    try:
+        mixed_audio_path = os.path.join(tmp_aud_dir, "reel_audio.m4a")
+        bgm.write_audiofile(mixed_audio_path, fps=44100, codec="aac", bitrate="192k", logger=None)
+        bgm.close()
+
+        # Pass a copy of cfg tailored for clean reel rendering (captions/banner off unless user enabled)
+        reel_cfg = dict(cfg)
+        reel_cfg["captions_enabled"] = False
+        reel_cfg["hook_enabled"] = False
+        reel_cfg["progress_bar_enabled"] = False
+
+        print("⚡ Rendering Instagram Reel with high-speed native FFmpeg pipeline...")
+        render_cuts_with_ffmpeg(
+            cut_specs=cut_specs,
+            audio_path=mixed_audio_path,
+            out_path=out_path,
+            total_dur=total_dur,
+            target_w=target_w,
+            target_h=target_h,
+            bitrate=bitrate,
+            cfg=reel_cfg
+        )
+    finally:
+        shutil.rmtree(tmp_aud_dir, ignore_errors=True)
+
     final_copy = os.path.join(EXPORT_DIR, "final_video.mp4")
     try:
         shutil.copy2(out_path, final_copy)

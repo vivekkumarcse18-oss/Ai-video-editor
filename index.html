@@ -1265,6 +1265,7 @@
           <div class="link-box-row">
             <input type="text" class="input-field" id="inputYtLinks" placeholder="Paste your video link here (or multiple URLs separated by newlines)...">
             <button class="btn btn-mode-primary" onclick="saveYouTubeLinks()">Save Link</button>
+            <button class="btn" onclick="clearSavedLink('yt')" title="Clear saved link">Clear</button>
           </div>
 
           <!-- Uploaded Videos List -->
@@ -1332,6 +1333,7 @@
             <div class="link-box-row">
               <input type="text" class="input-field" id="inputInstaLink" placeholder="Paste your Instagram Reel link here for trending audio...">
               <button class="btn btn-mode-primary" onclick="saveInstagramLink()">Save Link</button>
+              <button class="btn" onclick="clearSavedLink('insta')" title="Clear saved link">Clear</button>
             </div>
             <div class="file-dropzone" style="padding:16px;" onclick="document.getElementById('fileInputBgm').click()">
               <div style="font-size:12.5px; font-weight:600;">Or Upload BGM Audio File (.mp3)</div>
@@ -1362,7 +1364,10 @@
           </div>
           <div style="display:flex; justify-content:space-between; align-items:center;">
             <span id="txtCurrentActionText" style="font-size:12px; color:var(--mode-color); font-weight:700;">✨ Starting video engine...</span>
-            <button class="btn btn-sm btn-danger" onclick="stopActiveJob()">⏹ Cancel</button>
+            <div style="display:flex; align-items:center; gap:10px;">
+              <span id="txtLoadingElapsed" style="font-size:11.5px; color:var(--text-muted); font-family:var(--font-mono);">0s</span>
+              <button class="btn btn-sm btn-danger" onclick="stopActiveJob()">⏹ Cancel</button>
+            </div>
           </div>
         </div>
 
@@ -1577,6 +1582,8 @@
     let IS_JOB_RUNNING = false;
     let SSE_EVENT_SOURCE = null;
     let STATUS_POLL_TIMER = null;
+    let JOB_ELAPSED_TIMER = null;
+    let JOB_START_MS = 0;
 
     function getSessionHeaders() {
       return { "X-Session-ID": CURRENT_SESSION };
@@ -1717,6 +1724,23 @@
         });
         if (res.ok) showToast("Instagram audio link saved!");
         syncAllWorkspaceData();
+      } catch (e) {
+        showToast(`Error: ${e.message}`);
+      }
+    }
+
+    async function clearSavedLink(type) {
+      try {
+        const res = await apiFetch("/api/links/clear", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ type: type })
+        });
+        if (res.ok) {
+          if (type === "yt") document.getElementById("inputYtLinks").value = "";
+          if (type === "insta") document.getElementById("inputInstaLink").value = "";
+          showToast("Saved link cleared!");
+        }
       } catch (e) {
         showToast(`Error: ${e.message}`);
       }
@@ -2061,6 +2085,16 @@
 
         if (res.ok) {
           IS_JOB_RUNNING = true;
+          JOB_START_MS = Date.now();
+          const el = document.getElementById("txtLoadingElapsed");
+          if (el) el.innerText = "0s";
+          if (JOB_ELAPSED_TIMER) clearInterval(JOB_ELAPSED_TIMER);
+          JOB_ELAPSED_TIMER = setInterval(() => {
+            const elapsedEl = document.getElementById("txtLoadingElapsed");
+            if (elapsedEl && IS_JOB_RUNNING) {
+              elapsedEl.innerText = `${Math.floor((Date.now() - JOB_START_MS) / 1000)}s`;
+            }
+          }, 1000);
           showToast(`Video editing started...`);
           connectLogStream();
           startStatusPolling();
@@ -2153,6 +2187,10 @@
       if (STATUS_POLL_TIMER) {
         clearInterval(STATUS_POLL_TIMER);
         STATUS_POLL_TIMER = null;
+      }
+      if (JOB_ELAPSED_TIMER) {
+        clearInterval(JOB_ELAPSED_TIMER);
+        JOB_ELAPSED_TIMER = null;
       }
 
       if (success) {
