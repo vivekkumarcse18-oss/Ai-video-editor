@@ -185,7 +185,60 @@ def auto_trim_long_video(v_path, total_dur, target_w=1080, target_h=1920, grade_
         cuts.append(crop_and_pro_fx(sub, idx, target_w, target_h, grade_mode=grade_mode, zoom_punch=zoom_punch))
     return cuts
 
-def render_hook_banner_image(title_txt, target_w=1080, banner_color="red"):
+FONT_PROFILES = {
+    "impact_bold": {
+        "pil": ["impact.ttf", "ARIALNB.TTF", "LiberationSansNarrow-Bold.ttf", "DejaVuSansCondensed-Bold.ttf", "FreeSansBold.ttf", "DejaVuSans-Bold.ttf", "arialbd.ttf"],
+        "ass_win": "Impact",
+        "ass_lin": "DejaVu Sans",
+        "scale_x": 86,
+        "spacing": 0,
+    },
+    "clean_sans": {
+        "pil": ["arialbd.ttf", "calibrib.ttf", "LiberationSans-Bold.ttf", "FreeSansBold.ttf", "DejaVuSans-Bold.ttf", "arial.ttf"],
+        "ass_win": "Arial",
+        "ass_lin": "Liberation Sans",
+        "scale_x": 100,
+        "spacing": 0,
+    },
+    "editorial_serif": {
+        "pil": ["georgiab.ttf", "georgia.ttf", "timesbd.ttf", "times.ttf", "LiberationSerif-Bold.ttf", "DejaVuSerif-Bold.ttf", "FreeSerifBold.ttf"],
+        "ass_win": "Georgia",
+        "ass_lin": "DejaVu Serif",
+        "scale_x": 100,
+        "spacing": 0,
+    },
+    "heavy_pop": {
+        "pil": ["ariblk.ttf", "impact.ttf", "DejaVuSans-Bold.ttf", "LiberationSans-Bold.ttf", "arialbd.ttf"],
+        "ass_win": "Arial Black",
+        "ass_lin": "DejaVu Sans",
+        "scale_x": 112,
+        "spacing": 1,
+    },
+}
+
+
+def resolve_pil_font(font_family="impact_bold", font_size=54):
+    """Loads the closest installed TrueType font for PIL banners/captions on Windows & Linux."""
+    key = font_family if font_family in FONT_PROFILES else "impact_bold"
+    candidates = FONT_PROFILES[key]["pil"] + ["arial.ttf", "DejaVuSans-Bold.ttf", "DejaVuSans.ttf"]
+    search_dirs = [
+        "",
+        "/usr/share/fonts/truetype/dejavu",
+        "/usr/share/fonts/truetype/liberation",
+        "/usr/share/fonts/truetype/freefont",
+        r"C:\Windows\Fonts",
+    ]
+    for name in candidates:
+        for d in search_dirs:
+            path = os.path.join(d, name) if d else name
+            try:
+                return ImageFont.truetype(path, font_size)
+            except Exception:
+                continue
+    return ImageFont.load_default()
+
+
+def render_hook_banner_image(title_txt, target_w=1080, banner_color="red", font_family="auto", text_box_style="auto"):
     scale_factor = target_w / 1080.0
     clean_title = title_txt.split("#")[0].strip()[:34].upper()
     if not clean_title:
@@ -194,13 +247,8 @@ def render_hook_banner_image(title_txt, target_w=1080, banner_color="red"):
     if banner_color == "red":
         rgb = (220, 20, 40)
     font_size = int(54 * scale_factor)
-    try:
-        font = ImageFont.truetype("impact.ttf", font_size)
-    except Exception:
-        try:
-            font = ImageFont.truetype("arial.ttf", font_size)
-        except Exception:
-            font = ImageFont.load_default()
+    fam = font_family if font_family in FONT_PROFILES else "impact_bold"
+    font = resolve_pil_font(fam, font_size)
 
     box_h = int(160 * scale_factor)
     img = Image.new("RGBA", (target_w, box_h), (0, 0, 0, 0))
@@ -212,32 +260,36 @@ def render_hook_banner_image(title_txt, target_w=1080, banner_color="red"):
     pad_y = int(16 * scale_factor)
     radius = int(20 * scale_factor)
     outline_w = int(4 * scale_factor)
-    draw.rounded_rectangle(
-        [x - pad_x, y - pad_y, x + tw + pad_x, y + th + int(20 * scale_factor)],
-        radius=radius,
-        fill=(rgb[0], rgb[1], rgb[2], 235),
-        outline=(255, 255, 255, 255),
-        width=outline_w
-    )
-    draw.text((x, y), clean_title, font=font, fill=(255, 255, 255, 255))
+    if text_box_style == "outline_shadow":
+        for dx, dy in [(-3, -3), (3, -3), (-3, 3), (3, 3), (0, 4)]:
+            draw.text((x + dx, y + dy), clean_title, font=font, fill=(0, 0, 0, 255))
+        draw.text((x, y), clean_title, font=font, fill=(255, 255, 255, 255))
+    else:
+        fill_rgba = (18, 18, 22, 225) if text_box_style == "dark_pill" else (rgb[0], rgb[1], rgb[2], 235)
+        draw.rounded_rectangle(
+            [x - pad_x, y - pad_y, x + tw + pad_x, y + th + int(20 * scale_factor)],
+            radius=radius,
+            fill=fill_rgba,
+            outline=(255, 255, 255, 255),
+            width=outline_w
+        )
+        draw.text((x, y), clean_title, font=font, fill=(255, 255, 255, 255))
     y_pos = int(170 * scale_factor)
     return img, y_pos
 
-def make_hook_banner(title_txt, total_dur, target_w=1080, target_h=1920, banner_color="red", hook_dur=4.0):
-    img, y_pos = render_hook_banner_image(title_txt, target_w=target_w, banner_color=banner_color)
+def make_hook_banner(title_txt, total_dur, target_w=1080, target_h=1920, banner_color="red", hook_dur=4.0, font_family="auto", text_box_style="auto"):
+    img, y_pos = render_hook_banner_image(
+        title_txt, target_w=target_w, banner_color=banner_color,
+        font_family=font_family, text_box_style=text_box_style
+    )
     return ImageClip(np.array(img)).set_start(0).set_duration(min(float(hook_dur), total_dur)).set_position(("center", y_pos))
 
-def render_caption_image(txt, target_w=1080, caption_color="yellow", caption_size="medium"):
+def render_caption_image(txt, target_w=1080, caption_color="yellow", caption_size="medium", font_family="auto", text_box_style="auto"):
     scale_factor = target_w / 1080.0
     base_font_px = 64 if caption_size == "small" else (104 if caption_size == "large" else 82)
     font_size = int(base_font_px * scale_factor)
-    try:
-        font = ImageFont.truetype("impact.ttf", font_size)
-    except Exception:
-        try:
-            font = ImageFont.truetype("arial.ttf", font_size)
-        except Exception:
-            font = ImageFont.load_default()
+    fam = font_family if font_family in FONT_PROFILES else "impact_bold"
+    font = resolve_pil_font(fam, font_size)
 
     text_rgb = COLOR_RGB_MAP.get(caption_color, (255, 230, 0))
     box_h = int(300 * scale_factor)
@@ -251,11 +303,15 @@ def render_caption_image(txt, target_w=1080, caption_color="yellow", caption_siz
     bbox = draw.textbbox((0, 0), txt_upper, font=font)
     tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
     x, y = (target_w - tw) // 2, (box_h - th) // 2
-    draw.rounded_rectangle(
-        [x - pad_x, y - pad_y, x + tw + pad_x, y + th + int(24 * scale_factor)],
-        radius=radius,
-        fill=(0, 0, 0, 210)
-    )
+    if text_box_style != "outline_shadow":
+        draw.rounded_rectangle(
+            [x - pad_x, y - pad_y, x + tw + pad_x, y + th + int(24 * scale_factor)],
+            radius=radius,
+            fill=(0, 0, 0, 210)
+        )
+    else:
+        for dx, dy in [(-3, -3), (3, -3), (-3, 3), (3, 3)]:
+            draw.text((x + dx, y + dy), txt_upper, font=font, fill=(0, 0, 0, 255))
     draw.text((x + shadow_offset, y + shadow_offset), txt_upper, font=font, fill=(0, 0, 0, 255))
     draw.text((x, y), txt_upper, font=font, fill=(text_rgb[0], text_rgb[1], text_rgb[2], 255))
     return img
@@ -352,15 +408,81 @@ def download_clip_from_url(url, out_path, base_dir=None):
     return False, last_err
 
 
+def _normalize_social_url(url):
+    """Resolves /share/reel/... redirects and strips tracking query params on Instagram URLs."""
+    import re, requests
+    from urllib.parse import urlparse, urlunparse
+    u = str(url or "").strip()
+    if not u.startswith("http"):
+        return u
+    if "instagram.com" in u or "instagr.am" in u:
+        try:
+            if "/share/" in u:
+                r = requests.head(u, allow_redirects=True, timeout=8, headers={
+                    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36"
+                })
+                if r.url and "instagram.com" in r.url:
+                    u = r.url
+        except Exception:
+            pass
+        p = urlparse(u)
+        m = re.search(r"/(reel|reels|p|tv)/([A-Za-z0-9_-]+)", p.path)
+        if m:
+            kind = "reel" if m.group(1) == "reels" else m.group(1)
+            return f"https://www.instagram.com/{kind}/{m.group(2)}/"
+        return urlunparse((p.scheme, p.netloc, p.path, "", "", ""))
+    return u
+
+
+def _fetch_instagram_embed_mp4(url, out_video_path, ua):
+    """Fallback public Instagram embed metadata extractor when yt-dlp API is rate-limited."""
+    import re, html as html_lib, requests
+    m = re.search(r"/(reel|reels|p|tv)/([A-Za-z0-9_-]+)", url)
+    if not m:
+        return False, "Unrecognized Instagram URL format"
+    kind = "reel" if m.group(1) == "reels" else m.group(1)
+    code = m.group(2)
+    embed_urls = [
+        f"https://www.instagram.com/{kind}/{code}/embed/captioned/",
+        f"https://www.instagram.com/p/{code}/embed/captioned/",
+    ]
+    headers = {"User-Agent": ua, "Accept-Language": "en-US,en;q=0.9", "Referer": "https://www.instagram.com/"}
+    for eu in embed_urls:
+        try:
+            resp = requests.get(eu, headers=headers, timeout=15)
+            if resp.status_code != 200 or not resp.text:
+                continue
+            body = resp.text.replace("\\u0026", "&").replace("\\/", "/")
+            v_matches = re.findall(r'"video_url"\s*:\s*"([^"]+)"', body)
+            if not v_matches:
+                v_matches = re.findall(r'<video[^>]+src=["\']([^"\']+)["\']', body)
+            for raw_v in v_matches:
+                vid_url = html_lib.unescape(raw_v)
+                if not vid_url.startswith("http"):
+                    continue
+                vr = requests.get(vid_url, headers=headers, stream=True, timeout=30)
+                if vr.status_code == 200:
+                    with open(out_video_path, "wb") as f:
+                        for chunk in vr.iter_content(chunk_size=65536):
+                            if chunk:
+                                f.write(chunk)
+                    if os.path.exists(out_video_path) and os.path.getsize(out_video_path) > 5000:
+                        return True, ""
+        except Exception:
+            continue
+    return False, "Instagram blocked unauthenticated access (private reel or server IP login wall)"
+
+
 def download_instagram_reel(url, out_video_path, out_audio_path=None, base_dir=None):
     """
-    Fetches BOTH the Reference Reel video (for visual cut-rhythm/style analysis)
+    Fetches BOTH the Reference Reel video (for visual cut-rhythm & font/style analysis)
     AND extracts its song/audio cleanly in one single download.
+    Supports Instagram (reels/share/embed fallback), YouTube Shorts audio/video, and general URLs.
     Returns (vid_ok: bool, aud_ok: bool, err_msg: str).
     """
     if not url or not str(url).strip().startswith("http"):
         return False, False, "Invalid URL"
-    url = str(url).strip()
+    url = _normalize_social_url(url)
 
     search_dirs = [d for d in [base_dir, BASE_DIR, SCRIPT_DIR] if d]
     cookies_args = []
@@ -386,8 +508,9 @@ def download_instagram_reel(url, out_video_path, out_audio_path=None, base_dir=N
         ],
         [
             "yt-dlp", "--no-playlist", "--geo-bypass",
-            "--extractor-args", "youtube:player_client=android,ios",
+            "--extractor-args", "youtube:player_client=android,tv_embedded,ios",
             "-f", "best[ext=mp4]/best",
+            "--merge-output-format", "mp4",
             *cookies_args, "-o", out_video_path, url
         ]
     ]
@@ -412,6 +535,14 @@ def download_instagram_reel(url, out_video_path, out_audio_path=None, base_dir=N
         except Exception as e:
             last_err = str(e)
 
+    # Fallback: public Instagram embed HTML extractor if yt-dlp failed on Instagram
+    if not vid_ok and ("instagram.com" in url or "instagr.am" in url):
+        emb_ok, emb_err = _fetch_instagram_embed_mp4(url, out_video_path, ua)
+        if emb_ok:
+            vid_ok = True
+        elif emb_err:
+            last_err = f"{last_err} | {emb_err}".strip(" |")
+
     # Extract song cleanly from the downloaded reference video in <0.3s via FFmpeg
     if vid_ok and out_audio_path:
         try:
@@ -419,20 +550,21 @@ def download_instagram_reel(url, out_video_path, out_audio_path=None, base_dir=N
                 os.remove(out_audio_path)
             ext_res = subprocess.run([
                 "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
-                "-i", out_video_path, "-vn", "-c:a", "libmp3lame", "-b:a", "192k",
-                out_audio_path
+                "-i", out_video_path, "-vn", "-ac", "2", "-ar", "44100",
+                "-c:a", "libmp3lame", "-b:a", "192k", out_audio_path
             ], capture_output=True, text=True, timeout=30)
             if ext_res.returncode == 0 and os.path.exists(out_audio_path) and os.path.getsize(out_audio_path) > 500:
                 aud_ok = True
         except Exception as e:
             last_err = last_err or str(e)
 
-    # Fallback: audio-only fetch if video merge failed
+    # Fallback: direct audio-only extraction via yt-dlp (e.g. YouTube audio/SoundCloud)
     if not aud_ok and out_audio_path:
         try:
             stem = os.path.splitext(out_audio_path)[0]
             res_a = subprocess.run([
-                "yt-dlp", "--no-playlist", "--user-agent", ua,
+                "yt-dlp", "--no-playlist", "--geo-bypass", "--user-agent", ua,
+                "--extractor-args", "youtube:player_client=android,ios",
                 "-x", "--audio-format", "mp3", *cookies_args,
                 "-o", f"{stem}.%(ext)s", url
             ], capture_output=True, text=True, timeout=60)
@@ -448,16 +580,200 @@ def download_instagram_reel(url, out_video_path, out_audio_path=None, base_dir=N
     return vid_ok, aud_ok, last_err
 
 
+def _nearest_named_color(rgb_tuple):
+    palette = {k: COLOR_RGB_MAP[k] for k in ["white", "yellow", "cyan", "red", "green", "pink", "orange"]}
+    best_k, best_d = "white", 1e9
+    r0, g0, b0 = rgb_tuple
+    for name, (r1, g1, b1) in palette.items():
+        d = (r0 - r1) ** 2 + (g0 - g1) ** 2 + (b0 - b1) ** 2
+        if d < best_d:
+            best_d = d
+            best_k = name
+    return best_k
+
+
+def detect_reference_text_style(ref_vid_path, num_frames=6):
+    """
+    Inspects sampled frames of a Reference Video with OpenCV morphology & stroke metrics
+    to detect whether overlaid typography/captions exist, and extracts:
+    {has_text, font_family, box_style, text_color, position, size}.
+    """
+    default_out = {
+        "has_text": False,
+        "font_family": "impact_bold",
+        "box_style": "dark_pill",
+        "text_color": "yellow",
+        "position": "bottom",
+        "size": "medium",
+    }
+    if not ref_vid_path or not os.path.exists(ref_vid_path):
+        return default_out
+
+    cap = cv2.VideoCapture(ref_vid_path)
+    if not cap.isOpened():
+        return default_out
+
+    try:
+        fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
+        n_frames = cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0
+        dur = (n_frames / fps) if (fps > 0 and n_frames > 0) else probe_video_duration(ref_vid_path)
+        dur = max(0.4, float(dur))
+        ts = np.linspace(min(0.25, dur * 0.1), max(0.3, dur * 0.9), num_frames)
+
+        aspect_ratios = []
+        stroke_ratios = []
+        y_centers = []
+        box_heights = []
+        fg_colors = []
+        bg_lumas = []
+        bg_stds = []
+        bg_sats = []
+        frames_with_text = 0
+
+        top_k = cv2.getStructuringElement(cv2.MORPH_RECT, (15, 5))
+        close_k = cv2.getStructuringElement(cv2.MORPH_RECT, (11, 3))
+
+        for t in ts:
+            cap.set(cv2.CAP_PROP_POS_MSEC, float(t) * 1000.0)
+            ok, frm = cap.read()
+            if not ok or frm is None:
+                continue
+            small = cv2.resize(frm, (360, 640), interpolation=cv2.INTER_AREA)
+            gray = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY)
+            hsv = cv2.cvtColor(small, cv2.COLOR_BGR2HSV)
+
+            # High-contrast stroke extraction (bright letters or dark banner letters)
+            tophat = cv2.morphologyEx(gray, cv2.MORPH_TOPHAT, top_k)
+            _, th_b = cv2.threshold(tophat, 42, 255, cv2.THRESH_BINARY)
+            grad_x = np.abs(cv2.Sobel(gray, cv2.CV_32F, 1, 0, ksize=3))
+            _, th_g = cv2.threshold(np.clip(grad_x, 0, 255).astype(np.uint8), 55, 255, cv2.THRESH_BINARY)
+            stroke_mask = cv2.bitwise_and(th_b, th_g)
+            if int(np.count_nonzero(stroke_mask)) < 80:
+                continue
+
+            word_mask = cv2.morphologyEx(th_b, cv2.MORPH_CLOSE, close_k)
+            n_lbl, labels, stats, _ = cv2.connectedComponentsWithStats(word_mask)
+            frame_hit = False
+            for idx in range(1, n_lbl):
+                x, y, w, h, area = [int(v) for v in stats[idx]]
+                if y < 40 or (y + h) > 600:
+                    continue
+                if w < 55 or h < 12 or h > 95 or (w / max(h, 1)) < 2.0:
+                    continue
+
+                roi_b = th_b[y:y + h, x:x + w]
+                fill = float(np.count_nonzero(roi_b)) / max(1, w * h)
+                if not (0.14 <= fill <= 0.72):
+                    continue
+
+                # Require at least 3 distinct glyph components horizontally in this band
+                nc, _, cstats, _ = cv2.connectedComponentsWithStats(roi_b)
+                valid_glyphs = [cstats[c] for c in range(1, nc) if 2 <= cstats[c][2] <= 55 and 8 <= cstats[c][3] <= 85 and cstats[c][4] >= 12]
+                if len(valid_glyphs) < 3:
+                    continue
+
+                frame_hit = True
+                box_heights.append(h)
+                y_centers.append((y + h * 0.5) / 640.0)
+                for gx, gy, gw, gh, _ in valid_glyphs:
+                    aspect_ratios.append(gh / max(1.0, float(gw)))
+
+                dist = cv2.distanceTransform(roi_b, cv2.DIST_L2, 3)
+                nz_dist = dist[dist > 0]
+                if nz_dist.size > 0:
+                    stroke_ratios.append((float(np.percentile(nz_dist, 80)) * 2.0) / max(8.0, float(h)))
+
+                roi_bgr = small[y:y + h, x:x + w]
+                fg_px = roi_bgr[roi_b > 0]
+                bg_px = roi_bgr[roi_b == 0]
+                if fg_px.size > 0:
+                    rgb_med = np.median(fg_px, axis=0)[::-1]  # BGR -> RGB
+                    fg_colors.append(tuple(float(c) for c in rgb_med))
+                if bg_px.size > 0:
+                    bg_gray = gray[y:y + h, x:x + w][roi_b == 0]
+                    bg_sat = hsv[y:y + h, x:x + w, 1][roi_b == 0]
+                    bg_lumas.append(float(np.mean(bg_gray)))
+                    bg_stds.append(float(np.std(bg_gray)))
+                    bg_sats.append(float(np.mean(bg_sat)))
+
+            if frame_hit:
+                frames_with_text += 1
+
+        if frames_with_text == 0 or not aspect_ratios:
+            return default_out
+
+        med_ar = float(np.median(aspect_ratios))
+        med_stroke = float(np.median(stroke_ratios)) if stroke_ratios else 0.14
+        med_h = float(np.median(box_heights))
+        med_y = float(np.median(y_centers))
+        med_rgb = tuple(float(np.median([c[k] for c in fg_colors])) for k in range(3)) if fg_colors else (255, 255, 255)
+        med_bg_luma = float(np.median(bg_lumas)) if bg_lumas else 120.0
+        med_bg_std = float(np.median(bg_stds)) if bg_stds else 40.0
+        med_bg_sat = float(np.median(bg_sats)) if bg_sats else 40.0
+
+        if med_ar >= 1.52:
+            font_family = "impact_bold"
+        elif med_stroke >= 0.21:
+            font_family = "heavy_pop"
+        elif med_ar <= 1.05 and med_stroke <= 0.125:
+            font_family = "editorial_serif"
+        else:
+            font_family = "clean_sans"
+
+        if med_bg_std < 28.0 and med_bg_luma < 65.0:
+            box_style = "dark_pill"
+        elif med_bg_std < 32.0 and med_bg_sat > 90.0:
+            box_style = "color_banner"
+        else:
+            box_style = "outline_shadow"
+
+        pos = "top" if med_y < 0.30 else ("bottom" if med_y > 0.65 else "center")
+        sz = "large" if med_h >= 42 else ("small" if med_h <= 20 else "medium")
+
+        return {
+            "has_text": True,
+            "font_family": font_family,
+            "box_style": box_style,
+            "text_color": _nearest_named_color(med_rgb),
+            "position": pos,
+            "size": sz,
+        }
+    finally:
+        cap.release()
+
+
+def apply_reference_text_style(cfg, text_style):
+    """Applies extracted Reference Reel typography to edit_config across all text overlays."""
+    if not text_style or not text_style.get("has_text"):
+        return cfg
+    updated = dict(cfg)
+    if updated.get("font_family", "auto") == "auto":
+        updated["font_family"] = text_style.get("font_family", "impact_bold")
+    if updated.get("text_box_style", "auto") == "auto":
+        updated["text_box_style"] = text_style.get("box_style", "dark_pill")
+    updated["caption_color"] = text_style.get("text_color", updated.get("caption_color", "yellow"))
+    updated["caption_size"] = text_style.get("size", updated.get("caption_size", "medium"))
+    updated["caption_position"] = text_style.get("position", updated.get("caption_position", "bottom"))
+    return updated
+
+
 def analyze_reference_reel_style(ref_vid_path, max_cuts=10):
     """
     Inspects a Reference Instagram Reel / Short using fast OpenCV frame sampling:
     - Detects actual shot/scene change timestamps to match its cut rhythm.
     - Extracts color saturation/contrast mood ('vivid', 'dark', or 'cinematic').
-    Returns dict {duration, cut_durs, avg_pace, grade_hint}.
+    - Detects overlaid text & font typography via detect_reference_text_style().
+    Returns dict {duration, cut_durs, avg_pace, grade_hint, text_style}.
     """
     dur = probe_video_duration(ref_vid_path)
     default_pace = 1.3 if dur <= 12 else (1.8 if dur <= 22 else 2.4)
-    result = {"duration": dur, "cut_durs": None, "avg_pace": default_pace, "grade_hint": "cinematic"}
+    result = {
+        "duration": dur,
+        "cut_durs": None,
+        "avg_pace": default_pace,
+        "grade_hint": "cinematic",
+        "text_style": detect_reference_text_style(ref_vid_path)
+    }
     if not ref_vid_path or not os.path.exists(ref_vid_path):
         return result
 
@@ -531,7 +847,7 @@ def _format_ass_time(sec):
     return f"{h}:{m:02d}:{s:05.2f}"
 
 def write_ass_subtitles(subs, ass_path, target_w, target_h, cfg):
-    """Generates a single lightweight .ass subtitle file with styled pill background."""
+    """Generates a single lightweight .ass subtitle file matching font_family & text_box_style."""
     scale_factor = target_w / 1080.0
     c_size = cfg.get("caption_size", "medium")
     base_font_px = 60 if c_size == "small" else (96 if c_size == "large" else 76)
@@ -541,10 +857,27 @@ def write_ass_subtitles(subs, ass_path, target_w, target_h, cfg):
     r, g, b = COLOR_RGB_MAP.get(c_color, (255, 230, 0))
     primary_ass = f"&H00{b:02X}{g:02X}{r:02X}"
 
+    fam = cfg.get("font_family", "auto")
+    prof = FONT_PROFILES.get(fam, FONT_PROFILES["clean_sans"])
+    ass_font = prof["ass_win"] if os.name == "nt" else prof["ass_lin"]
+    scale_x = prof["scale_x"]
+    spacing = prof["spacing"]
+
+    box_style = cfg.get("text_box_style", "auto")
+    if box_style == "outline_shadow":
+        border_style = 1
+        outline_px = max(3, int(5 * scale_factor))
+        shadow_px = max(2, int(3 * scale_factor))
+        back_col = "&H80000000"
+    else:
+        border_style = 3
+        outline_px = max(12, int(20 * scale_factor))
+        shadow_px = 0
+        back_col = "&HD2000000"
+
     c_pos = cfg.get("caption_position", "bottom")
     align = 8 if c_pos == "top" else (5 if c_pos == "center" else 2)
     margin_v = int((340 if c_pos == "top" else (0 if c_pos == "center" else 360)) * scale_factor)
-    box_pad = max(12, int(20 * scale_factor))
 
     lines = [
         "[Script Info]",
@@ -555,7 +888,7 @@ def write_ass_subtitles(subs, ass_path, target_w, target_h, cfg):
         "",
         "[V4+ Styles]",
         "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
-        f"Style: Default,DejaVu Sans,{font_size},{primary_ass},{primary_ass},&H00000000,&HD2000000,-1,0,0,0,100,100,0,0,3,{box_pad},0,{align},40,40,{margin_v},1",
+        f"Style: Default,{ass_font},{font_size},{primary_ass},{primary_ass},&H00000000,{back_col},-1,0,0,0,{scale_x},100,{spacing},0,{border_style},{outline_px},{shadow_px},{align},40,40,{margin_v},1",
         "",
         "[Events]",
         "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text"
@@ -883,7 +1216,11 @@ def render_cuts_with_ffmpeg(cut_specs, audio_path, out_path, total_dur, target_w
         # Hook banner PNG overlay
         if cfg.get("hook_enabled", True) and (hook_title or "").strip():
             hook_img, hook_y = render_hook_banner_image(
-                hook_title, target_w=target_w, banner_color=cfg.get("hook_color", "red")
+                hook_title,
+                target_w=target_w,
+                banner_color=cfg.get("hook_color", "red"),
+                font_family=cfg.get("font_family", "auto"),
+                text_box_style=cfg.get("text_box_style", "auto")
             )
             hook_png = os.path.join(temp_dir, "hook.png")
             hook_img.save(hook_png)
@@ -936,6 +1273,11 @@ def render_cuts_with_ffmpeg(cut_specs, audio_path, out_path, total_dur, target_w
 def build_video(music_only=False):
     base_dir = os.environ.get("WORKSPACE_DIR", BASE_DIR)
     cfg = load_edit_config(base_dir)
+    ref_vid_cand = os.path.join(base_dir, "References", "ref_sample.mp4")
+    if os.path.exists(ref_vid_cand):
+        ref_txt_style = detect_reference_text_style(ref_vid_cand)
+        if ref_txt_style.get("has_text"):
+            cfg = apply_reference_text_style(cfg, ref_txt_style)
     target_w, target_h, bitrate, quality_label = get_export_resolution_and_bitrate()
     print(f"🎬 Studio Master Export Mode: {quality_label} -> Canvas: {target_w}x{target_h} @ {bitrate}")
     print(f"🎛️ Edit Config: Grade={cfg['color_grade']}, Captions={cfg['captions_enabled']}({cfg['caption_color']}/{cfg['caption_size']}), Hook={cfg['hook_enabled']}, Transitions={cfg.get('transitions_enabled', True)}, BGM={cfg['bgm_enabled']}({cfg['bgm_volume']})")

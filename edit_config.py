@@ -21,6 +21,8 @@ DEFAULT_EDIT_CONFIG = {
     "silence_threshold": "-30dB",    # -24dB, -30dB, -38dB
     "zoom_punch": True,
     "transitions_enabled": True,
+    "font_family": "auto",           # auto, impact_bold, clean_sans, editorial_serif, heavy_pop
+    "text_box_style": "auto",        # auto, dark_pill, outline_shadow, color_banner
     "quality": "auto"                # auto, 720p, 1080p, 4k
 }
 
@@ -274,6 +276,25 @@ def apply_chat_command(user_msg, base_dir, meta_path):
         cfg["transitions_enabled"] = True
         cfg["zoom_punch"] = True
         changes.append("Pro Transitions & Dynamic Effects -> ON")
+
+    if _has_any(msg, ["serif", "editorial font", "classic font", "georgia"]):
+        cfg["font_family"] = "editorial_serif"
+        changes.append("Font Style -> EDITORIAL SERIF")
+    elif _has_any(msg, ["impact", "condensed", "tall font", "viral font"]):
+        cfg["font_family"] = "impact_bold"
+        changes.append("Font Style -> IMPACT BOLD")
+    elif _has_any(msg, ["heavy font", "block font", "thick font", "bold pop"]):
+        cfg["font_family"] = "heavy_pop"
+        changes.append("Font Style -> HEAVY POP")
+    elif _has_any(msg, ["clean font", "modern font", "sans", "minimal font"]):
+        cfg["font_family"] = "clean_sans"
+        changes.append("Font Style -> CLEAN SANS")
+    if _has_any(msg, ["no box", "outline only", "shadow only", "transparent box"]):
+        cfg["text_box_style"] = "outline_shadow"
+        changes.append("Caption Background -> OUTLINE & SHADOW")
+    elif _has_any(msg, ["pill box", "black box", "dark box"]):
+        cfg["text_box_style"] = "dark_pill"
+        changes.append("Caption Background -> DARK PILL")
 
     if _has_any(msg, ["tight cut", "aggressive cut", "tighter"]):
         cfg["silence_threshold"] = "-24dB"

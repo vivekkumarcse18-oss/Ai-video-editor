@@ -5,6 +5,8 @@ FROM python:3.11-slim
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ffmpeg \
     fonts-dejavu-core \
+    fonts-liberation \
+    fonts-freefont-ttf \
     libgl1 \
     libglib2.0-0 \
     curl \

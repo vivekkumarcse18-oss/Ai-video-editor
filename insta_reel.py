@@ -17,7 +17,7 @@ from build_video import (
     get_export_resolution_and_bitrate, render_cuts_with_ffmpeg,
     probe_video_duration, download_clip_from_url,
     download_instagram_reel, analyze_reference_reel_style,
-    analyze_music_beats, select_smart_highlights
+    apply_reference_text_style, analyze_music_beats, select_smart_highlights
 )
 import json
 from edit_config import load_edit_config
@@ -103,9 +103,9 @@ def get_insta_audio(ref_vid, has_url=False, aud_fetched=False, url_err=""):
         print("2. Using extracted Song from Instagram Reference Reel (audio/insta_bgm.mp3)...")
         return insta_mp3
 
-    if has_url and not aud_fetched and not os.path.exists(custom_bgm):
+    if has_url and not aud_fetched:
         raise RuntimeError(
-            f"Instagram link se song/video fetch nahi ho paya ({url_err or 'blocked/private reel'}). "
+            f"Instagram/Video link se song fetch nahi ho paya ({url_err or 'blocked/private reel'}). "
             f"Kripya Reference Reel (.mp4) ya Song (.mp3) Music tab me upload karein!"
         )
 
@@ -247,11 +247,34 @@ def build_insta_reel():
             except Exception:
                 hook_title = ""
 
-        # Enable transitions & visual FX; inherit reference color mood unless customized
+        # Enable transitions & visual FX; inherit reference color mood & font across all overlays
         reel_cfg = dict(cfg)
         if ref_style and not os.path.exists(os.path.join(BASE_DIR, "edit_config.json")):
             reel_cfg["color_grade"] = ref_style.get("grade_hint", reel_cfg.get("color_grade", "cinematic"))
-        reel_cfg["captions_enabled"] = False
+        ref_txt_style = (ref_style or {}).get("text_style") or {}
+        if ref_txt_style.get("has_text"):
+            reel_cfg = apply_reference_text_style(reel_cfg, ref_txt_style)
+            print(
+                f"✍️ Matched Reference Font -> family={reel_cfg.get('font_family')}, "
+                f"color={reel_cfg.get('caption_color')}, box={reel_cfg.get('text_box_style')}, pos={reel_cfg.get('caption_position')}"
+            )
+
+        subs = []
+        subs_path = os.path.join(AUDIO_DIR, "subs.json")
+        if os.path.exists(subs_path):
+            try:
+                subs = json.load(open(subs_path, "r", encoding="utf-8"))
+            except Exception:
+                subs = []
+        if not subs and ref_txt_style.get("has_text"):
+            try:
+                from auto_pilot import transcribe_my_voice
+                transcribe_my_voice(music_path, subs_path)
+                subs = json.load(open(subs_path, "r", encoding="utf-8"))
+            except Exception:
+                subs = []
+
+        reel_cfg["captions_enabled"] = bool(cfg.get("captions_enabled", True) and subs)
         reel_cfg["hook_enabled"] = bool(cfg.get("hook_enabled", True) and hook_title)
         reel_cfg["progress_bar_enabled"] = bool(cfg.get("progress_bar_enabled", True))
         reel_cfg["transitions_enabled"] = bool(cfg.get("transitions_enabled", True))
@@ -266,6 +289,7 @@ def build_insta_reel():
             target_h=target_h,
             bitrate=bitrate,
             cfg=reel_cfg,
+            subs=subs,
             hook_title=hook_title
         )
     finally:

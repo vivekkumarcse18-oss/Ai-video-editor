@@ -678,6 +678,70 @@ def test_instagram_reference_style_and_song():
         shutil.rmtree(temp_dir, ignore_errors=True)
 
 
+def test_font_extraction_and_fetch_endpoints(session_id):
+    print("\n--- Testing Reference Video Font Extraction & Multi-Engine Font Application ---")
+    from PIL import Image, ImageDraw
+    temp_dir = tempfile.mkdtemp(prefix="test_font_extract_")
+    try:
+        # 1. Build a crisp 3s synthetic reference reel WITH bold white caption text + embedded audio
+        ref_mp4 = os.path.join(temp_dir, "ref_with_text.mp4")
+        frame_img = os.path.join(temp_dir, "frame.png")
+        img = Image.new("RGB", (540, 960), (28, 45, 72))
+        draw = ImageDraw.Draw(img)
+        fnt = build_video.resolve_pil_font("impact_bold", 48)
+        draw.rectangle([45, 680, 495, 770], fill=(10, 10, 14))
+        draw.text((70, 700), "VIRAL FONT TEST", font=fnt, fill=(255, 255, 255))
+        img.save(frame_img)
+
+        subprocess.run([
+            "ffmpeg", "-y", "-loop", "1", "-t", "3", "-i", frame_img,
+            "-f", "lavfi", "-t", "3", "-i", "sine=frequency=330:duration=3",
+            "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p",
+            "-c:a", "aac", ref_mp4
+        ], capture_output=True, check=True)
+
+        ts = build_video.detect_reference_text_style(ref_mp4)
+        assert ts["has_text"] is True, f"Expected text detection on captioned reel, got {ts}"
+        assert ts["position"] in ["bottom", "center"], f"Unexpected pos: {ts}"
+        assert ts["text_color"] in ["white", "yellow", "cyan"], f"Unexpected color: {ts}"
+        print(f"  Detected Reference Typography: {ts}")
+
+        # 2. Verify apply_reference_text_style + write_ass_subtitles + hook banner match the extracted font
+        cfg = build_video.apply_reference_text_style({"font_family": "auto", "text_box_style": "auto"}, ts)
+        assert cfg["font_family"] != "auto"
+        ass_path = os.path.join(temp_dir, "test_font.ass")
+        build_video.write_ass_subtitles([{"text": "MATCHED FONT", "start": 0.0, "end": 1.5}], ass_path, 720, 1280, cfg)
+        ass_txt = open(ass_path, "r", encoding="utf-8").read()
+        assert "Style: Default," in ass_txt and "MATCHED FONT" in ass_txt
+
+        # Verify outline_shadow mode works cleanly in hook banner & caption image
+        b_img, _ = build_video.render_hook_banner_image("TEST HOOK", 720, "red", font_family="editorial_serif", text_box_style="outline_shadow")
+        assert b_img.size == (720, int(160 * (720 / 1080.0)))
+
+        # 3. Verify /api/upload/reference extracts song + applies font style in Flask workspace
+        headers = {"X-Session-ID": session_id}
+        with open(ref_mp4, "rb") as rf:
+            r_up = client.post(
+                "/api/upload/reference",
+                headers=headers,
+                data={"file": (rf, "ref_sample.mp4")},
+                content_type="multipart/form-data"
+            )
+        assert r_up.status_code == 200, f"Reference upload failed: {r_up.data}"
+        up_json = r_up.get_json()
+        assert up_json["song_extracted"] is True
+        assert up_json["audio_file"] == "insta_bgm.mp3"
+        assert (up_json.get("style", {}).get("text_style") or {}).get("has_text") is True
+        print("  /api/upload/reference auto song + font extraction: SUCCESS")
+
+        # 4. Verify /api/fetch-insta rejects invalid URLs cleanly
+        r_bad = client.post("/api/fetch-insta", headers=headers, json={"url": "not-a-url"})
+        assert r_bad.status_code == 400
+        print("✅ Reference Video Font Extraction & Multi-Engine Font Application verified!")
+    finally:
+        shutil.rmtree(temp_dir, ignore_errors=True)
+
+
 if __name__ == "__main__":
     test_session = "suite_test_session"
     try:
@@ -696,6 +760,7 @@ if __name__ == "__main__":
         test_build_video_e2e_fast()
         test_smart_highlights_and_transitions()
         test_instagram_reference_style_and_song()
+        test_font_extraction_and_fetch_endpoints(test_session)
         test_exports_preview_and_download(test_session)
         test_index_js_syntax()
         print("\n" + "="*60)

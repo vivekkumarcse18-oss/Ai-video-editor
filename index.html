@@ -1460,10 +1460,11 @@
             </div>
             <div class="link-box-row">
               <input type="text" class="input-field" id="inputInstaLink"
-                placeholder="Paste Instagram Reel link (auto-fetches BOTH Reel Style + Song)...">
-              <button class="btn btn-mode-primary" onclick="saveInstagramLink()">Save Link</button>
+                placeholder="Paste Instagram Reel link (auto-fetches Song + Video Font/Style)...">
+              <button class="btn btn-mode-primary" id="btnFetchInsta" onclick="saveInstagramLink()">Save &amp; Fetch</button>
               <button class="btn" onclick="clearSavedLink('insta')" title="Clear saved link">Clear</button>
             </div>
+            <div id="txtInstaFetchStatus" style="font-size:11.5px; color:var(--text-muted); margin-bottom:8px;"></div>
             <div style="display:flex; gap:10px; flex-wrap:wrap;">
               <div class="file-dropzone" style="padding:14px; flex:1; min-width:190px;" onclick="document.getElementById('fileInputBgm').click()">
                 <div style="font-size:12.5px; font-weight:600;">🎵 Upload Song (.mp3 / .wav)</div>
@@ -1896,20 +1897,44 @@
 
     async function saveInstagramLink() {
       const link = document.getElementById("inputInstaLink").value.trim();
+      const statusEl = document.getElementById("txtInstaFetchStatus");
+      const btn = document.getElementById("btnFetchInsta");
       if (!link) {
         showToast("Please paste a valid Instagram link.");
         return;
       }
+      if (btn) { btn.disabled = true; btn.innerText = "Fetching..."; }
+      if (statusEl) { statusEl.style.color = "var(--accent-blue)"; statusEl.innerText = "⏳ Fetching song & analyzing reference font/style from link..."; }
+      showToast("Fetching song & font/style from link...");
       try {
-        const res = await apiFetch("/api/links", {
+        await apiFetch("/api/links", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ insta_link: link, ref_link: link })
         });
-        if (res.ok) showToast("Instagram Reel link saved (Style + Song will auto-fetch)!");
+        const res = await apiFetch("/api/fetch-insta", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url: link })
+        });
+        const data = await res.json();
+        if (res.ok && data.status === "success") {
+          const ts = (data.style && data.style.text_style) || {};
+          const fontMsg = ts.has_text ? ` | Font: ${ts.font_family} (${ts.text_color}, ${ts.box_style})` : "";
+          const songMsg = data.aud_ok ? "✅ Song extracted (insta_bgm.mp3)" : "✅ Reference style loaded";
+          if (statusEl) { statusEl.style.color = "#059669"; statusEl.innerText = `${songMsg}${fontMsg}`; }
+          showToast(`${songMsg}${fontMsg}`);
+        } else {
+          const errMsg = data.error || "Could not fetch song/video from this link.";
+          if (statusEl) { statusEl.style.color = "#dc2626"; statusEl.innerText = `⚠️ ${errMsg}`; }
+          showToast(`⚠️ ${errMsg}`);
+        }
         syncAllWorkspaceData();
       } catch (e) {
+        if (statusEl) { statusEl.style.color = "#dc2626"; statusEl.innerText = `Error: ${e.message}`; }
         showToast(`Error: ${e.message}`);
+      } finally {
+        if (btn) { btn.disabled = false; btn.innerText = "Save & Fetch"; }
       }
     }
 
@@ -1922,8 +1947,13 @@
         });
         if (res.ok) {
           if (type === "yt") document.getElementById("inputYtLinks").value = "";
-          if (type === "insta") document.getElementById("inputInstaLink").value = "";
+          if (type === "insta") {
+            document.getElementById("inputInstaLink").value = "";
+            const st = document.getElementById("txtInstaFetchStatus");
+            if (st) st.innerText = "";
+          }
           showToast("Saved link cleared!");
+          syncAllWorkspaceData();
         }
       } catch (e) {
         showToast(`Error: ${e.message}`);

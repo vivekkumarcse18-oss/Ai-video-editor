@@ -644,9 +644,101 @@ def upload_file(category):
             shutil.copy2(dest, os.path.join(paths["alt_ref"], "ref_sample.mp4"))
         except Exception:
             pass
-        return jsonify({"status": "success", "filename": "ref_sample.mp4", "path": "References/ref_sample.mp4", "session_id": session_id})
+        insta_mp3 = os.path.join(paths["audio"], "insta_bgm.mp3")
+        aud_ok = False
+        try:
+            r = subprocess.run([
+                "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                "-i", dest, "-vn", "-ac", "2", "-ar", "44100",
+                "-c:a", "libmp3lame", "-b:a", "192k", insta_mp3
+            ], capture_output=True, timeout=30)
+            aud_ok = r.returncode == 0 and os.path.exists(insta_mp3) and os.path.getsize(insta_mp3) > 500
+        except Exception:
+            pass
+        style_info = {}
+        try:
+            from build_video import analyze_reference_reel_style, apply_reference_text_style
+            style_info = analyze_reference_reel_style(dest, max_cuts=8)
+            txt_style = style_info.get("text_style") or {}
+            if txt_style.get("has_text"):
+                cfg = apply_reference_text_style(load_edit_config(ws_dir), txt_style)
+                save_edit_config(ws_dir, cfg)
+        except Exception:
+            pass
+        return jsonify({
+            "status": "success",
+            "filename": "ref_sample.mp4",
+            "path": "References/ref_sample.mp4",
+            "song_extracted": aud_ok,
+            "audio_file": "insta_bgm.mp3" if aud_ok else "",
+            "style": style_info,
+            "session_id": session_id
+        })
 
     return jsonify({"error": "Invalid upload category"}), 400
+
+
+@app.route("/api/fetch-insta", methods=["POST"])
+def fetch_insta_link():
+    session_id, ws_dir = get_session_info()
+    paths = get_workspace_paths(ws_dir)
+    data = request.get_json(silent=True) or {}
+    url = (data.get("url") or "").strip()
+
+    insta_links_path = os.path.join(paths["audio"], "insta_link.txt")
+    ref_links_path = os.path.join(paths["ref"], "style_link.txt")
+    alt_ref_links_path = os.path.join(paths["alt_ref"], "style_link.txt")
+
+    if not url and os.path.exists(insta_links_path):
+        url = open(insta_links_path, "r", encoding="utf-8", errors="ignore").read().strip()
+
+    if not url or not url.startswith("http"):
+        return jsonify({"status": "error", "error": "Please paste a valid HTTP/HTTPS link."}), 400
+
+    for p in [insta_links_path, ref_links_path, alt_ref_links_path]:
+        try:
+            with open(p, "w", encoding="utf-8") as f:
+                f.write(url + "\n")
+        except Exception:
+            pass
+
+    ref_vid = os.path.join(paths["ref"], "ref_sample.mp4")
+    insta_mp3 = os.path.join(paths["audio"], "insta_bgm.mp3")
+
+    try:
+        from build_video import download_instagram_reel, analyze_reference_reel_style, apply_reference_text_style
+        vid_ok, aud_ok, err = download_instagram_reel(url, ref_vid, out_audio_path=insta_mp3, base_dir=ws_dir)
+        style_info = {}
+        if vid_ok and os.path.exists(ref_vid):
+            try:
+                shutil.copy2(ref_vid, os.path.join(paths["alt_ref"], "ref_sample.mp4"))
+            except Exception:
+                pass
+            style_info = analyze_reference_reel_style(ref_vid, max_cuts=8)
+            txt_style = style_info.get("text_style") or {}
+            if txt_style.get("has_text"):
+                cfg = apply_reference_text_style(load_edit_config(ws_dir), txt_style)
+                save_edit_config(ws_dir, cfg)
+
+        if not vid_ok and not aud_ok:
+            return jsonify({
+                "status": "error",
+                "vid_ok": False,
+                "aud_ok": False,
+                "error": f"Link se song/video fetch nahi ho paya ({err or 'blocked or private'}). Kripya Reference Reel (.mp4) ya Song (.mp3) upload karein.",
+                "session_id": session_id
+            }), 422
+
+        return jsonify({
+            "status": "success",
+            "vid_ok": vid_ok,
+            "aud_ok": aud_ok,
+            "audio_file": "insta_bgm.mp3" if aud_ok else "",
+            "style": style_info,
+            "session_id": session_id
+        })
+    except Exception as e:
+        return jsonify({"status": "error", "error": str(e), "session_id": session_id}), 500
 
 @app.route("/api/files", methods=["GET"])
 def list_files():

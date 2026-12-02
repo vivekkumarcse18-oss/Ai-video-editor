@@ -2,7 +2,8 @@ import os, sys, glob, re, subprocess, shutil, tempfile, json
 from build_video import (
     crop_and_pro_fx, get_export_resolution_and_bitrate, download_clip_from_url,
     download_instagram_reel, analyze_music_beats, select_smart_highlights,
-    render_cuts_with_ffmpeg, probe_video_duration
+    render_cuts_with_ffmpeg, probe_video_duration,
+    detect_reference_text_style, apply_reference_text_style
 )
 from edit_config import load_edit_config
 
@@ -201,6 +202,11 @@ def run_vlog_pro():
                     hook_title = ""
 
             hl_cfg = dict(cfg)
+            ref_vid_cand = os.path.join(BASE_DIR, "References", "ref_sample.mp4")
+            if os.path.exists(ref_vid_cand):
+                ref_txt = detect_reference_text_style(ref_vid_cand)
+                if ref_txt.get("has_text"):
+                    hl_cfg = apply_reference_text_style(hl_cfg, ref_txt)
             hl_cfg["captions_enabled"] = False
             hl_cfg["hook_enabled"] = bool(cfg.get("hook_enabled", True) and hook_title)
             hl_cfg["transitions_enabled"] = bool(cfg.get("transitions_enabled", True))

@@ -148,7 +148,9 @@ def run_autopilot():
                 insta_mp3 = os.path.join(AUDIO_DIR, "insta_bgm.mp3")
                 if not os.path.exists(insta_mp3):
                     print(f"Fetching song & style from Instagram link: {u}...")
-                    download_instagram_reel(u, ref_vid, out_audio_path=insta_mp3, base_dir=BASE_DIR)
+                    vid_ok, aud_ok, err = download_instagram_reel(u, ref_vid, out_audio_path=insta_mp3, base_dir=BASE_DIR)
+                    if not aud_ok and not os.path.exists(os.path.join(AUDIO_DIR, "bgm.mp3")) and not my_voices and not script_text:
+                        raise RuntimeError(f"Link se music fetch nahi ho paya ({err}). Kripya Reference Reel (.mp4) ya Song (.mp3) upload karein!")
                 if os.path.exists(insta_mp3) and os.path.getsize(insta_mp3) > 500:
                     shutil.copy2(insta_mp3, os.path.join(AUDIO_DIR, "bgm.mp3"))
                 break
