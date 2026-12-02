@@ -126,7 +126,7 @@ def build_insta_reel():
         cut_speed = 3.0
 
     music_path = get_insta_audio(ref_vid)
-    bgm = AudioFileClip(music_path)
+    music_dur = probe_video_duration(music_path)
 
     raws = sorted([
         f for f in glob.glob(os.path.join(RAW_DIR, "*.*"))
@@ -160,17 +160,16 @@ def build_insta_reel():
     is_synth_fallback = os.path.basename(music_path) == "rhythm_beat.mp3"
     if not ref_vid and is_synth_fallback:
         total_raw_dur = sum(probe_video_duration(r) for r in raws)
-        target_len = min(18.0, max(5.0, total_raw_dur))
+        target_len = min(12.0, max(4.0, total_raw_dur))
     else:
-        target_len = ref_dur if ref_vid else 25.0
+        target_len = ref_dur if ref_vid else 20.0
 
-    total_dur = min(bgm.duration, target_len)
-    bgm = bgm.subclip(0, total_dur)
+    total_dur = min(music_dur, target_len)
     if not cfg.get("bgm_enabled", True):
-        bgm = bgm.volumex(0.0)
+        aud_vol = 0.0
     else:
         vol_scale = float(cfg.get("bgm_volume", 0.12)) / 0.12
-        bgm = bgm.volumex(max(0.15, min(1.5, vol_scale)))
+        aud_vol = max(0.15, min(1.5, vol_scale))
 
     grade_mode = cfg.get("color_grade", "cinematic")
     zoom_punch = cfg.get("zoom_punch", True)
@@ -179,7 +178,7 @@ def build_insta_reel():
     cut_specs = []
     if len(raws) == 1:
         src_dur = probe_video_duration(raws[0])
-        num_cuts = min(12, max(4, int(total_dur // cut_speed)))
+        num_cuts = min(8, max(3, int(total_dur // cut_speed)))
         per_dur = total_dur / num_cuts
         max_start = max(0.0, src_dur - min(per_dur, src_dur * 0.8))
         starts = np.linspace(0.0, max_start, num_cuts)
@@ -194,8 +193,12 @@ def build_insta_reel():
     out_path = os.path.join(EXPORT_DIR, "insta_reel.mp4")
     try:
         mixed_audio_path = os.path.join(tmp_aud_dir, "reel_audio.m4a")
-        bgm.write_audiofile(mixed_audio_path, fps=44100, codec="aac", bitrate="192k", logger=None)
-        bgm.close()
+        subprocess.run([
+            "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+            "-i", music_path, "-t", f"{total_dur:.3f}",
+            "-af", f"volume={aud_vol:.3f}",
+            "-c:a", "aac", "-b:a", "192k", mixed_audio_path
+        ], check=True)
 
         # Pass a copy of cfg tailored for clean reel rendering (captions/banner off unless user enabled)
         reel_cfg = dict(cfg)

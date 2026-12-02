@@ -746,7 +746,7 @@ def execute_engine(engine):
     payload = request.get_json(silent=True) or {}
     cfg_quality = load_edit_config(ws_dir).get("quality", "auto")
     quality = (payload.get("quality") or cfg_quality).strip().lower()
-    if quality not in ["auto", "1080p", "4k"]:
+    if quality not in ["auto", "720p", "1080p", "4k"]:
         quality = "auto"
 
     # If uploading to YouTube, prepare selected video in session export directory

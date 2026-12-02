@@ -46,11 +46,8 @@ async def generate_ai_voice(text, audio_out, subs_out, rate="+12%"):
 
 def transcribe_my_voice(audio_out, subs_out):
     from faster_whisper import WhisperModel
-    try:
-        model = WhisperModel("base", device="cpu", compute_type="int8")
-    except Exception:
-        model = WhisperModel("tiny", device="cpu", compute_type="int8")
-    segments, _ = model.transcribe(audio_out, word_timestamps=True)
+    model = WhisperModel("tiny", device="cpu", compute_type="int8")
+    segments, _ = model.transcribe(audio_out, word_timestamps=True, beam_size=1, vad_filter=True)
     words = []
     for seg in segments:
         for w in (seg.words or []):

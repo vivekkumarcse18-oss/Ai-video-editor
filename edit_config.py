@@ -293,6 +293,11 @@ def apply_chat_command(user_msg, base_dir, meta_path):
         meta["quality"] = "4k"
         meta_updated = True
         changes.append("Export Quality -> 4K Ultra HD")
+    elif _has_any(msg, ["720", "turbo", "fast quality", "speed quality"]):
+        cfg["quality"] = "720p"
+        meta["quality"] = "720p"
+        meta_updated = True
+        changes.append("Export Quality -> 720p Turbo Fast")
     elif _has_any(msg, ["1080", "full hd"]):
         cfg["quality"] = "1080p"
         meta["quality"] = "1080p"

@@ -187,13 +187,13 @@ def run_vlog_pro():
         filters.append(
             f"[{bgm_idx}:a]volume={bgm_vol}[bgm];"
             f"[bgm][mergeda]sidechaincompress=threshold=0.03:ratio=5:attack=40:release=300[ducked];"
-            f"[mergeda][ducked]amix=inputs=2:duration=first:dropout_transition=2,loudnorm=I=-14:TP=-1.5:LRA=7[outa];"
+            f"[mergeda][ducked]amix=inputs=2:duration=first:dropout_transition=2,dynaudnorm=f=150:g=15[outa];"
             f"[mergedv]{'null' if not grade_vf else grade_vf.lstrip(',')}[outv]"
         )
         map_v, map_a = "[outv]", "[outa]"
     else:
-        print("[4/4] Normalizing speech audio with broadcast loudnorm...")
-        filters.append("[mergeda]loudnorm=I=-14:TP=-1.5:LRA=7[outa]")
+        print("[4/4] Normalizing speech audio cleanly with dynaudnorm...")
+        filters.append("[mergeda]dynaudnorm=f=150:g=15[outa]")
         if grade_vf:
             filters.append(f"[mergedv]{grade_vf.lstrip(',')}[outv]")
             map_v, map_a = "[outv]", "[outa]"
@@ -205,15 +205,17 @@ def run_vlog_pro():
     filter_complex = ";".join(filters)
 
     buf_size = f"{int(bitrate.replace('k',''))*2}k"
+    crf_val = "21" if target_w >= 2160 else ("24" if target_w <= 720 else "23")
     ff_cmd = [
         "ffmpeg", "-y", "-hide_banner",
         *inputs,
         "-filter_complex", filter_complex,
         "-map", map_v, "-map", map_a,
-        "-c:v", "libx264", "-preset", "veryfast",
-        "-b:v", bitrate, "-maxrate", bitrate, "-bufsize", buf_size,
+        "-c:v", "libx264", "-preset", "ultrafast",
+        "-crf", crf_val, "-maxrate", bitrate, "-bufsize", buf_size,
         "-pix_fmt", "yuv420p", "-r", "30",
         "-c:a", "aac", "-b:a", "192k",
+        "-threads", "0",
         "-movflags", "+faststart",
         out_file
     ]

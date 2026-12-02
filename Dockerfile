@@ -25,7 +25,8 @@ WORKDIR $HOME/app
 
 # Install Python requirements
 COPY --chown=user requirements.txt $HOME/app/
-RUN pip install --no-cache-dir --user -r requirements.txt
+RUN pip install --no-cache-dir --user -r requirements.txt && \
+    python -c "from faster_whisper import WhisperModel; WhisperModel('tiny', device='cpu', compute_type='int8')" || true
 
 # Copy all application files with proper permissions
 COPY --chown=user . $HOME/app

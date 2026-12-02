@@ -39,6 +39,8 @@ def get_export_resolution_and_bitrate(raw_dir=None):
         return 2160, 3840, "35000k", "4K Ultra HD (Forced 2160x3840 @ 35 Mbps)"
     elif mode == "1080p":
         return 1080, 1920, "14000k", "1080p Full HD (Forced 1080x1920 @ 14 Mbps)"
+    elif mode == "720p":
+        return 720, 1280, "5000k", "720p Turbo Fast (720x1280 @ 5 Mbps)"
 
     # Auto mode: inspect clips in Raw video/
     if not raw_dir:
@@ -420,25 +422,48 @@ def render_cuts_with_ffmpeg(cut_specs, audio_path, out_path, total_dur, target_w
         elif grade_mode == "dark":
             grade_filter = ",eq=contrast=1.14:brightness=-0.06:saturation=0.90"
 
-        in_idx = 0
-        for i, (clip_path, start_t, cut_dur) in enumerate(cut_specs):
-            safe_dur = max(0.15, float(cut_dur))
-            safe_st = max(0.0, float(start_t))
-            inputs.extend(["-stream_loop", "-1"])
-            if safe_st > 0.01:
-                inputs.extend(["-ss", f"{safe_st:.3f}"])
-            inputs.extend(["-t", f"{safe_dur:.3f}", "-i", clip_path])
-
-            zoom_f = ""
-            if zoom_punch and i % 2 == 1:
-                zoom_f = f",scale=trunc(iw*1.06/2)*2:trunc(ih*1.06/2)*2,crop={target_w}:{target_h}"
-
+        unique_paths = list({cs[0] for cs in cut_specs})
+        if len(cut_specs) > 1 and len(unique_paths) == 1:
+            single_path = unique_paths[0]
+            max_end = max(max(0.0, float(st)) + max(0.15, float(dur)) for _, st, dur in cut_specs)
+            inputs.extend(["-stream_loop", "-1", "-t", f"{max_end + 0.25:.3f}", "-i", single_path])
             fc_parts.append(
-                f"[{in_idx}:v]scale={target_w}:{target_h}:force_original_aspect_ratio=increase,"
-                f"crop={target_w}:{target_h}{zoom_f},setsar=1,fps=30,format=yuv420p{grade_filter}[v{i}]"
+                f"[0:v]scale={target_w}:{target_h}:force_original_aspect_ratio=increase,"
+                f"crop={target_w}:{target_h},setsar=1,fps=30,format=yuv420p{grade_filter}[src_v]"
             )
-            concat_labels.append(f"[v{i}]")
-            in_idx += 1
+            split_outs = "".join(f"[sp{i}]" for i in range(len(cut_specs)))
+            fc_parts.append(f"[src_v]split={len(cut_specs)}{split_outs}")
+            for i, (_, start_t, cut_dur) in enumerate(cut_specs):
+                safe_dur = max(0.15, float(cut_dur))
+                safe_st = max(0.0, float(start_t))
+                zoom_f = ""
+                if zoom_punch and i % 2 == 1:
+                    zoom_f = f",scale=trunc(iw*1.06/2)*2:trunc(ih*1.06/2)*2,crop={target_w}:{target_h},setsar=1"
+                fc_parts.append(
+                    f"[sp{i}]trim=start={safe_st:.3f}:duration={safe_dur:.3f},setpts=PTS-STARTPTS{zoom_f}[v{i}]"
+                )
+                concat_labels.append(f"[v{i}]")
+            in_idx = 1
+        else:
+            in_idx = 0
+            for i, (clip_path, start_t, cut_dur) in enumerate(cut_specs):
+                safe_dur = max(0.15, float(cut_dur))
+                safe_st = max(0.0, float(start_t))
+                inputs.extend(["-stream_loop", "-1"])
+                if safe_st > 0.01:
+                    inputs.extend(["-ss", f"{safe_st:.3f}"])
+                inputs.extend(["-t", f"{safe_dur:.3f}", "-i", clip_path])
+
+                zoom_f = ""
+                if zoom_punch and i % 2 == 1:
+                    zoom_f = f",scale=trunc(iw*1.06/2)*2:trunc(ih*1.06/2)*2,crop={target_w}:{target_h}"
+
+                fc_parts.append(
+                    f"[{in_idx}:v]scale={target_w}:{target_h}:force_original_aspect_ratio=increase,"
+                    f"crop={target_w}:{target_h}{zoom_f},setsar=1,fps=30,format=yuv420p{grade_filter}[v{i}]"
+                )
+                concat_labels.append(f"[v{i}]")
+                in_idx += 1
 
         if len(concat_labels) == 1:
             cur_v = "v0"
@@ -494,16 +519,16 @@ def render_cuts_with_ffmpeg(cut_specs, audio_path, out_path, total_dur, target_w
 
         abs_out = os.path.abspath(out_path)
         os.makedirs(os.path.dirname(abs_out), exist_ok=True)
-        crf_val = "20" if target_w >= 2160 else "22"
-        max_rate = "25000k" if target_w >= 2160 else "8000k"
-        buf_sz = "50000k" if target_w >= 2160 else "16000k"
+        crf_val = "21" if target_w >= 2160 else ("24" if target_w <= 720 else "23")
+        max_rate = "25000k" if target_w >= 2160 else ("5000k" if target_w <= 720 else "8000k")
+        buf_sz = "50000k" if target_w >= 2160 else ("10000k" if target_w <= 720 else "16000k")
         cmd = [
             "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
             *inputs,
             "-filter_complex", fc_str,
             "-map", f"[{cur_v}]",
             "-map", f"{aud_idx}:a",
-            "-c:v", "libx264", "-preset", "veryfast",
+            "-c:v", "libx264", "-preset", "ultrafast",
             "-crf", crf_val, "-maxrate", max_rate, "-bufsize", buf_sz,
             "-pix_fmt", "yuv420p", "-r", "30",
             "-c:a", "aac", "-b:a", "192k",
@@ -532,8 +557,7 @@ def build_video():
     meta_path = os.path.join(base_dir, "metadata.json")
     out_path = os.path.join(base_dir, "Export", "final_video.mp4")
 
-    voice = AudioFileClip(audio_path)
-    total_dur = max(0.5, float(voice.duration))
+    total_dur = max(0.5, probe_video_duration(audio_path))
 
     vids = sorted(glob.glob(os.path.join(base_dir, "videos", "*.mp4")))
     if not vids:
@@ -549,7 +573,7 @@ def build_video():
     if len(vids) == 1:
         src_dur = probe_video_duration(vids[0])
         pace_sec = 1.6 if cut_pace == "fast" else (5.0 if cut_pace == "slow" else 3.0)
-        num_cuts = min(12, max(3, int(total_dur // pace_sec)))
+        num_cuts = min(8, max(3, int(total_dur // pace_sec)))
         per_dur = total_dur / num_cuts
         usable_start = min(2.0, src_dur * 0.1) if src_dur > per_dur * 1.5 else 0.0
         usable_end = max(usable_start, src_dur - per_dur)
@@ -561,38 +585,34 @@ def build_video():
         for vp in vids:
             cut_specs.append((vp, 0.0, per_dur))
 
-    # Mix voice, whoosh SFX, and BGM rapidly into temporary WAV
-    audio_tracks = [voice]
-    whoosh = make_whoosh_sfx()
-    cur_t = 0.0
-    for _, _, cdur in cut_specs[:-1]:
-        cur_t += cdur
-        if cur_t - 0.14 > 0:
-            audio_tracks.append(whoosh.set_start(cur_t - 0.14))
-
-    bgm_clip = None
-    if cfg.get("bgm_enabled", True):
-        bgm_vol = float(cfg.get("bgm_volume", 0.12))
-        if os.path.exists(bgm_path):
-            bgm_clip = AudioFileClip(bgm_path).volumex(bgm_vol)
-            if bgm_clip.duration < total_dur:
-                loops = int(total_dur // max(bgm_clip.duration, 0.1)) + 1
-                try:
-                    bgm_clip = concatenate_audioclips([bgm_clip] * loops)
-                except Exception:
-                    pass
-            audio_tracks.append(bgm_clip.subclip(0, total_dur))
-        else:
-            audio_tracks.append(make_tension_bed(total_dur).volumex(bgm_vol / 0.12))
-
-    final_audio = CompositeAudioClip(audio_tracks).set_duration(total_dur)
+    # Fast native FFmpeg audio mixing (avoids slow MoviePy frame/sample loops)
     tmp_aud_dir = tempfile.mkdtemp(prefix="ffaud_")
     mixed_audio_path = os.path.join(tmp_aud_dir, "mixed_audio.m4a")
+    render_audio_path = audio_path
     try:
-        final_audio.write_audiofile(mixed_audio_path, fps=44100, codec="aac", bitrate="192k", logger=None)
-        voice.close()
-        if bgm_clip:
-            bgm_clip.close()
+        if cfg.get("bgm_enabled", True):
+            bgm_vol = float(cfg.get("bgm_volume", 0.12))
+            if os.path.exists(bgm_path):
+                res_mix = subprocess.run([
+                    "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                    "-i", audio_path, "-stream_loop", "-1", "-i", bgm_path,
+                    "-filter_complex",
+                    f"[1:a]volume={bgm_vol:.3f}[b];[0:a][b]amix=inputs=2:duration=first:dropout_transition=1[outa]",
+                    "-map", "[outa]", "-t", f"{total_dur:.3f}",
+                    "-c:a", "aac", "-b:a", "192k", mixed_audio_path
+                ], capture_output=True, text=True)
+            else:
+                bed_vol = max(0.01, min(0.20, 0.05 * (bgm_vol / 0.12)))
+                res_mix = subprocess.run([
+                    "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                    "-i", audio_path, "-f", "lavfi", "-i", f"sine=frequency=55:sample_rate=44100:duration={total_dur:.3f}",
+                    "-filter_complex",
+                    f"[1:a]volume={bed_vol:.3f}[b];[0:a][b]amix=inputs=2:duration=first[outa]",
+                    "-map", "[outa]", "-t", f"{total_dur:.3f}",
+                    "-c:a", "aac", "-b:a", "192k", mixed_audio_path
+                ], capture_output=True, text=True)
+            if res_mix.returncode == 0 and os.path.exists(mixed_audio_path):
+                render_audio_path = mixed_audio_path
 
         hook_title = ""
         if os.path.exists(meta_path):
@@ -608,7 +628,7 @@ def build_video():
         print("⚡ Rendering video with high-speed native FFmpeg pipeline...")
         render_cuts_with_ffmpeg(
             cut_specs=cut_specs,
-            audio_path=mixed_audio_path,
+            audio_path=render_audio_path,
             out_path=out_path,
             total_dur=total_dur,
             target_w=target_w,
