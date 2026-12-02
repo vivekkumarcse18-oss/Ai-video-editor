@@ -1456,18 +1456,25 @@
 
           <div style="margin-top:16px; padding-top:16px; border-top:1px solid var(--border-color);">
             <div style="font-size:12.5px; font-weight:700; color:var(--text-main); margin-bottom:6px;">
-              🎵 Background Music (.mp3) or Instagram Audio URL
+              🎵 Background Music (.mp3) or Instagram Reference Reel (Style + Song Auto-Fetch)
             </div>
             <div class="link-box-row">
               <input type="text" class="input-field" id="inputInstaLink"
-                placeholder="Paste your Instagram Reel link here for trending audio...">
+                placeholder="Paste Instagram Reel link (auto-fetches BOTH Reel Style + Song)...">
               <button class="btn btn-mode-primary" onclick="saveInstagramLink()">Save Link</button>
               <button class="btn" onclick="clearSavedLink('insta')" title="Clear saved link">Clear</button>
             </div>
-            <div class="file-dropzone" style="padding:16px;" onclick="document.getElementById('fileInputBgm').click()">
-              <div style="font-size:12.5px; font-weight:600;">Or Upload BGM Audio File (.mp3)</div>
-              <input type="file" id="fileInputBgm" accept="audio/*,.mp3,.wav" style="display:none;"
-                onchange="uploadSelectedFiles(this.files, 'bgm')">
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+              <div class="file-dropzone" style="padding:14px; flex:1; min-width:190px;" onclick="document.getElementById('fileInputBgm').click()">
+                <div style="font-size:12.5px; font-weight:600;">🎵 Upload Song (.mp3 / .wav)</div>
+                <input type="file" id="fileInputBgm" accept="audio/*,.mp3,.wav,.m4a" style="display:none;"
+                  onchange="uploadSelectedFiles(this.files, 'bgm')">
+              </div>
+              <div class="file-dropzone" style="padding:14px; flex:1; min-width:190px;" onclick="document.getElementById('fileInputRefReel').click()">
+                <div style="font-size:12.5px; font-weight:600;">📸 Or Upload Reference Reel (.mp4 Style+Song)</div>
+                <input type="file" id="fileInputRefReel" accept="video/*,.mp4,.mov" style="display:none;"
+                  onchange="uploadSelectedFiles(this.files, 'reference')">
+              </div>
             </div>
             <div id="fileListBgm"></div>
           </div>
@@ -1897,9 +1904,9 @@
         const res = await apiFetch("/api/links", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ insta_link: link })
+          body: JSON.stringify({ insta_link: link, ref_link: link })
         });
-        if (res.ok) showToast("Instagram audio link saved!");
+        if (res.ok) showToast("Instagram Reel link saved (Style + Song will auto-fetch)!");
         syncAllWorkspaceData();
       } catch (e) {
         showToast(`Error: ${e.message}`);
@@ -1956,7 +1963,7 @@
         document.getElementById("modalYtDesc").value = meta.description || "";
         document.getElementById("modalYtTags").value = (meta.tags || []).join(", ");
         document.getElementById("modalYtPrivacy").value = meta.privacyStatus || "public";
-        if (meta.quality) document.getElementById("selExpo rtQuality").value = meta.quality;
+        if (meta.quality) document.getElementById("selExportQuality").value = meta.quality;
         updateScriptCount();
       } catch (e) {}
     }
@@ -1970,7 +1977,7 @@
       try {
         await apiFetch("/api/metadata", {
           method: "POST",
-          headers: { "Content-Type": "applicatio n/json" },
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload)
         });
       } catch (e) {}
@@ -2260,6 +2267,25 @@
       }
 
       await saveMetadataChanges();
+
+      // Auto-persist any pasted links even if user skipped clicking "Save Link"
+      const ytVal = (document.getElementById("inputYtLinks")?.value || "").trim();
+      const instaVal = (document.getElementById("inputInstaLink")?.value || "").trim();
+      if (ytVal || instaVal) {
+        const linkPayload = {};
+        if (ytVal) linkPayload.yt_links = ytVal;
+        if (instaVal) {
+          linkPayload.insta_link = instaVal;
+          linkPayload.ref_link = instaVal;
+        }
+        try {
+          await apiFetch("/api/links", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(linkPayload)
+          });
+        } catch (e) {}
+      }
 
       // Show Clean Loading State
       document.getElementById("btnMainGenerate").style.display = "none";

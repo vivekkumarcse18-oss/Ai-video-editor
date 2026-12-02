@@ -1,7 +1,8 @@
 import os, sys, glob, re, subprocess, shutil, tempfile, json
 from build_video import (
     crop_and_pro_fx, get_export_resolution_and_bitrate, download_clip_from_url,
-    analyze_music_beats, select_smart_highlights, render_cuts_with_ffmpeg, probe_video_duration
+    download_instagram_reel, analyze_music_beats, select_smart_highlights,
+    render_cuts_with_ffmpeg, probe_video_duration
 )
 from edit_config import load_edit_config
 
@@ -111,7 +112,22 @@ def run_vlog_pro():
     print(f"Found {len(raws)} clip(s): {[os.path.basename(r) for r in raws]}")
     print(f"[2/4] Detecting silence & smart highlights (noise: {silence_thresh}, min: 0.15s)...")
 
-    bgm_path = os.path.join(AUDIO_DIR, "bgm.mp3")
+    # Auto-fetch song from Instagram Reel link if provided
+    insta_mp3 = os.path.join(AUDIO_DIR, "insta_bgm.mp3")
+    for link_cand in [
+        os.path.join(AUDIO_DIR, "insta_link.txt"),
+        os.path.join(BASE_DIR, "References", "style_link.txt")
+    ]:
+        if os.path.exists(link_cand):
+            u = open(link_cand, "r", encoding="utf-8", errors="ignore").read().strip()
+            if u.startswith("http"):
+                ref_vid = os.path.join(BASE_DIR, "References", "ref_sample.mp4")
+                if not os.path.exists(insta_mp3):
+                    print(f"Fetching song from Instagram link: {u}...")
+                    download_instagram_reel(u, ref_vid, out_audio_path=insta_mp3, base_dir=BASE_DIR)
+                break
+
+    bgm_path = insta_mp3 if (os.path.exists(insta_mp3) and os.path.getsize(insta_mp3) > 500) else os.path.join(AUDIO_DIR, "bgm.mp3")
     if not os.path.exists(bgm_path):
         for af in sorted(glob.glob(os.path.join(AUDIO_DIR, "*.*"))):
             if af.lower().endswith((".mp3", ".wav", ".m4a", ".aac")) and not os.path.basename(af).startswith("voiceover"):

@@ -16,6 +16,7 @@ except (ImportError, ModuleNotFoundError):
 from build_video import (
     get_export_resolution_and_bitrate, render_cuts_with_ffmpeg,
     probe_video_duration, download_clip_from_url,
+    download_instagram_reel, analyze_reference_reel_style,
     analyze_music_beats, select_smart_highlights
 )
 import json
@@ -33,75 +34,103 @@ EXPORT_DIR = os.path.join(BASE_DIR, "Export")
 for d in [RAW_DIR, REF_DIR, AUDIO_DIR, EXPORT_DIR]:
     os.makedirs(d, exist_ok=True)
 
-def fetch_reference_style():
-    ref_link_file = os.path.join(REF_DIR, "style_link.txt")
-    ref_vid = os.path.join(REF_DIR, "ref_sample.mp4")
-    if os.path.exists(ref_link_file):
-        url = open(ref_link_file, "r", encoding="utf-8").read().strip()
-        if url.startswith("http"):
-            print("1. Downloading Reference Style Reel...")
-            if os.path.exists(ref_vid):
-                try:
-                    os.remove(ref_vid)
-                except Exception:
-                    pass
+def _read_first_link(paths):
+    for p in paths:
+        if os.path.exists(p):
             try:
-                subprocess.run([
-                    "yt-dlp", "-f", "best[ext=mp4]/best", "-o", ref_vid, url
-                ], check=True, timeout=60)
-                if os.path.exists(ref_vid):
-                    rc = VideoFileClip(ref_vid)
-                    dur = rc.duration
-                    rc.close()
-                    cut_speed = 1.3 if dur <= 12 else (1.8 if dur <= 22 else 2.4)
-                    return ref_vid, cut_speed, dur
-            except Exception as e:
-                print(f"Warning: reference reel download skipped ({e}), using default pacing.")
-    return None, 1.8, 25.0
+                val = open(p, "r", encoding="utf-8", errors="ignore").read().strip()
+                for line in val.splitlines():
+                    if line.strip().startswith("http"):
+                        return line.strip()
+            except Exception:
+                pass
+    return ""
 
-def get_insta_audio(ref_vid):
-    link_file = os.path.join(AUDIO_DIR, "insta_link.txt")
+
+def fetch_reference_style():
+    ref_vid = os.path.join(REF_DIR, "ref_sample.mp4")
+    alt_ref_dir = os.path.join(BASE_DIR, "Refrences")
+    alt_ref_vid = os.path.join(alt_ref_dir, "ref_sample.mp4")
+    insta_mp3 = os.path.join(AUDIO_DIR, "insta_bgm.mp3")
+
+    url = _read_first_link([
+        os.path.join(REF_DIR, "style_link.txt"),
+        os.path.join(alt_ref_dir, "style_link.txt"),
+        os.path.join(AUDIO_DIR, "insta_link.txt")
+    ])
+
+    if url:
+        print(f"1. Fetching Instagram Reference Reel (Style + Song) from link: {url}")
+        vid_ok, aud_ok, err = download_instagram_reel(url, ref_vid, out_audio_path=insta_mp3, base_dir=BASE_DIR)
+        if vid_ok and os.path.exists(ref_vid):
+            try:
+                os.makedirs(alt_ref_dir, exist_ok=True)
+                shutil.copy2(ref_vid, alt_ref_vid)
+            except Exception:
+                pass
+            style_info = analyze_reference_reel_style(ref_vid, max_cuts=8)
+            print(
+                f"   -> Reference Style analyzed: {style_info['duration']:.1f}s, "
+                f"{len(style_info.get('cut_durs') or []) or 'auto'} shot cuts, vibe={style_info['grade_hint']}, song_extracted={aud_ok}"
+            )
+            return ref_vid, style_info, True, aud_ok, err
+        print(f"Warning: Instagram Reference Reel video download failed ({err}), audio_extracted={aud_ok}.")
+        return None, None, True, aud_ok, err
+
+    # Fallback: User directly uploaded Reference Reel (.mp4)
+    local_ref = ref_vid if os.path.exists(ref_vid) else (alt_ref_vid if os.path.exists(alt_ref_vid) else "")
+    if local_ref:
+        print("1. Analyzing uploaded Reference Reel (Style + Song)...")
+        aud_ok = False
+        if not os.path.exists(insta_mp3):
+            ext_res = subprocess.run([
+                "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                "-i", local_ref, "-vn", "-c:a", "libmp3lame", "-b:a", "192k", insta_mp3
+            ], capture_output=True)
+            aud_ok = ext_res.returncode == 0 and os.path.exists(insta_mp3) and os.path.getsize(insta_mp3) > 500
+        style_info = analyze_reference_reel_style(local_ref, max_cuts=8)
+        return local_ref, style_info, False, aud_ok, ""
+
+    return None, None, False, False, ""
+
+
+def get_insta_audio(ref_vid, has_url=False, aud_fetched=False, url_err=""):
     insta_mp3 = os.path.join(AUDIO_DIR, "insta_bgm.mp3")
     custom_bgm = os.path.join(AUDIO_DIR, "bgm.mp3")
 
-    if os.path.exists(link_file):
-        url = open(link_file, "r", encoding="utf-8").read().strip()
-        if url.startswith("http"):
-            print("2. Extracting trending audio from audio/insta_link.txt...")
-            if os.path.exists(insta_mp3):
-                try: os.remove(insta_mp3)
-                except Exception: pass
-            try:
-                subprocess.run([
-                    "yt-dlp", "-x", "--audio-format", "mp3",
-                    "-o", os.path.join(AUDIO_DIR, "insta_bgm.%(ext)s"), url
-                ], check=True, timeout=60)
-            except Exception as e:
-                print(f"Warning: yt-dlp link download notice: {e}")
+    # Prioritize freshly fetched/extracted song from Instagram Reference Reel
+    if (has_url or aud_fetched) and os.path.exists(insta_mp3) and os.path.getsize(insta_mp3) > 500:
+        print("2. Using extracted Song from Instagram Reference Reel (audio/insta_bgm.mp3)...")
+        return insta_mp3
 
-            # Check if insta_bgm was downloaded with any audio format
-            for f in glob.glob(os.path.join(AUDIO_DIR, "insta_bgm.*")):
-                if not f.endswith(".txt"):
-                    return f
+    if has_url and not aud_fetched and not os.path.exists(custom_bgm):
+        raise RuntimeError(
+            f"Instagram link se song/video fetch nahi ho paya ({url_err or 'blocked/private reel'}). "
+            f"Kripya Reference Reel (.mp4) ya Song (.mp3) Music tab me upload karein!"
+        )
 
     if os.path.exists(custom_bgm):
         print("2. Using audio/bgm.mp3...")
         return custom_bgm
 
-    # Check any audio file in audio folder
-    for f in glob.glob(os.path.join(AUDIO_DIR, "*.*")):
-        if f.lower().endswith((".mp3", ".wav", ".m4a", ".aac")) and not f.endswith("insta_link.txt"):
-            print(f"2. Using existing audio track: {f}")
-            return f
-
+    # Extract audio from uploaded reference reel via fast FFmpeg if available
     if ref_vid and os.path.exists(ref_vid):
-        print("2. Extracting audio directly from Reference Reel...")
+        print("2. Extracting song directly from Reference Reel...")
         try:
-            VideoFileClip(ref_vid).audio.write_audiofile(insta_mp3, logger=None)
-            if os.path.exists(insta_mp3):
+            ext_res = subprocess.run([
+                "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                "-i", ref_vid, "-vn", "-c:a", "libmp3lame", "-b:a", "192k", insta_mp3
+            ], capture_output=True)
+            if ext_res.returncode == 0 and os.path.exists(insta_mp3) and os.path.getsize(insta_mp3) > 500:
                 return insta_mp3
         except Exception as e:
             print(f"Warning: could not extract ref audio: {e}")
+
+    # Check any audio file in audio folder
+    for f in sorted(glob.glob(os.path.join(AUDIO_DIR, "*.*"))):
+        if f.lower().endswith((".mp3", ".wav", ".m4a", ".aac")) and not f.endswith("insta_link.txt"):
+            print(f"2. Using existing audio track: {f}")
+            return f
 
     # Safe rhythmic fallback audio
     fallback_mp3 = os.path.join(AUDIO_DIR, "rhythm_beat.mp3")
@@ -123,14 +152,16 @@ def build_insta_reel():
     target_w, target_h, bitrate, quality_label = get_export_resolution_and_bitrate(RAW_DIR)
     print(f"🎬 Insta Reel Export Mode: {quality_label} -> Canvas: {target_w}x{target_h} @ {bitrate}")
 
-    ref_vid, cut_speed, ref_dur = fetch_reference_style()
+    ref_vid, ref_style, has_url, aud_fetched, url_err = fetch_reference_style()
+    ref_dur = (ref_style or {}).get("duration", 20.0)
+    cut_speed = (ref_style or {}).get("avg_pace", 1.8)
     pace = cfg.get("cut_pace", "normal")
     if pace == "fast":
         cut_speed = 1.1
     elif pace == "slow":
         cut_speed = 3.0
 
-    music_path = get_insta_audio(ref_vid)
+    music_path = get_insta_audio(ref_vid, has_url=has_url, aud_fetched=aud_fetched, url_err=url_err)
     music_dur = probe_video_duration(music_path)
 
     raws = sorted([
@@ -183,9 +214,18 @@ def build_insta_reel():
     zoom_punch = cfg.get("zoom_punch", True)
 
     print(f"3. Smart Beat-Sync Highlight Editor: extracting top moments at {target_w}x{target_h}...")
-    min_c = 0.85 if pace == "fast" else (2.0 if pace == "slow" else 1.1)
-    max_c = 1.65 if pace == "fast" else (3.5 if pace == "slow" else 2.2)
-    beat_durs = analyze_music_beats(music_path, total_dur, min_cut=min_c, max_cut=max_c, max_cuts=8)
+    ref_cuts = (ref_style or {}).get("cut_durs")
+    if ref_cuts and len(ref_cuts) >= 2 and pace == "normal":
+        # Mirror the Reference Reel's exact cut rhythm scaled smoothly to target total_dur
+        raw_sum = max(0.5, sum(ref_cuts))
+        beat_durs = [max(0.45, d * (total_dur / raw_sum)) for d in ref_cuts[:8]]
+        diff = total_dur - sum(beat_durs)
+        beat_durs[-1] = max(0.35, beat_durs[-1] + diff)
+        print(f"🎯 Mirroring Reference Reel cut rhythm ({len(beat_durs)} cuts): {[round(x, 2) for x in beat_durs]}")
+    else:
+        min_c = 0.85 if pace == "fast" else (2.0 if pace == "slow" else max(0.85, cut_speed * 0.7))
+        max_c = 1.65 if pace == "fast" else (3.5 if pace == "slow" else max(1.6, cut_speed * 1.3))
+        beat_durs = analyze_music_beats(music_path, total_dur, min_cut=min_c, max_cut=max_c, max_cuts=8)
     cut_specs = select_smart_highlights(raws, beat_durs, cfg)
 
     tmp_aud_dir = tempfile.mkdtemp(prefix="instaaud_")
@@ -207,8 +247,10 @@ def build_insta_reel():
             except Exception:
                 hook_title = ""
 
-        # Enable transitions & visual FX; show hook banner if user set a title
+        # Enable transitions & visual FX; inherit reference color mood unless customized
         reel_cfg = dict(cfg)
+        if ref_style and not os.path.exists(os.path.join(BASE_DIR, "edit_config.json")):
+            reel_cfg["color_grade"] = ref_style.get("grade_hint", reel_cfg.get("color_grade", "cinematic"))
         reel_cfg["captions_enabled"] = False
         reel_cfg["hook_enabled"] = bool(cfg.get("hook_enabled", True) and hook_title)
         reel_cfg["progress_bar_enabled"] = bool(cfg.get("progress_bar_enabled", True))

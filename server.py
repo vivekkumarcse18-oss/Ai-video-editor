@@ -518,10 +518,19 @@ def manage_links():
             with open(raw_links_path, "w", encoding="utf-8") as f:
                 f.write(data["yt_links"].strip() + "\n")
         if "insta_link" in data:
+            new_insta = data["insta_link"].strip()
+            old_insta = open(insta_links_path, "r", encoding="utf-8").read().strip() if os.path.exists(insta_links_path) else ""
             with open(insta_links_path, "w", encoding="utf-8") as f:
-                f.write(data["insta_link"].strip() + "\n")
+                f.write(new_insta + "\n")
+            if new_insta != old_insta:
+                for stale in [os.path.join(paths["audio"], "insta_bgm.mp3")]:
+                    if os.path.exists(stale):
+                        try: os.remove(stale)
+                        except Exception: pass
         if "ref_link" in data:
-            val = data["ref_link"].strip() + "\n"
+            new_ref = data["ref_link"].strip()
+            old_ref = open(ref_links_path, "r", encoding="utf-8").read().strip() if os.path.exists(ref_links_path) else ""
+            val = new_ref + "\n"
             with open(ref_links_path, "w", encoding="utf-8") as f:
                 f.write(val)
             try:
@@ -529,6 +538,15 @@ def manage_links():
                     f.write(val)
             except Exception:
                 pass
+            if new_ref != old_ref:
+                for stale in [
+                    os.path.join(paths["ref"], "ref_sample.mp4"),
+                    os.path.join(paths["alt_ref"], "ref_sample.mp4"),
+                    os.path.join(paths["audio"], "insta_bgm.mp3")
+                ]:
+                    if os.path.exists(stale):
+                        try: os.remove(stale)
+                        except Exception: pass
 
         return jsonify({"status": "success", "message": "Links saved successfully", "session_id": session_id})
 
@@ -559,7 +577,11 @@ def clear_links():
     if clear_type in ["yt", "all"]:
         targets.append(os.path.join(paths["raw"], "links.txt"))
     if clear_type in ["insta", "all"]:
-        targets.append(os.path.join(paths["audio"], "insta_link.txt"))
+        targets.extend([
+            os.path.join(paths["audio"], "insta_link.txt"),
+            os.path.join(paths["ref"], "style_link.txt"),
+            os.path.join(paths["alt_ref"], "style_link.txt")
+        ])
     if clear_type in ["ref", "all"]:
         targets.extend([
             os.path.join(paths["ref"], "style_link.txt"),
@@ -570,6 +592,18 @@ def clear_links():
         if os.path.exists(p):
             with open(p, "w", encoding="utf-8") as f:
                 f.write("")
+
+    if clear_type in ["insta", "ref", "all"]:
+        for stale in [
+            os.path.join(paths["audio"], "insta_bgm.mp3"),
+            os.path.join(paths["ref"], "ref_sample.mp4"),
+            os.path.join(paths["alt_ref"], "ref_sample.mp4")
+        ]:
+            if os.path.exists(stale):
+                try:
+                    os.remove(stale)
+                except Exception:
+                    pass
     return jsonify({"status": "success", "message": f"Cleared links ({clear_type}).", "session_id": session_id})
 
 @app.route("/api/upload/<category>", methods=["POST"])

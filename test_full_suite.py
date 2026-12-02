@@ -616,6 +616,68 @@ def test_smart_highlights_and_transitions():
         shutil.rmtree(temp_dir, ignore_errors=True)
 
 
+def test_instagram_reference_style_and_song():
+    print("\n--- Testing Reference Reel Style Mirroring & Song Extraction ---")
+    import insta_reel
+    temp_dir = tempfile.mkdtemp(prefix="test_ref_style_")
+    try:
+        raw_dir = os.path.join(temp_dir, "Raw video")
+        ref_dir = os.path.join(temp_dir, "References")
+        aud_dir = os.path.join(temp_dir, "audio")
+        exp_dir = os.path.join(temp_dir, "Export")
+        for d in [raw_dir, ref_dir, aud_dir, exp_dir]:
+            os.makedirs(d, exist_ok=True)
+
+        # Build a 6s reference reel with 4 distinct color shot cuts + embedded audio song
+        ref_vid = os.path.join(ref_dir, "ref_sample.mp4")
+        subprocess.run([
+            "ffmpeg", "-y", "-filter_complex",
+            "color=c=blue:s=360x640:d=1.5[c0];"
+            "color=c=green:s=360x640:d=1.5[c1];"
+            "color=c=yellow:s=360x640:d=1.5[c2];"
+            "color=c=purple:s=360x640:d=1.5[c3];"
+            "[c0][c1][c2][c3]concat=n=4:v=1:a=0[v];"
+            "sine=frequency=330:duration=6[a]",
+            "-map", "[v]", "-map", "[a]",
+            "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p",
+            "-c:a", "aac", ref_vid
+        ], capture_output=True, check=True)
+
+        style = build_video.analyze_reference_reel_style(ref_vid)
+        assert style["cut_durs"] and len(style["cut_durs"]) >= 3, f"Expected >=3 detected cuts in ref reel, got {style}"
+        print(f"  Detected reference cuts: {[round(x, 2) for x in style['cut_durs']]} | vibe={style['grade_hint']}")
+
+        raw_clip = os.path.join(raw_dir, "my_clip.mp4")
+        subprocess.run([
+            "ffmpeg", "-y", "-f", "lavfi", "-i", "testsrc=duration=10:size=480x854:rate=24",
+            "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", raw_clip
+        ], capture_output=True, check=True)
+
+        old_env = os.environ.get("WORKSPACE_DIR")
+        old_q = os.environ.get("EXPORT_QUALITY")
+        old_ir = (insta_reel.BASE_DIR, insta_reel.RAW_DIR, insta_reel.REF_DIR, insta_reel.AUDIO_DIR, insta_reel.EXPORT_DIR)
+        try:
+            os.environ["WORKSPACE_DIR"] = temp_dir
+            os.environ["EXPORT_QUALITY"] = "720p"
+            insta_reel.BASE_DIR, insta_reel.RAW_DIR, insta_reel.REF_DIR, insta_reel.AUDIO_DIR, insta_reel.EXPORT_DIR = (
+                temp_dir, raw_dir, ref_dir, aud_dir, exp_dir
+            )
+            insta_reel.build_insta_reel()
+            assert os.path.exists(os.path.join(aud_dir, "insta_bgm.mp3")), "Song should be auto-extracted from Reference Reel"
+            out_reel = os.path.join(exp_dir, "insta_reel.mp4")
+            assert os.path.exists(out_reel) and vlog_pro.has_audio_stream(out_reel), "Output Reel must include fetched song audio"
+            print("  Auto-extracted Reference Song + Mirrored Reference Cuts: SUCCESS")
+        finally:
+            insta_reel.BASE_DIR, insta_reel.RAW_DIR, insta_reel.REF_DIR, insta_reel.AUDIO_DIR, insta_reel.EXPORT_DIR = old_ir
+            if old_env is None: os.environ.pop("WORKSPACE_DIR", None)
+            else: os.environ["WORKSPACE_DIR"] = old_env
+            if old_q is None: os.environ.pop("EXPORT_QUALITY", None)
+            else: os.environ["EXPORT_QUALITY"] = old_q
+        print("✅ Reference Reel style mirroring & song extraction verified!")
+    finally:
+        shutil.rmtree(temp_dir, ignore_errors=True)
+
+
 if __name__ == "__main__":
     test_session = "suite_test_session"
     try:
@@ -633,6 +695,7 @@ if __name__ == "__main__":
         test_insta_reel_short_clip()
         test_build_video_e2e_fast()
         test_smart_highlights_and_transitions()
+        test_instagram_reference_style_and_song()
         test_exports_preview_and_download(test_session)
         test_index_js_syntax()
         print("\n" + "="*60)

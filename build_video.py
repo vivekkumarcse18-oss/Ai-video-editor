@@ -351,6 +351,178 @@ def download_clip_from_url(url, out_path, base_dir=None):
             last_err = str(e)
     return False, last_err
 
+
+def download_instagram_reel(url, out_video_path, out_audio_path=None, base_dir=None):
+    """
+    Fetches BOTH the Reference Reel video (for visual cut-rhythm/style analysis)
+    AND extracts its song/audio cleanly in one single download.
+    Returns (vid_ok: bool, aud_ok: bool, err_msg: str).
+    """
+    if not url or not str(url).strip().startswith("http"):
+        return False, False, "Invalid URL"
+    url = str(url).strip()
+
+    search_dirs = [d for d in [base_dir, BASE_DIR, SCRIPT_DIR] if d]
+    cookies_args = []
+    for d in search_dirs:
+        cp = os.path.join(d, "cookies.txt")
+        if os.path.exists(cp):
+            cookies_args = ["--cookies", cp]
+            break
+
+    os.makedirs(os.path.dirname(os.path.abspath(out_video_path)), exist_ok=True)
+    if out_audio_path:
+        os.makedirs(os.path.dirname(os.path.abspath(out_audio_path)), exist_ok=True)
+
+    ua = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+    strategies = [
+        [
+            "yt-dlp", "--no-playlist", "--geo-bypass",
+            "--user-agent", ua,
+            "--add-header", "Referer:https://www.instagram.com/",
+            "-f", "best[ext=mp4]/bestvideo[ext=mp4]+bestaudio[ext=m4a]/best",
+            "--merge-output-format", "mp4",
+            *cookies_args, "-o", out_video_path, url
+        ],
+        [
+            "yt-dlp", "--no-playlist", "--geo-bypass",
+            "--extractor-args", "youtube:player_client=android,ios",
+            "-f", "best[ext=mp4]/best",
+            *cookies_args, "-o", out_video_path, url
+        ]
+    ]
+
+    vid_ok = False
+    aud_ok = False
+    last_err = ""
+    for cmd in strategies:
+        if os.path.exists(out_video_path):
+            try:
+                os.remove(out_video_path)
+            except Exception:
+                pass
+        try:
+            res = subprocess.run(cmd, capture_output=True, text=True, timeout=75)
+            if res.returncode == 0 and os.path.exists(out_video_path) and os.path.getsize(out_video_path) > 1000:
+                vid_ok = True
+                break
+            err_lines = [l.strip() for l in (res.stderr or res.stdout or "").splitlines() if l.strip()]
+            if err_lines:
+                last_err = err_lines[-1]
+        except Exception as e:
+            last_err = str(e)
+
+    # Extract song cleanly from the downloaded reference video in <0.3s via FFmpeg
+    if vid_ok and out_audio_path:
+        try:
+            if os.path.exists(out_audio_path):
+                os.remove(out_audio_path)
+            ext_res = subprocess.run([
+                "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                "-i", out_video_path, "-vn", "-c:a", "libmp3lame", "-b:a", "192k",
+                out_audio_path
+            ], capture_output=True, text=True, timeout=30)
+            if ext_res.returncode == 0 and os.path.exists(out_audio_path) and os.path.getsize(out_audio_path) > 500:
+                aud_ok = True
+        except Exception as e:
+            last_err = last_err or str(e)
+
+    # Fallback: audio-only fetch if video merge failed
+    if not aud_ok and out_audio_path:
+        try:
+            stem = os.path.splitext(out_audio_path)[0]
+            res_a = subprocess.run([
+                "yt-dlp", "--no-playlist", "--user-agent", ua,
+                "-x", "--audio-format", "mp3", *cookies_args,
+                "-o", f"{stem}.%(ext)s", url
+            ], capture_output=True, text=True, timeout=60)
+            if os.path.exists(out_audio_path) and os.path.getsize(out_audio_path) > 500:
+                aud_ok = True
+            elif not last_err:
+                err_lines = [l.strip() for l in (res_a.stderr or "").splitlines() if l.strip()]
+                if err_lines:
+                    last_err = err_lines[-1]
+        except Exception as e:
+            last_err = last_err or str(e)
+
+    return vid_ok, aud_ok, last_err
+
+
+def analyze_reference_reel_style(ref_vid_path, max_cuts=10):
+    """
+    Inspects a Reference Instagram Reel / Short using fast OpenCV frame sampling:
+    - Detects actual shot/scene change timestamps to match its cut rhythm.
+    - Extracts color saturation/contrast mood ('vivid', 'dark', or 'cinematic').
+    Returns dict {duration, cut_durs, avg_pace, grade_hint}.
+    """
+    dur = probe_video_duration(ref_vid_path)
+    default_pace = 1.3 if dur <= 12 else (1.8 if dur <= 22 else 2.4)
+    result = {"duration": dur, "cut_durs": None, "avg_pace": default_pace, "grade_hint": "cinematic"}
+    if not ref_vid_path or not os.path.exists(ref_vid_path):
+        return result
+
+    cap = cv2.VideoCapture(ref_vid_path)
+    if not cap.isOpened():
+        return result
+    try:
+        fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
+        n_frames = cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0
+        if fps > 0 and n_frames > 0:
+            dur = max(0.5, float(n_frames / fps))
+            result["duration"] = dur
+
+        step_sec = 0.25  # 4 Hz scan -> ultra fast (~0.2s total)
+        sample_ts = np.arange(0.0, max(0.25, dur - 0.1), step_sec)
+        prev_hist = None
+        prev_gray = None
+        cut_times = [0.0]
+        sats = []
+        lumas = []
+
+        for t in sample_ts:
+            cap.set(cv2.CAP_PROP_POS_MSEC, float(t) * 1000.0)
+            ok, frm = cap.read()
+            if not ok or frm is None:
+                continue
+            small = cv2.resize(frm, (128, 72), interpolation=cv2.INTER_AREA)
+            hsv = cv2.cvtColor(small, cv2.COLOR_BGR2HSV)
+            sats.append(float(np.mean(hsv[:, :, 1])))
+            gray = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY)
+            lumas.append(float(np.mean(gray)))
+
+            hist = cv2.calcHist([hsv], [0, 1], None, [16, 16], [0, 180, 0, 256])
+            cv2.normalize(hist, hist)
+            if prev_hist is not None and prev_gray is not None:
+                hist_diff = float(cv2.compareHist(prev_hist, hist, cv2.HISTCMP_BHATTACHARYYA))
+                pix_diff = float(np.mean(np.abs(gray.astype(np.float32) - prev_gray)))
+                # Scene change if histogram jumps or sharp visual cut occurs (>= 0.8s after previous cut)
+                if (hist_diff > 0.34 or pix_diff > 36.0) and (t - cut_times[-1]) >= 0.8:
+                    cut_times.append(float(t))
+            prev_hist = hist
+            prev_gray = gray.astype(np.float32)
+
+        if sats and lumas:
+            avg_s = float(np.mean(sats))
+            avg_l = float(np.mean(lumas))
+            if avg_s > 115:
+                result["grade_hint"] = "vivid"
+            elif avg_l < 70:
+                result["grade_hint"] = "dark"
+
+        # Convert detected shot timestamps into clean cut durations capped to max_cuts
+        if len(cut_times) >= 2:
+            bounds = cut_times + [dur]
+            durs = [max(0.6, bounds[i + 1] - bounds[i]) for i in range(len(bounds) - 1)]
+            # Compress into <= max_cuts while preserving relative pace
+            if len(durs) > max_cuts:
+                avg_d = dur / max_cuts
+                durs = [avg_d] * max_cuts
+            result["cut_durs"] = durs
+            result["avg_pace"] = float(np.mean(durs))
+    finally:
+        cap.release()
+    return result
+
 def _format_ass_time(sec):
     sec = max(0.0, float(sec))
     h = int(sec // 3600)

@@ -1,6 +1,6 @@
 from audio_master import master_voice, mix_voice_and_bgm
 import os, glob, json, shutil, asyncio, subprocess, requests, edge_tts
-from build_video import build_video, download_clip_from_url
+from build_video import build_video, download_clip_from_url, download_instagram_reel
 from upload_youtube import upload_video
 from edit_config import load_edit_config
 
@@ -136,6 +136,23 @@ def run_autopilot():
         f for f in glob.glob(os.path.join(RAW_DIR, "*.*"))
         if f.lower().endswith((".mp4", ".mov", ".mkv", ".webm"))
     ])
+    # Auto-fetch song from Instagram Reel link if pasted in Music & Hook tab
+    for link_cand in [
+        os.path.join(AUDIO_DIR, "insta_link.txt"),
+        os.path.join(BASE_DIR, "References", "style_link.txt")
+    ]:
+        if os.path.exists(link_cand):
+            u = open(link_cand, "r", encoding="utf-8", errors="ignore").read().strip()
+            if u.startswith("http"):
+                ref_vid = os.path.join(BASE_DIR, "References", "ref_sample.mp4")
+                insta_mp3 = os.path.join(AUDIO_DIR, "insta_bgm.mp3")
+                if not os.path.exists(insta_mp3):
+                    print(f"Fetching song & style from Instagram link: {u}...")
+                    download_instagram_reel(u, ref_vid, out_audio_path=insta_mp3, base_dir=BASE_DIR)
+                if os.path.exists(insta_mp3) and os.path.getsize(insta_mp3) > 500:
+                    shutil.copy2(insta_mp3, os.path.join(AUDIO_DIR, "bgm.mp3"))
+                break
+
     bgm_files = [
         f for f in sorted(glob.glob(os.path.join(AUDIO_DIR, "*.*")))
         if f.lower().endswith((".mp3", ".wav", ".m4a", ".aac"))
