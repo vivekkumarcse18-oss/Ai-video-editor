@@ -23,8 +23,138 @@ DEFAULT_EDIT_CONFIG = {
     "transitions_enabled": True,
     "font_family": "auto",           # auto, impact_bold, clean_sans, editorial_serif, heavy_pop
     "text_box_style": "auto",        # auto, dark_pill, outline_shadow, color_banner
+    "aspect_ratio": "9:16",          # 9:16 (Reels/Shorts), 1:1 (Square), 16:9 (YouTube)
+    "watermark_text": "",            # optional @handle overlay
+    "cta_text": "",                  # optional end-screen CTA ("FOLLOW FOR MORE")
+    "karaoke_highlight": True,       # active word-by-word highlight in ASS subtitles
+    "face_track_crop": True,         # OpenCV active face/subject auto-center crop
+    "sfx_enabled": True,             # whoosh/beat SFX on cut transitions
+    "speed_ramp": False,             # subtle tempo variation across highlight cuts
+    "preset": "custom",
     "quality": "auto"                # auto, 720p, 1080p, 4k
 }
+
+PRO_PRESETS = {
+    "hormozi": {
+        "label": "Hormozi Viral",
+        "desc": "Big yellow/white pop captions, Karaoke highlight, fast cuts & whoosh SFX",
+        "config": {
+            "preset": "hormozi",
+            "font_family": "impact_bold",
+            "text_box_style": "outline_shadow",
+            "caption_color": "yellow",
+            "caption_size": "large",
+            "caption_position": "center",
+            "karaoke_highlight": True,
+            "color_grade": "vivid",
+            "cut_pace": "fast",
+            "zoom_punch": True,
+            "transitions_enabled": True,
+            "sfx_enabled": True,
+            "speed_ramp": False,
+            "hook_color": "red",
+        }
+    },
+    "cinematic": {
+        "label": "Cinematic Travel",
+        "desc": "Editorial serif typography, film grade, smooth transitions & speed ramps",
+        "config": {
+            "preset": "cinematic",
+            "font_family": "editorial_serif",
+            "text_box_style": "outline_shadow",
+            "caption_color": "white",
+            "caption_size": "medium",
+            "caption_position": "bottom",
+            "karaoke_highlight": False,
+            "color_grade": "cinematic",
+            "cut_pace": "normal",
+            "zoom_punch": True,
+            "transitions_enabled": True,
+            "sfx_enabled": True,
+            "speed_ramp": True,
+            "hook_color": "black",
+        }
+    },
+    "dark_motivation": {
+        "label": "Motivational Dark",
+        "desc": "Moody dark contrast, heavy centered text, intense beats & SFX",
+        "config": {
+            "preset": "dark_motivation",
+            "font_family": "heavy_pop",
+            "text_box_style": "dark_pill",
+            "caption_color": "white",
+            "caption_size": "large",
+            "caption_position": "center",
+            "karaoke_highlight": True,
+            "color_grade": "dark",
+            "cut_pace": "fast",
+            "zoom_punch": True,
+            "transitions_enabled": True,
+            "sfx_enabled": True,
+            "speed_ramp": True,
+            "hook_color": "gold",
+        }
+    },
+    "tech_clean": {
+        "label": "Tech & Review",
+        "desc": "Clean cyan sans captions, red progress bar & crisp fast cuts",
+        "config": {
+            "preset": "tech_clean",
+            "font_family": "clean_sans",
+            "text_box_style": "dark_pill",
+            "caption_color": "cyan",
+            "caption_size": "medium",
+            "caption_position": "bottom",
+            "karaoke_highlight": True,
+            "color_grade": "cinematic",
+            "cut_pace": "fast",
+            "progress_bar_enabled": True,
+            "progress_bar_color": "cyan",
+            "zoom_punch": True,
+            "transitions_enabled": True,
+            "sfx_enabled": True,
+            "speed_ramp": False,
+            "hook_color": "blue",
+        }
+    },
+}
+
+
+def apply_pro_preset(base_dir, preset_id):
+    pid = (preset_id or "").strip().lower()
+    if pid not in PRO_PRESETS:
+        return None
+    cfg = load_edit_config(base_dir)
+    cfg.update(PRO_PRESETS[pid]["config"])
+    save_edit_config(base_dir, cfg)
+    return cfg
+
+
+def generate_topic_script(topic, lang="hinglish"):
+    """Generates a punchy 18-25s high-retention hook title, script, tags & B-roll search prompts."""
+    t = re.sub(r"\s+", " ", str(topic or "").strip()) or "Success Mindset"
+    short_t = t[:34].upper()
+    if lang == "english":
+        hook = f"THE TRUTH ABOUT {short_t}"
+        script = (
+            f"Stop scrolling! Almost everyone gets {t} completely wrong. "
+            f"Here are three game-changing secrets about {t} nobody talks about. "
+            f"First, focus on consistency over intensity every single day. "
+            f"Second, remove distractions before you start. "
+            f"Save this video right now and follow for part two!"
+        )
+    else:
+        hook = f"{short_t} KA SECRET"
+        script = (
+            f"Ek second ruko! {t} ke baare me yeh 3 baatein aapko koi nahi batayega. "
+            f"Pehli baat, daily chhote steps lena perfection se zyada zaroori hai. "
+            f"Doosri baat, sahi strategy bina time aur energy dono waste hote hain. "
+            f"Abhi is reel ko save kar lo aur aise hi pro tips ke liye follow zaroor karein!"
+        )
+    words = [w for w in re.sub(r"[^a-zA-Z0-9 ]", "", t).split() if len(w) > 2][:3]
+    prompts = [" ".join(words) or "cinematic city night", "modern lifestyle action", "aesthetic motion lights"]
+    tags = [w.lower() for w in words] + ["shorts", "reels", "viral"]
+    return {"title": hook, "script": script, "tags": tags, "prompts": prompts}
 
 COLOR_RGB_MAP = {
     "yellow": (255, 230, 0),
@@ -338,6 +468,68 @@ def apply_chat_command(user_msg, base_dir, meta_path):
         meta["quality"] = "auto"
         meta_updated = True
         changes.append("Export Quality -> AUTO")
+
+    # 10b. Pro Studio options (Aspect ratio, Presets, Watermark, CTA, Karaoke, SFX, Speed Ramp, Face Track)
+    if _has_any(msg, ["hormozi", "viral preset"]):
+        cfg.update(PRO_PRESETS["hormozi"])
+        changes.append("Applied Preset -> HORMOZI VIRAL")
+    elif _has_any(msg, ["cinematic preset", "travel preset", "cinematic style"]):
+        cfg.update(PRO_PRESETS["cinematic"])
+        changes.append("Applied Preset -> CINEMATIC TRAVEL")
+    elif _has_any(msg, ["dark motivation", "motivational preset", "dark preset"]):
+        cfg.update(PRO_PRESETS["dark_motivation"])
+        changes.append("Applied Preset -> MOTIVATIONAL DARK")
+    elif _has_any(msg, ["tech preset", "tech review", "clean preset"]):
+        cfg.update(PRO_PRESETS["tech_clean"])
+        changes.append("Applied Preset -> TECH & REVIEW")
+
+    if _has_any(msg, ["16:9", "landscape", "youtube wide"]):
+        cfg["aspect_ratio"] = "16:9"
+        changes.append("Aspect Ratio -> 16:9 (Widescreen)")
+    elif _has_any(msg, ["1:1", "square", "insta post"]):
+        cfg["aspect_ratio"] = "1:1"
+        changes.append("Aspect Ratio -> 1:1 (Square)")
+    elif _has_any(msg, ["9:16", "vertical", "shorts ratio", "reel ratio"]):
+        cfg["aspect_ratio"] = "9:16"
+        changes.append("Aspect Ratio -> 9:16 (Vertical)")
+
+    wm_match = re.search(r"(?:watermark|handle)\s*[:=]\s*([^\n]+)", raw, flags=re.I)
+    if wm_match:
+        cfg["watermark_text"] = wm_match.group(1).strip()[:28]
+        changes.append(f"Watermark set to '{cfg['watermark_text']}'")
+    elif _has_any(msg, ["no watermark", "remove watermark", "watermark hata"]):
+        cfg["watermark_text"] = ""
+        changes.append("Watermark -> OFF")
+
+    cta_match = re.search(r"(?:cta|outro|end screen)\s*[:=]\s*([^\n]+)", raw, flags=re.I)
+    if cta_match:
+        cfg["cta_text"] = cta_match.group(1).strip()[:36]
+        changes.append(f"End-Screen CTA set to '{cfg['cta_text']}'")
+
+    if _has_any(msg, ["karaoke off", "no karaoke"]):
+        cfg["karaoke_highlight"] = False
+        changes.append("Word Karaoke Highlight -> OFF")
+    elif _has_any(msg, ["karaoke on", "word highlight"]):
+        cfg["karaoke_highlight"] = True
+        changes.append("Word Karaoke Highlight -> ON")
+
+    if _has_any(msg, ["no sfx", "sfx off", "remove whoosh"]):
+        cfg["sfx_enabled"] = False
+        changes.append("Transition Whoosh SFX -> OFF")
+    elif _has_any(msg, ["sfx on", "whoosh on", "add sfx"]):
+        cfg["sfx_enabled"] = True
+        changes.append("Transition Whoosh SFX -> ON")
+
+    if _has_any(msg, ["speed ramp", "slow mo", "slowmo"]):
+        cfg["speed_ramp"] = not _has_any(msg, ["no speed ramp", "speed ramp off"])
+        changes.append(f"Dynamic Speed Ramp -> {'ON' if cfg['speed_ramp'] else 'OFF'}")
+
+    if _has_any(msg, ["face track off", "no face track"]):
+        cfg["face_track_crop"] = False
+        changes.append("Face Auto-Track Crop -> OFF")
+    elif _has_any(msg, ["face track on", "track face"]):
+        cfg["face_track_crop"] = True
+        changes.append("Face Auto-Track Crop -> ON")
 
     # 11. Re-edit / Render trigger
     if _has_any(msg, ["re-edit", "reedit", "render again", "apply changes", "apply & re-edit",

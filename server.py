@@ -11,7 +11,10 @@ import subprocess
 from concurrent.futures import ThreadPoolExecutor
 from importlib.metadata import version, PackageNotFoundError
 from flask import Flask, request, jsonify, Response, send_file
-from edit_config import load_edit_config, save_edit_config, apply_chat_command, DEFAULT_EDIT_CONFIG
+from edit_config import (
+    load_edit_config, save_edit_config, apply_chat_command, DEFAULT_EDIT_CONFIG,
+    PRO_PRESETS, apply_pro_preset, generate_topic_script
+)
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 WORKSPACES_ROOT = os.path.join(BASE_DIR, "workspaces")
@@ -1306,6 +1309,197 @@ def get_chat_messages():
         except Exception:
             pass
     return jsonify({"messages": [], "session_id": session_id})
+
+
+# --- Pro Studio Endpoints: Captions Editor, Timeline Trim/Order, Presets, BGM Library, AI Script, Thumbnail ---
+@app.route("/api/captions", methods=["GET", "POST"])
+def manage_captions():
+    session_id, ws_dir = get_session_info()
+    paths = get_workspace_paths(ws_dir)
+    subs_path = os.path.join(paths["audio"], "subs.json")
+    if request.method == "POST":
+        data = request.get_json(silent=True) or {}
+        subs = data.get("captions")
+        if not isinstance(subs, list):
+            return jsonify({"error": "Invalid captions array"}), 400
+        cleaned = []
+        for s in subs:
+            txt = str(s.get("text") or "").strip()
+            if not txt:
+                continue
+            st = max(0.0, float(s.get("start", 0.0)))
+            en = max(st + 0.15, float(s.get("end", st + 0.8)))
+            cleaned.append({"text": txt, "start": round(st, 3), "end": round(en, 3)})
+        with open(subs_path, "w", encoding="utf-8") as f:
+            json.dump(cleaned, f, ensure_ascii=False, indent=2)
+        return jsonify({"status": "success", "captions": cleaned, "count": len(cleaned), "session_id": session_id})
+
+    subs = []
+    if os.path.exists(subs_path):
+        try:
+            subs = json.load(open(subs_path, "r", encoding="utf-8"))
+        except Exception:
+            subs = []
+    return jsonify({"status": "success", "captions": subs, "session_id": session_id})
+
+
+@app.route("/api/timeline/config", methods=["GET", "POST"])
+def manage_timeline_config():
+    session_id, ws_dir = get_session_info()
+    ov_path = os.path.join(ws_dir, "timeline_overrides.json")
+    if request.method == "POST":
+        data = request.get_json(silent=True) or {}
+        payload = {
+            "order": list(data.get("order") or []),
+            "trims": dict(data.get("trims") or {}),
+            "disabled": list(data.get("disabled") or []),
+        }
+        with open(ov_path, "w", encoding="utf-8") as f:
+            json.dump(payload, f, ensure_ascii=False, indent=2)
+        return jsonify({"status": "success", "timeline_config": payload, "session_id": session_id})
+
+    if os.path.exists(ov_path):
+        try:
+            return jsonify({"status": "success", "timeline_config": json.load(open(ov_path, "r", encoding="utf-8")), "session_id": session_id})
+        except Exception:
+            pass
+    return jsonify({"status": "success", "timeline_config": {"order": [], "trims": {}, "disabled": []}, "session_id": session_id})
+
+
+@app.route("/api/presets", methods=["GET"])
+def list_pro_presets():
+    items = [{"id": k, "label": v["label"], "desc": v["desc"], "config": v["config"]} for k, v in PRO_PRESETS.items()]
+    return jsonify({"status": "success", "presets": items})
+
+
+@app.route("/api/presets/apply", methods=["POST"])
+def apply_preset_endpoint():
+    session_id, ws_dir = get_session_info()
+    data = request.get_json(silent=True) or {}
+    pid = (data.get("preset") or "").strip().lower()
+    cfg = apply_pro_preset(ws_dir, pid)
+    if not cfg:
+        return jsonify({"error": f"Unknown preset: {pid}"}), 400
+    return jsonify({"status": "success", "preset": pid, "edit_config": cfg, "session_id": session_id})
+
+
+@app.route("/api/bgm-library", methods=["GET"])
+def get_bgm_library():
+    from audio_master import BUILTIN_BGM_LIBRARY
+    return jsonify({"status": "success", "tracks": BUILTIN_BGM_LIBRARY})
+
+
+@app.route("/api/bgm-library/apply", methods=["POST"])
+def apply_builtin_bgm():
+    session_id, ws_dir = get_session_info()
+    paths = get_workspace_paths(ws_dir)
+    data = request.get_json(silent=True) or {}
+    track_id = (data.get("track_id") or "cinematic_tension").strip().lower()
+    dur = min(40.0, max(10.0, float(data.get("duration", 24.0) or 24.0)))
+    try:
+        from audio_master import generate_builtin_bgm, BUILTIN_BGM_LIBRARY
+        valid_ids = {t["id"] for t in BUILTIN_BGM_LIBRARY}
+        if track_id not in valid_ids:
+            return jsonify({"error": f"Unknown track: {track_id}"}), 400
+        out_bgm = os.path.join(paths["audio"], "bgm.mp3")
+        generate_builtin_bgm(track_id, out_bgm, dur=dur)
+        return jsonify({"status": "success", "filename": "bgm.mp3", "track_id": track_id, "session_id": session_id})
+    except Exception as e:
+        return jsonify({"status": "error", "error": str(e)}), 500
+
+
+@app.route("/api/ai/generate-script", methods=["POST"])
+def ai_generate_script():
+    session_id, ws_dir = get_session_info()
+    paths = get_workspace_paths(ws_dir)
+    data = request.get_json(silent=True) or {}
+    topic = (data.get("topic") or "").strip()
+    lang = (data.get("lang") or "hinglish").strip().lower()
+    fetch_broll = bool(data.get("fetch_broll", False))
+    if not topic:
+        return jsonify({"error": "Please enter a video topic first!"}), 400
+
+    gen = generate_topic_script(topic, lang=lang)
+    meta = {}
+    if os.path.exists(paths["meta"]):
+        try:
+            meta = json.load(open(paths["meta"], "r", encoding="utf-8"))
+        except Exception:
+            meta = {}
+    meta["title"] = gen["title"]
+    meta["script"] = gen["script"]
+    meta["tags"] = gen["tags"]
+    meta["prompts"] = gen["prompts"]
+    with open(paths["meta"], "w", encoding="utf-8") as f:
+        json.dump(meta, f, ensure_ascii=False, indent=2)
+
+    broll_count = 0
+    if fetch_broll:
+        try:
+            from auto_pilot import fetch_wikimedia_video
+            for idx, q in enumerate(gen["prompts"][:2], 1):
+                vb = fetch_wikimedia_video(q)
+                if vb:
+                    out_p = os.path.join(paths["raw"], f"stock_{idx:02d}_{int(time.time())}.mp4")
+                    with open(out_p, "wb") as bf:
+                        bf.write(vb)
+                    broll_count += 1
+        except Exception:
+            pass
+
+    return jsonify({
+        "status": "success",
+        "title": gen["title"],
+        "script": gen["script"],
+        "tags": gen["tags"],
+        "prompts": gen["prompts"],
+        "broll_fetched": broll_count,
+        "session_id": session_id
+    })
+
+
+@app.route("/api/thumbnail/extract", methods=["POST"])
+def extract_video_thumbnail():
+    session_id, ws_dir = get_session_info()
+    paths = get_workspace_paths(ws_dir)
+    data = request.get_json(silent=True) or {}
+    vid_name = os.path.basename(data.get("video") or "final_video.mp4")
+    vid_path = os.path.join(paths["export"], vid_name)
+    if not os.path.exists(vid_path):
+        for cand in ["final_video.mp4", "pro_self_video.mp4", "insta_reel.mp4"]:
+            p = os.path.join(paths["export"], cand)
+            if os.path.exists(p):
+                vid_path = p
+                break
+    if not os.path.exists(vid_path):
+        return jsonify({"error": "No rendered video found. Generate a video first!"}), 404
+
+    thumb_path = os.path.join(paths["export"], "thumbnail.png")
+    try:
+        from build_video import extract_best_thumbnail
+        info = extract_best_thumbnail(vid_path, thumb_path)
+        return jsonify({
+            "status": "success",
+            "timestamp": info["timestamp"],
+            "score": info["score"],
+            "url": f"/api/thumbnail/image?session_id={session_id}&t={int(time.time())}",
+            "session_id": session_id
+        })
+    except Exception as e:
+        return jsonify({"status": "error", "error": str(e)}), 500
+
+
+@app.route("/api/thumbnail/image", methods=["GET"])
+def get_video_thumbnail():
+    session_id, ws_dir = get_session_info()
+    paths = get_workspace_paths(ws_dir)
+    thumb_path = os.path.join(paths["export"], "thumbnail.png")
+    if os.path.exists(thumb_path):
+        as_dl = request.args.get("download") == "1"
+        resp = send_file(thumb_path, mimetype="image/png", as_attachment=as_dl, download_name="cover_thumbnail.png")
+        resp.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+        return resp
+    return jsonify({"error": "Thumbnail not generated yet."}), 404
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 7860))

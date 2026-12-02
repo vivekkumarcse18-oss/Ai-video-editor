@@ -32,15 +32,44 @@ BASE_DIR = os.environ.get("WORKSPACE_DIR", SCRIPT_DIR)
 
 from edit_config import load_edit_config, COLOR_RGB_MAP
 
-# Resolution & Quality Detector
-def get_export_resolution_and_bitrate(raw_dir=None):
+# Resolution, Aspect Ratio & Quality Detector
+def _dims_for_quality(q_mode, aspect_ratio):
+    ar = (aspect_ratio or "9:16").strip()
+    if q_mode == "4k":
+        short_s, br, tag = 2160, "35000k", "4K Ultra HD"
+    elif q_mode == "720p":
+        short_s, br, tag = 720, "5000k", "720p Turbo Fast"
+    else:
+        short_s, br, tag = 1080, "14000k", "1080p Full HD"
+
+    if ar == "1:1":
+        return short_s, short_s, br, f"{tag} Square (1:1 {short_s}x{short_s})"
+    elif ar == "16:9":
+        w, h = (3840, 2160) if short_s >= 2160 else ((1280, 720) if short_s <= 720 else (1920, 1080))
+        return w, h, br, f"{tag} Widescreen (16:9 {w}x{h})"
+    else:
+        w, h = (2160, 3840) if short_s >= 2160 else ((720, 1280) if short_s <= 720 else (1080, 1920))
+        return w, h, br, f"{tag} ({w}x{h})"
+
+
+def get_export_resolution_and_bitrate(raw_dir=None, aspect_ratio=None):
     mode = os.environ.get("EXPORT_QUALITY", "auto").strip().lower()
-    if mode == "4k":
-        return 2160, 3840, "35000k", "4K Ultra HD (Forced 2160x3840 @ 35 Mbps)"
-    elif mode == "1080p":
-        return 1080, 1920, "14000k", "1080p Full HD (Forced 1080x1920 @ 14 Mbps)"
-    elif mode == "720p":
-        return 720, 1280, "5000k", "720p Turbo Fast (720x1280 @ 5 Mbps)"
+    if aspect_ratio is None:
+        ws_dir = os.environ.get("WORKSPACE_DIR", BASE_DIR)
+        try:
+            aspect_ratio = load_edit_config(ws_dir).get("aspect_ratio", "9:16")
+        except Exception:
+            aspect_ratio = "9:16"
+
+    if mode in ("4k", "1080p", "720p"):
+        w, h, br, desc = _dims_for_quality(mode, aspect_ratio)
+        if mode == "4k" and aspect_ratio == "9:16":
+            desc = "4K Ultra HD (Forced 2160x3840 @ 35 Mbps)"
+        elif mode == "1080p" and aspect_ratio == "9:16":
+            desc = "1080p Full HD (Forced 1080x1920 @ 14 Mbps)"
+        elif mode == "720p" and aspect_ratio == "9:16":
+            desc = "720p Turbo Fast (720x1280 @ 5 Mbps)"
+        return w, h, br, desc
 
     # Auto mode: inspect clips in Raw video/
     if not raw_dir:
@@ -75,9 +104,15 @@ def get_export_resolution_and_bitrate(raw_dir=None):
             pass
 
     if is_4k:
-        return 2160, 3840, "35000k", "Auto (4K Detected: 2160x3840 @ 35 Mbps)"
+        w, h, br, desc = _dims_for_quality("4k", aspect_ratio)
+        if aspect_ratio == "9:16":
+            desc = "Auto (4K Detected: 2160x3840 @ 35 Mbps)"
+        return w, h, br, desc
     else:
-        return 1080, 1920, "14000k", "Auto (1080p Full HD: 1080x1920 @ 14 Mbps)"
+        w, h, br, desc = _dims_for_quality("1080p", aspect_ratio)
+        if aspect_ratio == "9:16":
+            desc = "Auto (1080p Full HD: 1080x1920 @ 14 Mbps)"
+        return w, h, br, desc
 
 # Dynamic Cached Vignette for any resolution
 _VIGNETTE_CACHE = {}
@@ -875,9 +910,15 @@ def write_ass_subtitles(subs, ass_path, target_w, target_h, cfg):
         shadow_px = 0
         back_col = "&HD2000000"
 
+    karaoke_on = bool(cfg.get("karaoke_highlight", True))
+    sec_ass = ("&H00FFFFFF" if c_color != "white" else "&H0000E6FF") if karaoke_on else primary_ass
+
     c_pos = cfg.get("caption_position", "bottom")
     align = 8 if c_pos == "top" else (5 if c_pos == "center" else 2)
-    margin_v = int((340 if c_pos == "top" else (0 if c_pos == "center" else 360)) * scale_factor)
+    if target_w >= target_h:
+        margin_v = int((90 if c_pos == "top" else (0 if c_pos == "center" else 90)) * scale_factor)
+    else:
+        margin_v = int((340 if c_pos == "top" else (0 if c_pos == "center" else 360)) * scale_factor)
 
     lines = [
         "[Script Info]",
@@ -888,7 +929,7 @@ def write_ass_subtitles(subs, ass_path, target_w, target_h, cfg):
         "",
         "[V4+ Styles]",
         "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
-        f"Style: Default,{ass_font},{font_size},{primary_ass},{primary_ass},&H00000000,{back_col},-1,0,0,0,{scale_x},100,{spacing},0,{border_style},{outline_px},{shadow_px},{align},40,40,{margin_v},1",
+        f"Style: Default,{ass_font},{font_size},{primary_ass},{sec_ass},&H00000000,{back_col},-1,0,0,0,{scale_x},100,{spacing},0,{border_style},{outline_px},{shadow_px},{align},40,40,{margin_v},1",
         "",
         "[Events]",
         "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text"
@@ -899,10 +940,243 @@ def write_ass_subtitles(subs, ass_path, target_w, target_h, cfg):
             continue
         st = max(0.0, float(s.get("start", 0.0)))
         en = max(st + 0.15, float(s.get("end", st + 0.5)))
-        lines.append(f"Dialogue: 0,{_format_ass_time(st)},{_format_ass_time(en)},Default,,0,0,0,,{txt}")
+        words = txt.split()
+        if karaoke_on and len(words) > 1:
+            total_cs = max(15, int(round((en - st) * 100)))
+            per_cs = max(5, total_cs // len(words))
+            k_txt = " ".join(f"{{\\kf{per_cs}}}{w}" for w in words)
+        else:
+            k_txt = txt
+        lines.append(f"Dialogue: 0,{_format_ass_time(st)},{_format_ass_time(en)},Default,,0,0,0,,{k_txt}")
 
     with open(ass_path, "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
+
+
+_SUBJECT_X_CACHE = {}
+
+
+def detect_subject_center_x(clip_path):
+    """
+    Fast OpenCV Active Speaker / Subject horizontal tracker (<0.15s):
+    Finds average face/salient subject X ratio in [0.15, 0.85] so 9:16 crop never cuts off off-center people.
+    """
+    if not clip_path or not os.path.exists(clip_path):
+        return 0.5
+    if clip_path in _SUBJECT_X_CACHE:
+        return _SUBJECT_X_CACHE[clip_path]
+
+    cap = cv2.VideoCapture(clip_path)
+    if not cap.isOpened():
+        return 0.5
+    try:
+        fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
+        n_frames = cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0
+        dur = (n_frames / fps) if (fps > 0 and n_frames > 0) else 4.0
+        ts = np.linspace(min(0.2, dur * 0.1), max(0.3, dur * 0.85), 4)
+
+        cascade = None
+        try:
+            xml_p = os.path.join(cv2.data.haarcascades, "haarcascade_frontalface_default.xml")
+            if os.path.exists(xml_p):
+                cascade = cv2.CascadeClassifier(xml_p)
+        except Exception:
+            cascade = None
+
+        face_xs = []
+        edge_xs = []
+        for t in ts:
+            cap.set(cv2.CAP_PROP_POS_MSEC, float(t) * 1000.0)
+            ok, frm = cap.read()
+            if not ok or frm is None:
+                continue
+            small = cv2.resize(frm, (240, 135), interpolation=cv2.INTER_AREA)
+            gray = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY)
+            if cascade is not None:
+                faces = cascade.detectMultiScale(gray, scaleFactor=1.15, minNeighbors=3, minSize=(20, 20))
+                if len(faces) > 0:
+                    fx, fy, fw, fh = max(faces, key=lambda f: f[2] * f[3])
+                    face_xs.append((fx + fw * 0.5) / 240.0)
+                    continue
+            # Fallback saliency via horizontal edge energy centroid
+            edges = np.abs(cv2.Sobel(gray, cv2.CV_32F, 1, 0, ksize=3))
+            col_energy = np.sum(edges, axis=0)
+            tot = float(np.sum(col_energy))
+            if tot > 1e-3:
+                cx = float(np.sum(np.arange(240) * col_energy) / tot) / 240.0
+                edge_xs.append(cx)
+
+        chosen = float(np.median(face_xs)) if face_xs else (float(np.median(edge_xs)) if edge_xs else 0.5)
+        res_x = max(0.15, min(0.85, chosen))
+        _SUBJECT_X_CACHE[clip_path] = res_x
+        return res_x
+    finally:
+        cap.release()
+
+
+def render_watermark_image(text, target_w=1080):
+    scale_factor = target_w / 1080.0
+    clean = str(text or "").strip()[:28]
+    font_size = max(18, int(30 * scale_factor))
+    font = resolve_pil_font("clean_sans", font_size)
+    tmp = Image.new("RGBA", (10, 10))
+    d0 = ImageDraw.Draw(tmp)
+    bbox = d0.textbbox((0, 0), clean, font=font)
+    tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
+    pad_x, pad_y = max(10, int(18 * scale_factor)), max(6, int(10 * scale_factor))
+    img = Image.new("RGBA", (tw + pad_x * 2 + 8, th + pad_y * 2 + 8), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(img)
+    draw.rounded_rectangle(
+        [0, 0, tw + pad_x * 2, th + pad_y * 2],
+        radius=max(10, int(14 * scale_factor)),
+        fill=(15, 15, 20, 175),
+        outline=(255, 255, 255, 140),
+        width=max(1, int(2 * scale_factor))
+    )
+    draw.text((pad_x, pad_y - 2), clean, font=font, fill=(255, 255, 255, 240))
+    return img
+
+
+def render_cta_banner_image(cta_txt, target_w=1080, accent_color="red", font_family="impact_bold"):
+    scale_factor = target_w / 1080.0
+    clean = str(cta_txt or "").strip()[:36].upper()
+    rgb = COLOR_RGB_MAP.get(accent_color, (220, 20, 40))
+    font = resolve_pil_font(font_family, max(24, int(44 * scale_factor)))
+    box_h = int(120 * scale_factor)
+    img = Image.new("RGBA", (target_w, box_h), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(img)
+    bbox = draw.textbbox((0, 0), clean, font=font)
+    tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
+    x, y = (target_w - tw) // 2, (box_h - th) // 2
+    pad_x, pad_y = int(28 * scale_factor), int(14 * scale_factor)
+    draw.rounded_rectangle(
+        [x - pad_x, y - pad_y, x + tw + pad_x, y + th + pad_y],
+        radius=int(20 * scale_factor),
+        fill=(rgb[0], rgb[1], rgb[2], 235),
+        outline=(255, 255, 255, 255),
+        width=max(2, int(3 * scale_factor))
+    )
+    draw.text((x, y), clean, font=font, fill=(255, 255, 255, 255))
+    return img
+
+
+def apply_timeline_overrides(base_dir, raw_clips):
+    """
+    Applies user clip order, start/end trim bounds, and disabled flags from timeline_overrides.json.
+    Returns (ordered_paths, trims_dict) where trims_dict maps clip_path -> (start_sec, end_sec_or_None).
+    """
+    ov_path = os.path.join(base_dir, "timeline_overrides.json")
+    if not os.path.exists(ov_path):
+        return raw_clips, {}
+    try:
+        ov = json.load(open(ov_path, "r", encoding="utf-8"))
+    except Exception:
+        return raw_clips, {}
+
+    disabled = set(ov.get("disabled") or [])
+    order = ov.get("order") or []
+    trims_cfg = ov.get("trims") or {}
+
+    by_name = {os.path.basename(p): p for p in raw_clips}
+    ordered = []
+    for name in order:
+        if name in by_name and name not in disabled:
+            ordered.append(by_name[name])
+    for p in raw_clips:
+        bn = os.path.basename(p)
+        if p not in ordered and bn not in disabled:
+            ordered.append(p)
+    if not ordered:
+        ordered = raw_clips
+
+    trims_dict = {}
+    for p in ordered:
+        bn = os.path.basename(p)
+        tr = trims_cfg.get(bn)
+        if isinstance(tr, dict):
+            st = max(0.0, float(tr.get("start", 0.0) or 0.0))
+            en = tr.get("end")
+            en_val = float(en) if (en is not None and str(en).strip() != "" and float(en) > st + 0.3) else None
+            trims_dict[p] = (st, en_val)
+    return ordered, trims_dict
+
+
+def mix_with_transition_sfx(base_audio_path, cut_specs, total_dur, out_m4a_path):
+    """Mixes subtle whoosh SFX at each cut transition point into `out_m4a_path` in <0.15s."""
+    if not cut_specs or len(cut_specs) <= 1:
+        return base_audio_path
+    sr = 44100
+    n_total = max(1, int(total_dur * sr))
+    sfx_buf = np.zeros(n_total, dtype=np.float32)
+
+    whoosh_len = int(0.22 * sr)
+    wt = np.linspace(0.0, 0.22, whoosh_len, endpoint=False)
+    env = (np.sin(np.pi * (wt / 0.22)) ** 2) * 0.24
+    noise = np.random.default_rng(42).normal(0.0, 1.0, whoosh_len)
+    whoosh_wave = (np.convolve(noise, np.ones(20) / 20.0, mode="same") * env).astype(np.float32)
+
+    cur_t = 0.0
+    for _, _, cdur in cut_specs[:-1]:
+        cur_t += float(cdur)
+        pos = max(0, int((cur_t - 0.11) * sr))
+        end_pos = min(n_total, pos + whoosh_len)
+        seg_n = end_pos - pos
+        if seg_n > 0:
+            sfx_buf[pos:end_pos] += whoosh_wave[:seg_n]
+
+    if float(np.max(np.abs(sfx_buf))) < 1e-4:
+        return base_audio_path
+
+    tmp_wav = out_m4a_path + ".whoosh.wav"
+    stereo_sfx = (np.clip(np.column_stack([sfx_buf, sfx_buf]), -0.8, 0.8) * 32767.0).astype(np.int16)
+    import wave
+    with wave.open(tmp_wav, "wb") as wf:
+        wf.setnchannels(2)
+        wf.setsampwidth(2)
+        wf.setframerate(sr)
+        wf.writeframes(stereo_sfx.tobytes())
+
+    try:
+        res = subprocess.run([
+            "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+            "-i", base_audio_path, "-i", tmp_wav,
+            "-filter_complex", "[0:a][1:a]amix=inputs=2:duration=first:weights=1 0.85[outa]",
+            "-map", "[outa]", "-t", f"{total_dur:.3f}",
+            "-c:a", "aac", "-b:a", "192k", out_m4a_path
+        ], capture_output=True, text=True)
+        if res.returncode == 0 and os.path.exists(out_m4a_path) and os.path.getsize(out_m4a_path) > 500:
+            return out_m4a_path
+    finally:
+        if os.path.exists(tmp_wav):
+            try:
+                os.remove(tmp_wav)
+            except Exception:
+                pass
+    return base_audio_path
+
+
+def extract_best_thumbnail(video_path, out_png_path):
+    """Picks the sharpest, highest-visual-impact frame from an exported video as cover PNG."""
+    if not video_path or not os.path.exists(video_path):
+        raise FileNotFoundError("Exported video not found.")
+    cands = score_clip_windows(video_path, num_samples=18)
+    best_t, best_score = max(cands, key=lambda x: x[1])
+    cap = cv2.VideoCapture(video_path)
+    if not cap.isOpened():
+        raise RuntimeError("Could not open video for thumbnail extraction.")
+    try:
+        cap.set(cv2.CAP_PROP_POS_MSEC, float(best_t) * 1000.0)
+        ok, frm = cap.read()
+        if not ok or frm is None:
+            cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
+            ok, frm = cap.read()
+        if not ok or frm is None:
+            raise RuntimeError("Could not decode frame for thumbnail.")
+        os.makedirs(os.path.dirname(os.path.abspath(out_png_path)), exist_ok=True)
+        cv2.imwrite(out_png_path, frm)
+        return {"timestamp": round(float(best_t), 2), "score": round(float(best_score), 2), "path": out_png_path}
+    finally:
+        cap.release()
 
 def _fallback_beat_durs(total_dur, min_cut, max_cut, max_cuts):
     """Natural human-like rhythmic cut durations (avoids robotic uniform slices)."""
@@ -1022,31 +1296,41 @@ def score_clip_windows(clip_path, num_samples=32):
     return candidates if candidates else [(0.0, 1.0)]
 
 
-def select_smart_highlights(video_paths, cut_durs, cfg=None):
+def select_smart_highlights(video_paths, cut_durs, cfg=None, trims=None):
     """
     Human-editor-like highlight selector: extracts top visual-energy timestamps
-    from long or multi-clip raw videos, avoids duplicate moments, and keeps chronological flow.
+    from long or multi-clip raw videos, avoids duplicate moments, respects trim bounds,
+    and keeps chronological flow.
     """
     if not video_paths or not cut_durs:
         return []
+    trims = trims or {}
+
+    def _bounds(vp, sd):
+        tr_s, tr_e = trims.get(vp, (0.0, None))
+        lo = max(0.0, float(tr_s or 0.0))
+        hi = min(sd, float(tr_e)) if tr_e is not None else sd
+        if hi <= lo + 0.3:
+            return 0.0, sd
+        return lo, hi
 
     cut_specs = []
     if len(video_paths) == 1:
         vp = video_paths[0]
         src_dur = probe_video_duration(vp)
+        lo, hi = _bounds(vp, src_dur)
+        eff_dur = max(0.3, hi - lo)
         max_need = max(cut_durs)
-        if src_dur <= max_need + 0.35:
-            # Very short source clip: distribute starts evenly across available frames
-            starts = np.linspace(0.0, max(0.0, src_dur - min(src_dur * 0.85, max_need)), len(cut_durs))
+        if eff_dur <= max_need + 0.35:
+            starts = np.linspace(lo, max(lo, hi - min(eff_dur * 0.85, max_need)), len(cut_durs))
             for st, cd in zip(starts, cut_durs):
-                cut_specs.append((vp, float(st) if src_dur > cd + 0.2 else 0.0, float(cd)))
+                cut_specs.append((vp, float(st) if eff_dur > cd + 0.2 else lo, float(cd)))
             return cut_specs
 
-        cands = score_clip_windows(vp, num_samples=min(42, max(16, int(src_dur * 1.5))))
-        # Sort by visual score descending to grab best action highlights
+        cands = [c for c in score_clip_windows(vp, num_samples=min(42, max(16, int(src_dur * 1.5)))) if lo <= c[0] <= max(lo, hi - 0.3)]
         ranked = sorted(cands, key=lambda x: x[1], reverse=True)
         chosen = []
-        min_gap = max(0.9, (src_dur / max(len(cut_durs), 1)) * 0.45)
+        min_gap = max(0.9, (eff_dur / max(len(cut_durs), 1)) * 0.45)
 
         for cand_t, _ in ranked:
             if all(abs(cand_t - ct) >= min_gap for ct in chosen):
@@ -1054,9 +1338,8 @@ def select_smart_highlights(video_paths, cut_durs, cfg=None):
                 if len(chosen) >= len(cut_durs):
                     break
 
-        # Top up if min_gap was tight
         if len(chosen) < len(cut_durs):
-            fallback_starts = np.linspace(0.0, max(0.0, src_dur - max_need), len(cut_durs))
+            fallback_starts = np.linspace(lo, max(lo, hi - max_need), len(cut_durs))
             for ft in fallback_starts:
                 if len(chosen) >= len(cut_durs):
                     break
@@ -1065,33 +1348,33 @@ def select_smart_highlights(video_paths, cut_durs, cfg=None):
             while len(chosen) < len(cut_durs):
                 chosen.append(float(fallback_starts[len(chosen) % len(fallback_starts)]))
 
-        # Sort chronologically so story flows smoothly
         chosen = sorted(chosen[:len(cut_durs)])
         for st, cd in zip(chosen, cut_durs):
-            safe_st = min(max(0.0, st), max(0.0, src_dur - cd))
+            safe_st = min(max(lo, st), max(lo, hi - cd))
             cut_specs.append((vp, float(safe_st), float(cd)))
         return cut_specs
 
-    # Multiple clips: analyze each clip and interleave top highlights across cuts
     clip_pools = {}
-    clip_durs = {}
+    clip_bounds = {}
     for vp in video_paths:
         sd = probe_video_duration(vp)
-        clip_durs[vp] = sd
-        cands = score_clip_windows(vp, num_samples=min(20, max(6, int(sd * 1.5))))
+        lo, hi = _bounds(vp, sd)
+        clip_bounds[vp] = (lo, hi)
+        cands = [c for c in score_clip_windows(vp, num_samples=min(20, max(6, int(sd * 1.5)))) if lo <= c[0] <= max(lo, hi - 0.3)]
         clip_pools[vp] = sorted(cands, key=lambda x: x[1], reverse=True)
 
     used_per_clip = {vp: [] for vp in video_paths}
     for i, cd in enumerate(cut_durs):
         vp = video_paths[i % len(video_paths)]
-        sd = clip_durs[vp]
-        pick_t = 0.0
+        lo, hi = clip_bounds[vp]
+        eff_dur = max(0.3, hi - lo)
+        pick_t = lo
         for cand_t, _ in clip_pools[vp]:
             if all(abs(cand_t - ut) >= max(0.8, cd * 0.6) for ut in used_per_clip[vp]):
                 pick_t = cand_t
                 break
         used_per_clip[vp].append(pick_t)
-        safe_st = min(max(0.0, pick_t), max(0.0, sd - cd)) if sd > cd + 0.2 else 0.0
+        safe_st = min(max(lo, pick_t), max(lo, hi - cd)) if eff_dur > cd + 0.2 else lo
         cut_specs.append((vp, float(safe_st), float(cd)))
     return cut_specs
 
@@ -1110,6 +1393,8 @@ def render_cuts_with_ffmpeg(cut_specs, audio_path, out_path, total_dur, target_w
 
         grade_mode = cfg.get("color_grade", "cinematic")
         zoom_punch = cfg.get("zoom_punch", True)
+        face_track = bool(cfg.get("face_track_crop", True))
+        speed_ramp = bool(cfg.get("speed_ramp", False)) and len(cut_specs) > 1
         min_cut_d = min(max(0.15, float(cs[2])) for cs in cut_specs) if cut_specs else 1.0
         xf_dur = round(min(0.20, min_cut_d * 0.35), 3)
         use_xfade = bool(cfg.get("transitions_enabled", True)) and len(cut_specs) > 1 and xf_dur >= 0.08
@@ -1122,6 +1407,10 @@ def render_cuts_with_ffmpeg(cut_specs, audio_path, out_path, total_dur, target_w
         elif grade_mode == "dark":
             grade_filter = ",eq=contrast=1.14:brightness=-0.06:saturation=0.90"
 
+        def _crop_expr(clip_path):
+            cx = detect_subject_center_x(clip_path) if face_track else 0.5
+            return f"crop={target_w}:{target_h}:x='max(0,min(iw-ow,(iw-ow)*{cx:.3f}))':y='(ih-oh)/2'"
+
         def _zoom_filter(idx):
             if not zoom_punch:
                 return ""
@@ -1132,27 +1421,37 @@ def render_cuts_with_ffmpeg(cut_specs, audio_path, out_path, total_dur, target_w
                 return f",scale=trunc(iw*1.14/2)*2:trunc(ih*1.14/2)*2,crop={target_w}:{target_h},setsar=1"
             return ""
 
+        def _pts_speed(idx, safe_dur):
+            if not speed_ramp:
+                return safe_dur, "setpts=PTS-STARTPTS"
+            if idx % 3 == 2:
+                return max(0.15, safe_dur * 0.85), "setpts=1.1765*(PTS-STARTPTS)"
+            elif idx % 3 == 1:
+                return max(0.15, safe_dur * 1.15), "setpts=0.8696*(PTS-STARTPTS)"
+            return safe_dur, "setpts=PTS-STARTPTS"
+
         unique_paths = list({cs[0] for cs in cut_specs})
         if len(cut_specs) > 1 and len(unique_paths) == 1:
             single_path = unique_paths[0]
             max_end = max(
-                max(0.0, float(st)) + max(0.15, float(dur)) + (xf_dur if (use_xfade and i < len(cut_specs) - 1) else 0.0)
+                max(0.0, float(st)) + (max(0.15, float(dur)) + (xf_dur if (use_xfade and i < len(cut_specs) - 1) else 0.0)) * (1.18 if speed_ramp else 1.0)
                 for i, (_, st, dur) in enumerate(cut_specs)
             )
             inputs.extend(["-stream_loop", "-1", "-t", f"{max_end + 0.35:.3f}", "-i", single_path])
             fc_parts.append(
                 f"[0:v]scale={target_w}:{target_h}:force_original_aspect_ratio=increase,"
-                f"crop={target_w}:{target_h},setsar=1,fps=30,format=yuv420p{grade_filter}[src_v]"
+                f"{_crop_expr(single_path)},setsar=1,fps=30,format=yuv420p{grade_filter}[src_v]"
             )
             split_outs = "".join(f"[sp{i}]" for i in range(len(cut_specs)))
             fc_parts.append(f"[src_v]split={len(cut_specs)}{split_outs}")
             for i, (_, start_t, cut_dur) in enumerate(cut_specs):
                 extra_xf = xf_dur if (use_xfade and i < len(cut_specs) - 1) else 0.0
                 safe_dur = max(0.15, float(cut_dur)) + extra_xf
+                trim_d, pts_f = _pts_speed(i, safe_dur)
                 safe_st = max(0.0, float(start_t))
                 zoom_f = _zoom_filter(i)
                 fc_parts.append(
-                    f"[sp{i}]trim=start={safe_st:.3f}:duration={safe_dur:.3f},setpts=PTS-STARTPTS{zoom_f}[v{i}]"
+                    f"[sp{i}]trim=start={safe_st:.3f}:duration={trim_d:.3f},{pts_f}{zoom_f}[v{i}]"
                 )
                 concat_labels.append(f"[v{i}]")
             in_idx = 1
@@ -1161,16 +1460,17 @@ def render_cuts_with_ffmpeg(cut_specs, audio_path, out_path, total_dur, target_w
             for i, (clip_path, start_t, cut_dur) in enumerate(cut_specs):
                 extra_xf = xf_dur if (use_xfade and i < len(cut_specs) - 1) else 0.0
                 safe_dur = max(0.15, float(cut_dur)) + extra_xf
+                trim_d, pts_f = _pts_speed(i, safe_dur)
                 safe_st = max(0.0, float(start_t))
                 inputs.extend(["-stream_loop", "-1"])
                 if safe_st > 0.01:
                     inputs.extend(["-ss", f"{safe_st:.3f}"])
-                inputs.extend(["-t", f"{safe_dur:.3f}", "-i", clip_path])
+                inputs.extend(["-t", f"{trim_d:.3f}", "-i", clip_path])
 
                 zoom_f = _zoom_filter(i)
                 fc_parts.append(
                     f"[{in_idx}:v]scale={target_w}:{target_h}:force_original_aspect_ratio=increase,"
-                    f"crop={target_w}:{target_h},setsar=1{zoom_f},fps=30,format=yuv420p{grade_filter}[v{i}]"
+                    f"{_crop_expr(clip_path)},setsar=1{zoom_f},{pts_f},fps=30,format=yuv420p{grade_filter}[v{i}]"
                 )
                 concat_labels.append(f"[v{i}]")
                 in_idx += 1
@@ -1241,6 +1541,37 @@ def render_cuts_with_ffmpeg(cut_specs, audio_path, out_path, total_dur, target_w
                 fc_parts.append(f"[{cur_v}]ass=subs.ass[vsub]")
                 cur_v = "vsub"
 
+        # Channel Watermark Badge
+        wm_txt = (cfg.get("watermark_text") or "").strip()
+        if wm_txt:
+            wm_img = render_watermark_image(wm_txt, target_w=target_w)
+            wm_png = os.path.join(temp_dir, "watermark.png")
+            wm_img.save(wm_png)
+            inputs.extend(["-i", wm_png])
+            pad_m = max(18, int(28 * (target_w / 1080.0)))
+            fc_parts.append(f"[{cur_v}][{in_idx}:v]overlay=x=W-w-{pad_m}:y={pad_m + 18}:repeatlast=1[vwm]")
+            cur_v = "vwm"
+            in_idx += 1
+
+        # End-Screen CTA Card (final 1.8s)
+        cta_txt = (cfg.get("cta_text") or "").strip()
+        if cta_txt and total_dur >= 2.2:
+            cta_img = render_cta_banner_image(
+                cta_txt, target_w=target_w,
+                accent_color=cfg.get("hook_color", "red"),
+                font_family=cfg.get("font_family", "auto")
+            )
+            cta_png = os.path.join(temp_dir, "cta.png")
+            cta_img.save(cta_png)
+            inputs.extend(["-i", cta_png])
+            cta_st = max(0.0, total_dur - 1.8)
+            cta_y = int(target_h * 0.78)
+            fc_parts.append(
+                f"[{cur_v}][{in_idx}:v]overlay=x=(W-w)/2:y={cta_y}:repeatlast=1:enable='between(t,{cta_st:.3f},{total_dur:.3f})'[vcta]"
+            )
+            cur_v = "vcta"
+            in_idx += 1
+
         fc_str = ";".join(fc_parts)
 
         abs_out = os.path.abspath(out_path)
@@ -1310,6 +1641,8 @@ def build_video(music_only=False):
     if not vids:
         raise FileNotFoundError("No video clips found! Please upload a clip or paste a valid YouTube link.")
 
+    vids, trims_dict = apply_timeline_overrides(base_dir, vids)
+
     if music_only or not os.path.exists(audio_path):
         music_only = True
         if not resolved_music and vids:
@@ -1346,11 +1679,12 @@ def build_video(music_only=False):
         beat_src = resolved_music if (resolved_music and os.path.exists(resolved_music)) else audio_path
         cut_durs = analyze_music_beats(beat_src, total_dur, min_cut=min_c, max_cut=max_c, max_cuts=8)
     print(f"🎯 Smart Highlight & Beat Sync: selecting {len(cut_durs)} high-energy moments...")
-    cut_specs = select_smart_highlights(vids, cut_durs, cfg)
+    cut_specs = select_smart_highlights(vids, cut_durs, cfg, trims=trims_dict)
 
     # Fast native FFmpeg audio mixing (avoids slow MoviePy frame/sample loops)
     tmp_aud_dir = tempfile.mkdtemp(prefix="ffaud_")
     mixed_audio_path = os.path.join(tmp_aud_dir, "mixed_audio.m4a")
+    sfx_audio_path = os.path.join(tmp_aud_dir, "mixed_sfx.m4a")
     render_audio_path = resolved_music if music_only else audio_path
     try:
         if music_only:
@@ -1386,6 +1720,9 @@ def build_video(music_only=False):
                 ], capture_output=True, text=True)
             if res_mix.returncode == 0 and os.path.exists(mixed_audio_path):
                 render_audio_path = mixed_audio_path
+
+        if cfg.get("sfx_enabled", True) and len(cut_specs) > 1:
+            render_audio_path = mix_with_transition_sfx(render_audio_path, cut_specs, total_dur, sfx_audio_path)
 
         hook_title = ""
         if os.path.exists(meta_path):

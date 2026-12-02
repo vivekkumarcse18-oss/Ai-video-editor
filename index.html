@@ -1423,6 +1423,27 @@
               <div class="engine-desc">Picks best visual highlights synced to music beats + xfade transitions</div>
             </div>
           </div>
+
+          <!-- 1-Click Pro Presets & Aspect Ratio Strip -->
+          <div style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border-color); display:flex; flex-direction:column; gap:10px;">
+            <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+              <span style="font-size:12px; font-weight:700; color:var(--text-main);">🎨 1-Click Pro Presets:</span>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;" id="proPresetsBar">
+                <button type="button" class="btn btn-sm" id="presetBtn_hormozi" onclick="applyStudioPreset('hormozi')">🔥 Hormozi Viral</button>
+                <button type="button" class="btn btn-sm" id="presetBtn_cinematic" onclick="applyStudioPreset('cinematic')">🎬 Cinematic</button>
+                <button type="button" class="btn btn-sm" id="presetBtn_dark_motivation" onclick="applyStudioPreset('dark_motivation')">🖤 Dark Motivation</button>
+                <button type="button" class="btn btn-sm" id="presetBtn_tech_clean" onclick="applyStudioPreset('tech_clean')">⚡ Tech Clean</button>
+              </div>
+            </div>
+            <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+              <span style="font-size:12px; font-weight:700; color:var(--text-main);">📐 Video Aspect Ratio:</span>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button type="button" class="btn btn-sm btn-mode-primary" id="ratioBtn_9_16" onclick="setAspectRatio('9:16')">9:16 Reels / Shorts</button>
+                <button type="button" class="btn btn-sm" id="ratioBtn_1_1" onclick="setAspectRatio('1:1')">1:1 Square</button>
+                <button type="button" class="btn btn-sm" id="ratioBtn_16_9" onclick="setAspectRatio('16:9')">16:9 YouTube</button>
+              </div>
+            </div>
+          </div>
       </section>
 
       <!-- STEP 2: MEDIA INPUTS & SCRIPT -->
@@ -1482,6 +1503,21 @@
 
         <!-- SUB TAB 2: VOICE & SCRIPT -->
         <div class="tab-content-area" id="tabContentVoice">
+          <!-- AI Topic -> Script & Stock B-Roll Generator -->
+          <div style="background:#f8fafc; border:1px solid var(--border-color); border-radius:var(--radius-sm); padding:12px; margin-bottom:12px;">
+            <div style="font-size:12px; font-weight:700; color:var(--text-main); margin-bottom:6px;">
+              ✨ AI Viral Script &amp; Stock B-Roll Generator
+            </div>
+            <div class="link-box-row" style="margin-bottom:6px;">
+              <input type="text" class="input-field" id="inputAiTopic"
+                placeholder="Enter topic (e.g. Gym discipline, Top 3 AI tools)...">
+              <button type="button" class="btn btn-mode-primary" id="btnGenAiScript" onclick="generateAiTopicScript()">✍️ Write Script</button>
+            </div>
+            <label style="font-size:11.5px; color:var(--text-muted); display:inline-flex; align-items:center; gap:6px; cursor:pointer;">
+              <input type="checkbox" id="chkFetchStockBroll"> Also auto-fetch free HD stock B-Roll clips for this topic
+            </label>
+          </div>
+
           <div style="margin-bottom:14px;">
             <label
               style="font-size:12.5px; font-weight:700; color:var(--text-main); display:flex; justify-content:space-between; margin-bottom:6px;">
@@ -1535,6 +1571,20 @@
                 onchange="uploadSelectedFiles(this.files, 'voice')">
             </div>
             <div id="fileListVoice"></div>
+
+            <!-- Interactive Caption Editor (Edit / Fix Hinglish Words) -->
+            <div style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border-color);">
+              <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
+                <span style="font-size:12px; font-weight:700; color:var(--text-main);">✍️ Edit Synced Captions (Fix Spellings)</span>
+                <div style="display:flex; gap:6px;">
+                  <button type="button" class="btn btn-sm" onclick="loadCaptionsEditor()">↻ Load</button>
+                  <button type="button" class="btn btn-sm btn-mode-primary" onclick="saveCaptionsEditor()">💾 Save Captions</button>
+                </div>
+              </div>
+              <div id="captionsEditorList" style="max-height:190px; overflow-y:auto; display:flex; flex-direction:column; gap:6px;">
+                <div class="empty-hint" style="padding:10px;">Click "Load" after generating/transcribing voice to edit caption lines.</div>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -1588,6 +1638,41 @@
               </div>
             </div>
             <div id="fileListBgm"></div>
+
+            <!-- Built-in Royalty-Free BGM Library -->
+            <div style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border-color);">
+              <div style="font-size:12px; font-weight:700; color:var(--text-main); margin-bottom:6px;">
+                🎼 Built-In Royalty-Free BGM Library (1-Click Studio Tracks)
+              </div>
+              <div id="bgmLibraryPills" style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button type="button" class="btn btn-sm" onclick="applyBuiltinBgmTrack('phonk_drift')">🔥 Phonk 808</button>
+                <button type="button" class="btn btn-sm" onclick="applyBuiltinBgmTrack('cinematic_tension')">🎬 Cinematic</button>
+                <button type="button" class="btn btn-sm" onclick="applyBuiltinBgmTrack('lofi_chill')">☕ Lo-Fi Chill</button>
+                <button type="button" class="btn btn-sm" onclick="applyBuiltinBgmTrack('upbeat_tech')">⚡ Upbeat Tech</button>
+                <button type="button" class="btn btn-sm" onclick="applyBuiltinBgmTrack('sad_emotional')">🎹 Emotional</button>
+                <button type="button" class="btn btn-sm" onclick="applyBuiltinBgmTrack('action_riser')">🏎️ Action Trap</button>
+              </div>
+            </div>
+
+            <!-- Pro Polish: Watermark, End CTA & FX Toggles -->
+            <div style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border-color);">
+              <div class="music-meta-grid" style="margin-bottom:10px;">
+                <div>
+                  <label style="font-size:11.5px; font-weight:700; color:var(--text-main); display:block; margin-bottom:4px;">💧 Watermark / @Handle</label>
+                  <input type="text" class="input-field" id="inputWatermarkText" placeholder="@YourChannel (optional)" onchange="saveProPolishConfig()" style="width:100%;">
+                </div>
+                <div>
+                  <label style="font-size:11.5px; font-weight:700; color:var(--text-main); display:block; margin-bottom:4px;">📣 End-Screen CTA (Last 1.8s)</label>
+                  <input type="text" class="input-field" id="inputCtaText" placeholder="FOLLOW FOR MORE 🔥" onchange="saveProPolishConfig()" style="width:100%;">
+                </div>
+              </div>
+              <div style="display:flex; gap:14px; flex-wrap:wrap; font-size:12px; color:var(--text-main);">
+                <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;"><input type="checkbox" id="chkKaraoke" checked onchange="saveProPolishConfig()"> Word Karaoke Pop</label>
+                <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;"><input type="checkbox" id="chkFaceTrack" checked onchange="saveProPolishConfig()"> Face Auto-Track</label>
+                <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;"><input type="checkbox" id="chkSfx" checked onchange="saveProPolishConfig()"> Transition Whoosh SFX</label>
+                <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;"><input type="checkbox" id="chkSpeedRamp" onchange="saveProPolishConfig()"> Speed Ramp FX</label>
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -1716,6 +1801,15 @@
             </svg>
             <span>⬇️ DOWNLOAD MP4 VIDEO</span>
           </a>
+
+          <!-- Grab Sharpest Cover Thumbnail -->
+          <div style="display:flex; gap:8px; align-items:center; margin-top:4px;">
+            <button type="button" class="btn btn-sm" style="flex:1;" onclick="grabCoverThumbnail()">🖼️ Grab Cover Thumbnail PNG</button>
+            <a class="btn btn-sm btn-success" id="btnDownloadThumb" href="#" download="cover_thumbnail.png" style="display:none;">⬇️ Save Cover</a>
+          </div>
+          <div id="thumbPreviewBox" style="display:none; text-align:center; margin-top:6px;">
+            <img id="imgThumbPreview" alt="Video Cover Thumbnail" style="max-height:140px; border-radius:8px; border:1px solid var(--border-color);" />
+          </div>
 
           <!-- Publish to YouTube Modal Trigger -->
           <button class="btn-youtube-pub" onclick="openYouTubeModal()">
@@ -2257,27 +2351,58 @@
           data = { error: rawText || `Server error (HTTP ${res.status})` };
         }
 
-        // 1. Clips List (only real video files)
+        // 1. Clips List with Trim & Order Controls
         const clipsContainer = document.getElementById("fileListClips");
         clipsContainer.innerHTML = "";
-        const clips = (data.raw_video || []).filter(c => /\.(mp4|mov|mkv|webm|avi)$/i.test(c.name));
+        const rawClips = (data.raw_video || []).filter(c => /\.(mp4|mov|mkv|webm|avi)$/i.test(c.name));
+        let tlCfg = { order: [], trims: {}, disabled: [] };
+        try {
+          const rTl = await apiFetch("/api/timeline/config");
+          const dTl = await rTl.json();
+          if (dTl && dTl.timeline_config) tlCfg = dTl.timeline_config;
+        } catch (e) {}
+        window.CURRENT_TL_CFG = tlCfg;
+
+        const orderList = tlCfg.order || [];
+        const clips = [...rawClips].sort((a, b) => {
+          const ia = orderList.indexOf(a.name), ib = orderList.indexOf(b.name);
+          if (ia !== -1 && ib !== -1) return ia - ib;
+          if (ia !== -1) return -1;
+          if (ib !== -1) return 1;
+          return a.name.localeCompare(b.name);
+        });
+        window.CURRENT_CLIPS_ORDER = clips.map(x => x.name);
+
         document.getElementById("badgeClipCount").innerText = `(${clips.length})`;
         document.getElementById("txtClipCountSummary").innerText = `${clips.length} clip(s)`;
 
         if (clips.length === 0) {
           clipsContainer.innerHTML = `<div class="empty-hint">No clips uploaded yet. Upload a clip above or paste a YouTube link.</div>`;
         } else {
-          clips.forEach(c => {
+          clips.forEach((c, idx) => {
+            const tr = (tlCfg.trims && tlCfg.trims[c.name]) || {};
+            const stVal = tr.start !== undefined ? tr.start : "";
+            const enVal = tr.end !== undefined ? tr.end : "";
+            const safeName = c.name.replace(/'/g, "\\'");
             const row = document.createElement("div");
             row.className = "file-item-row";
+            row.style.flexWrap = "wrap";
+            row.style.gap = "8px";
             row.innerHTML = `
               <div class="file-name-col" title="${c.name}">
                 <span class="file-badge">VIDEO</span>
                 <strong>${c.name}</strong>
               </div>
-              <div class="file-actions-col">
+              <div class="file-actions-col" style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                <input type="number" step="0.5" min="0" placeholder="Start s" value="${stVal}" title="Trim start (seconds)"
+                  onchange="updateClipTrim('${safeName}', this.value, null)"
+                  style="width:68px; padding:4px 6px; font-size:11.5px; border:1px solid var(--border-color); border-radius:6px;">
+                <input type="number" step="0.5" min="0" placeholder="End s" value="${enVal}" title="Trim end (seconds)"
+                  onchange="updateClipTrim('${safeName}', null, this.value)"
+                  style="width:68px; padding:4px 6px; font-size:11.5px; border:1px solid var(--border-color); border-radius:6px;">
+                ${clips.length > 1 ? `<button type="button" class="btn btn-sm" style="padding:3px 8px; min-height:28px;" onclick="moveClipOrder(${idx}, -1)" title="Move up">▲</button><button type="button" class="btn btn-sm" style="padding:3px 8px; min-height:28px;" onclick="moveClipOrder(${idx}, 1)" title="Move down">▼</button>` : ""}
                 <span class="file-size-txt">${c.size_mb} MB</span>
-                <button class="btn-file-del" title="Delete file" onclick="deleteMediaFile('raw_video', '${c.name}')">✕</button>
+                <button class="btn-file-del" title="Delete file" onclick="deleteMediaFile('raw_video', '${safeName}')">✕</button>
               </div>
             `;
             clipsContainer.appendChild(row);
@@ -2849,13 +2974,255 @@
       scroll.scrollTop = scroll.scrollHeight;
     }
 
-    // --- 8. Master Sync ---
+    // --- 8. Pro Studio Controls: Presets, Aspect Ratio, Trim/Order, Captions, BGM Library, AI Script, Thumbnail ---
+    async function saveTimelineCfgPayload(cfg) {
+      try {
+        await apiFetch("/api/timeline/config", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(cfg)
+        });
+      } catch (e) {}
+    }
+
+    async function updateClipTrim(clipName, newStart, newEnd) {
+      const cfg = window.CURRENT_TL_CFG || { order: [], trims: {}, disabled: [] };
+      cfg.trims = cfg.trims || {};
+      const cur = cfg.trims[clipName] || {};
+      if (newStart !== null) cur.start = newStart === "" ? 0 : parseFloat(newStart);
+      if (newEnd !== null) cur.end = newEnd === "" ? "" : parseFloat(newEnd);
+      cfg.trims[clipName] = cur;
+      window.CURRENT_TL_CFG = cfg;
+      await saveTimelineCfgPayload(cfg);
+      showToast(`Trim updated for ${clipName}`);
+    }
+
+    async function moveClipOrder(idx, dir) {
+      const arr = [...(window.CURRENT_CLIPS_ORDER || [])];
+      const target = idx + dir;
+      if (target < 0 || target >= arr.length) return;
+      [arr[idx], arr[target]] = [arr[target], arr[idx]];
+      const cfg = window.CURRENT_TL_CFG || { order: [], trims: {}, disabled: [] };
+      cfg.order = arr;
+      window.CURRENT_TL_CFG = cfg;
+      await saveTimelineCfgPayload(cfg);
+      await loadWorkspaceFiles();
+      showToast("Clip order updated!");
+    }
+
+    function _syncRatioAndPresetUI(cfg) {
+      const ar = (cfg && cfg.aspect_ratio) || "9:16";
+      [["9:16", "ratioBtn_9_16"], ["1:1", "ratioBtn_1_1"], ["16:9", "ratioBtn_16_9"]].forEach(([r, id]) => {
+        const el = document.getElementById(id);
+        if (el) el.classList.toggle("btn-mode-primary", ar === r);
+      });
+      const matte = document.getElementById("videoMatteContainer");
+      if (matte) {
+        matte.style.aspectRatio = ar === "1:1" ? "1 / 1" : (ar === "16:9" ? "16 / 9" : "9 / 16");
+      }
+      const preset = (cfg && cfg.preset) || "custom";
+      ["hormozi", "cinematic", "dark_motivation", "tech_clean"].forEach(pid => {
+        const el = document.getElementById(`presetBtn_${pid}`);
+        if (el) el.classList.toggle("btn-mode-primary", preset === pid);
+      });
+      if (cfg) {
+        const wm = document.getElementById("inputWatermarkText");
+        const cta = document.getElementById("inputCtaText");
+        const k = document.getElementById("chkKaraoke");
+        const ft = document.getElementById("chkFaceTrack");
+        const sfx = document.getElementById("chkSfx");
+        const sr = document.getElementById("chkSpeedRamp");
+        if (wm && document.activeElement !== wm) wm.value = cfg.watermark_text || "";
+        if (cta && document.activeElement !== cta) cta.value = cfg.cta_text || "";
+        if (k) k.checked = cfg.karaoke_highlight !== false;
+        if (ft) ft.checked = cfg.face_track_crop !== false;
+        if (sfx) sfx.checked = cfg.sfx_enabled !== false;
+        if (sr) sr.checked = Boolean(cfg.speed_ramp);
+      }
+    }
+
+    async function loadEditConfigToUI() {
+      try {
+        const res = await apiFetch("/api/edit-config");
+        const data = await res.json();
+        if (data && data.edit_config) _syncRatioAndPresetUI(data.edit_config);
+      } catch (e) {}
+    }
+
+    async function applyStudioPreset(pid) {
+      try {
+        const res = await apiFetch("/api/presets/apply", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ preset: pid })
+        });
+        const data = await res.json();
+        if (res.ok && data.edit_config) {
+          _syncRatioAndPresetUI(data.edit_config);
+          showToast(`Preset applied: ${pid}`);
+        }
+      } catch (e) { showToast(`Error: ${e.message}`); }
+    }
+
+    async function setAspectRatio(ratio) {
+      try {
+        const res = await apiFetch("/api/edit-config", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ aspect_ratio: ratio })
+        });
+        const data = await res.json();
+        if (res.ok && data.edit_config) {
+          _syncRatioAndPresetUI(data.edit_config);
+          showToast(`Aspect Ratio set to ${ratio}`);
+        }
+      } catch (e) { showToast(`Error: ${e.message}`); }
+    }
+
+    async function saveProPolishConfig() {
+      const payload = {
+        watermark_text: (document.getElementById("inputWatermarkText")?.value || "").trim(),
+        cta_text: (document.getElementById("inputCtaText")?.value || "").trim(),
+        karaoke_highlight: Boolean(document.getElementById("chkKaraoke")?.checked),
+        face_track_crop: Boolean(document.getElementById("chkFaceTrack")?.checked),
+        sfx_enabled: Boolean(document.getElementById("chkSfx")?.checked),
+        speed_ramp: Boolean(document.getElementById("chkSpeedRamp")?.checked)
+      };
+      try {
+        const res = await apiFetch("/api/edit-config", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (res.ok && data.edit_config) _syncRatioAndPresetUI(data.edit_config);
+        showToast("Pro polish settings saved!");
+      } catch (e) {}
+    }
+
+    async function generateAiTopicScript() {
+      const topic = (document.getElementById("inputAiTopic")?.value || "").trim();
+      const fetchBroll = Boolean(document.getElementById("chkFetchStockBroll")?.checked);
+      const btn = document.getElementById("btnGenAiScript");
+      if (!topic) { showToast("Please enter a video topic first."); return; }
+      if (btn) { btn.disabled = true; btn.innerText = "Writing..."; }
+      try {
+        const res = await apiFetch("/api/ai/generate-script", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ topic: topic, lang: "hinglish", fetch_broll: fetchBroll })
+        });
+        const data = await res.json();
+        if (res.ok && data.status === "success") {
+          document.getElementById("inputAiScript").value = data.script || "";
+          document.getElementById("inputHookTitle").value = data.title || "";
+          updateScriptCount();
+          const bMsg = data.broll_fetched ? ` + ${data.broll_fetched} stock clips` : "";
+          showToast(`✨ Viral Script & Title ready${bMsg}!`);
+          if (data.broll_fetched) syncAllWorkspaceData();
+        } else {
+          showToast(data.error || "Could not generate script.");
+        }
+      } catch (e) { showToast(`Error: ${e.message}`); }
+      finally { if (btn) { btn.disabled = false; btn.innerText = "✍️ Write Script"; } }
+    }
+
+    async function loadCaptionsEditor() {
+      const container = document.getElementById("captionsEditorList");
+      if (!container) return;
+      try {
+        const res = await apiFetch("/api/captions");
+        const data = await res.json();
+        const caps = data.captions || [];
+        if (caps.length === 0) {
+          container.innerHTML = `<div class="empty-hint" style="padding:10px;">No captions yet — generate voice or run a video once first.</div>`;
+          return;
+        }
+        container.innerHTML = "";
+        caps.forEach((c, i) => {
+          const row = document.createElement("div");
+          row.style.display = "flex";
+          row.style.gap = "6px";
+          row.style.alignItems = "center";
+          row.innerHTML = `
+            <span style="font-size:11px; color:var(--text-muted); font-family:var(--font-mono); min-width:74px;">${Number(c.start).toFixed(1)}-${Number(c.end).toFixed(1)}s</span>
+            <input type="text" class="input-field cap-edit-inp" data-start="${c.start}" data-end="${c.end}" value="${(c.text || "").replace(/"/g, "&quot;")}" style="flex:1; padding:6px 8px; font-size:12px;">
+          `;
+          container.appendChild(row);
+        });
+      } catch (e) { showToast(`Error: ${e.message}`); }
+    }
+
+    async function saveCaptionsEditor() {
+      const inputs = document.querySelectorAll("#captionsEditorList .cap-edit-inp");
+      if (!inputs || inputs.length === 0) { showToast("Load captions first."); return; }
+      const caps = Array.from(inputs).map(inp => ({
+        text: inp.value.trim(),
+        start: parseFloat(inp.getAttribute("data-start") || "0"),
+        end: parseFloat(inp.getAttribute("data-end") || "1")
+      })).filter(x => x.text);
+      try {
+        const res = await apiFetch("/api/captions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ captions: caps })
+        });
+        if (res.ok) showToast(`Saved ${caps.length} edited caption lines!`);
+      } catch (e) { showToast(`Error: ${e.message}`); }
+    }
+
+    async function applyBuiltinBgmTrack(trackId) {
+      showToast(`Loading ${trackId} track...`);
+      try {
+        const res = await apiFetch("/api/bgm-library/apply", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ track_id: trackId })
+        });
+        const data = await res.json();
+        if (res.ok && data.status === "success") {
+          showToast(`🎵 Royalty-free track ready: ${trackId} (bgm.mp3)`);
+          syncAllWorkspaceData();
+        } else {
+          showToast(data.error || "Track synthesis failed.");
+        }
+      } catch (e) { showToast(`Error: ${e.message}`); }
+    }
+
+    async function grabCoverThumbnail() {
+      showToast("Extracting sharpest cover frame...");
+      try {
+        const res = await apiFetch("/api/thumbnail/extract", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ video: ACTIVE_VIDEO || "final_video.mp4" })
+        });
+        const data = await res.json();
+        if (res.ok && data.status === "success") {
+          const box = document.getElementById("thumbPreviewBox");
+          const img = document.getElementById("imgThumbPreview");
+          const dl = document.getElementById("btnDownloadThumb");
+          if (img) img.src = data.url;
+          if (box) box.style.display = "block";
+          if (dl) {
+            dl.href = `${data.url}&download=1`;
+            dl.style.display = "inline-flex";
+          }
+          showToast(`🖼️ Best Cover grabbed at ${data.timestamp}s!`);
+        } else {
+          showToast(data.error || "Generate a video first to grab thumbnail.");
+        }
+      } catch (e) { showToast(`Error: ${e.message}`); }
+    }
+
+    // --- 9. Master Sync ---
     async function syncAllWorkspaceData() {
       const results = await Promise.all([
         loadWorkspaceFiles(),
         loadSavedLinks(),
         loadMetadata(),
-        loadExportHistory()
+        loadExportHistory(),
+        loadEditConfigToUI()
       ]);
       return results[3] || [];
     }

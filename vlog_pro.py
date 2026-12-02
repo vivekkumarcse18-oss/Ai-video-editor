@@ -3,7 +3,8 @@ from build_video import (
     crop_and_pro_fx, get_export_resolution_and_bitrate, download_clip_from_url,
     download_instagram_reel, analyze_music_beats, select_smart_highlights,
     render_cuts_with_ffmpeg, probe_video_duration,
-    detect_reference_text_style, apply_reference_text_style
+    detect_reference_text_style, apply_reference_text_style,
+    apply_timeline_overrides, mix_with_transition_sfx
 )
 from edit_config import load_edit_config
 
@@ -110,6 +111,7 @@ def run_vlog_pro():
         else:
             raise FileNotFoundError("Raw video folder mein apni clips (.mp4, .mov, .mkv) upload karein!")
 
+    raws, trims_dict = apply_timeline_overrides(BASE_DIR, raws)
     print(f"Found {len(raws)} clip(s): {[os.path.basename(r) for r in raws]}")
     print(f"[2/4] Detecting silence & smart highlights (noise: {silence_thresh}, min: 0.15s)...")
 
@@ -177,11 +179,12 @@ def run_vlog_pro():
                 target_len = cap_len
                 beat_src = None
         beat_durs = analyze_music_beats(beat_src, target_len, min_cut=min_c, max_cut=max_c, max_cuts=8)
-        cut_specs = select_smart_highlights(raws, beat_durs, cfg)
+        cut_specs = select_smart_highlights(raws, beat_durs, cfg, trims=trims_dict)
 
         tmp_aud_dir = tempfile.mkdtemp(prefix="vlogaud_")
         try:
             mixed_aud = os.path.join(tmp_aud_dir, "vlog_bgm.m4a")
+            sfx_aud = os.path.join(tmp_aud_dir, "vlog_sfx.m4a")
             if voiceover_path and os.path.exists(voiceover_path):
                 if has_bgm_file and bgm_enabled:
                     subprocess.run([
@@ -242,9 +245,12 @@ def run_vlog_pro():
             hl_cfg["captions_enabled"] = bool(cfg.get("captions_enabled", True) and subs)
             hl_cfg["hook_enabled"] = bool(cfg.get("hook_enabled", True) and hook_title)
             hl_cfg["transitions_enabled"] = bool(cfg.get("transitions_enabled", True))
+            final_aud = mixed_aud
+            if cfg.get("sfx_enabled", True) and len(cut_specs) > 1:
+                final_aud = mix_with_transition_sfx(mixed_aud, cut_specs, target_len, sfx_aud)
             render_cuts_with_ffmpeg(
                 cut_specs=cut_specs,
-                audio_path=mixed_aud,
+                audio_path=final_aud,
                 out_path=out_file,
                 total_dur=target_len,
                 target_w=target_w,

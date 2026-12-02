@@ -17,7 +17,8 @@ from build_video import (
     get_export_resolution_and_bitrate, render_cuts_with_ffmpeg,
     probe_video_duration, download_clip_from_url,
     download_instagram_reel, analyze_reference_reel_style,
-    apply_reference_text_style, analyze_music_beats, select_smart_highlights
+    apply_reference_text_style, analyze_music_beats, select_smart_highlights,
+    apply_timeline_overrides, mix_with_transition_sfx
 )
 import json
 from edit_config import load_edit_config
@@ -193,6 +194,8 @@ def build_insta_reel():
     if not raws:
         raise FileNotFoundError("Raw video clips missing. Kripya pehle apni video clip (.mp4) upload karein!")
 
+    raws, trims_dict = apply_timeline_overrides(BASE_DIR, raws)
+
     my_voices = sorted(glob.glob(os.path.join(AUDIO_DIR, "my_voice.*")))
     voiceover_path = ""
     if my_voices:
@@ -236,12 +239,13 @@ def build_insta_reel():
         min_c = 0.85 if pace == "fast" else (2.0 if pace == "slow" else max(0.85, cut_speed * 0.7))
         max_c = 1.65 if pace == "fast" else (3.5 if pace == "slow" else max(1.6, cut_speed * 1.3))
         beat_durs = analyze_music_beats(voiceover_path or music_path, total_dur, min_cut=min_c, max_cut=max_c, max_cuts=8)
-    cut_specs = select_smart_highlights(raws, beat_durs, cfg)
+    cut_specs = select_smart_highlights(raws, beat_durs, cfg, trims=trims_dict)
 
     tmp_aud_dir = tempfile.mkdtemp(prefix="instaaud_")
     out_path = os.path.join(EXPORT_DIR, "insta_reel.mp4")
     try:
         mixed_audio_path = os.path.join(tmp_aud_dir, "reel_audio.m4a")
+        sfx_audio_path = os.path.join(tmp_aud_dir, "reel_sfx.m4a")
         if voiceover_path and os.path.exists(voiceover_path):
             bgm_duck_vol = 0.0 if not cfg.get("bgm_enabled", True) else float(cfg.get("bgm_volume", 0.12))
             subprocess.run([
@@ -258,6 +262,9 @@ def build_insta_reel():
                 "-af", f"volume={aud_vol:.3f},dynaudnorm=f=150:g=15",
                 "-c:a", "aac", "-b:a", "192k", mixed_audio_path
             ], check=True)
+        final_aud = mixed_audio_path
+        if cfg.get("sfx_enabled", True) and len(cut_specs) > 1:
+            final_aud = mix_with_transition_sfx(mixed_audio_path, cut_specs, total_dur, sfx_audio_path)
 
         hook_title = ""
         meta_path = os.path.join(BASE_DIR, "metadata.json")
@@ -308,7 +315,7 @@ def build_insta_reel():
         print("⚡ Rendering Beat-Synced Instagram Reel with Pro Transitions & Highlight Cuts...")
         render_cuts_with_ffmpeg(
             cut_specs=cut_specs,
-            audio_path=mixed_audio_path,
+            audio_path=final_aud,
             out_path=out_path,
             total_dur=total_dur,
             target_w=target_w,
