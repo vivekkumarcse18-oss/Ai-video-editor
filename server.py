@@ -627,10 +627,41 @@ def upload_file(category):
         return jsonify({"status": "success", "filename": clean_filename, "path": "Raw video/" + clean_filename, "session_id": session_id})
 
     elif category == "voice":
-        ext = os.path.splitext(clean_filename)[1].lower() or ".mp3"
-        dest = os.path.join(paths["audio"], "my_voice" + ext)
-        uploaded.save(dest)
-        return jsonify({"status": "success", "filename": "my_voice" + ext, "path": "audio/" + os.path.basename(dest), "session_id": session_id})
+        for old_v in glob.glob(os.path.join(paths["audio"], "my_voice.*")):
+            try:
+                os.remove(old_v)
+            except Exception:
+                pass
+        for stale in ["voiceover.mp3", "subs.json"]:
+            sp = os.path.join(paths["audio"], stale)
+            if os.path.exists(sp):
+                try:
+                    os.remove(sp)
+                except Exception:
+                    pass
+
+        ext = os.path.splitext(clean_filename)[1].lower() or ".webm"
+        raw_dest = os.path.join(paths["audio"], "my_voice_raw" + ext)
+        mp3_dest = os.path.join(paths["audio"], "my_voice.mp3")
+        uploaded.save(raw_dest)
+
+        final_name = "my_voice.mp3"
+        conv = subprocess.run([
+            "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+            "-i", raw_dest, "-vn", "-ac", "2", "-ar", "44100",
+            "-c:a", "libmp3lame", "-b:a", "192k", mp3_dest
+        ], capture_output=True, timeout=30)
+        if conv.returncode == 0 and os.path.exists(mp3_dest) and os.path.getsize(mp3_dest) > 200:
+            try:
+                os.remove(raw_dest)
+            except Exception:
+                pass
+        else:
+            fallback_dest = os.path.join(paths["audio"], "my_voice" + ext)
+            shutil.move(raw_dest, fallback_dest)
+            final_name = os.path.basename(fallback_dest)
+
+        return jsonify({"status": "success", "filename": final_name, "path": "audio/" + final_name, "session_id": session_id})
 
     elif category == "bgm":
         dest = os.path.join(paths["audio"], "bgm.mp3")
@@ -1015,6 +1046,20 @@ def stream_video(filename):
     clean_name = os.path.basename(filename)
     file_path = os.path.join(paths["export"], clean_name)
     return send_file_partial(file_path)
+
+@app.route("/api/audio/<filename>", methods=["GET"])
+def stream_audio(filename):
+    session_id, ws_dir = get_session_info()
+    paths = get_workspace_paths(ws_dir)
+    clean_name = os.path.basename(filename)
+    file_path = os.path.join(paths["audio"], clean_name)
+    if os.path.exists(file_path) and os.path.isfile(file_path):
+        ext = os.path.splitext(clean_name)[1].lower()
+        mime_map = {".mp3": "audio/mpeg", ".wav": "audio/wav", ".m4a": "audio/mp4", ".ogg": "audio/ogg", ".webm": "audio/webm", ".aac": "audio/aac"}
+        resp = send_file(file_path, mimetype=mime_map.get(ext, "audio/mpeg"))
+        resp.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+        return resp
+    return jsonify({"error": "Audio file not found"}), 404
 
 @app.route("/api/download/<filename>", methods=["GET"])
 def download_export(filename):

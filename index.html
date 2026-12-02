@@ -626,6 +626,87 @@
       color: var(--text-dim);
     }
 
+    /* Live Mic Voice Recorder Card */
+    .voice-recorder-box {
+      background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 100%);
+      border: 1.5px solid #cbd5e1;
+      border-radius: var(--radius-md);
+      padding: 16px;
+      margin-bottom: 12px;
+    }
+
+    .voice-recorder-box.recording {
+      background: linear-gradient(135deg, #fff1f2 0%, #ffe4e6 100%);
+      border-color: #ef4444;
+      box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.12);
+    }
+
+    .voice-rec-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .rec-status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .rec-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: #94a3b8;
+    }
+
+    .voice-recorder-box.recording .rec-dot {
+      background: #ef4444;
+      animation: recPulse 1s infinite;
+    }
+
+    @keyframes recPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(1.25); }
+    }
+
+    .rec-timer {
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 700;
+      color: #dc2626;
+      background: #ffffff;
+      padding: 4px 10px;
+      border-radius: 6px;
+      border: 1px solid #fecaca;
+    }
+
+    .rec-meter-bar {
+      width: 100%;
+      height: 6px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 10px;
+      display: none;
+    }
+
+    .voice-recorder-box.recording .rec-meter-bar {
+      display: block;
+    }
+
+    .rec-meter-fill {
+      height: 100%;
+      width: 8%;
+      background: linear-gradient(90deg, #ef4444, #f97316);
+      transition: width 0.08s linear;
+    }
+
     /* ================= 6. STEP 3: ACTION & CLEAN STATUS CARDS ================= */
     .generate-action-card {
       background: var(--bg-surface);
@@ -1415,13 +1496,42 @@
 
           <div style="margin-top:16px; padding-top:16px; border-top:1px solid var(--border-color);">
             <div style="font-size:12.5px; font-weight:700; color:var(--text-main); margin-bottom:8px;">
-              🎙️ OR Upload Your Own Voiceover (Optional)
+              🎙️ Record Your Own Voiceover OR Upload Audio (Auto-Synced in Video)
             </div>
-            <div class="file-dropzone" style="padding:18px;"
+
+            <!-- Live Browser Mic Recorder -->
+            <div class="voice-recorder-box" id="voiceRecorderBox">
+              <div class="voice-rec-controls">
+                <div class="rec-status-pill">
+                  <span class="rec-dot"></span>
+                  <span id="txtRecStatus">Apni awaaz directly mic se record karein</span>
+                  <span class="rec-timer" id="txtRecTimer" style="display:none;">00:00</span>
+                </div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                  <button type="button" class="btn btn-mode-primary" id="btnStartVoiceRec" onclick="startVoiceRecording()">
+                    🎙️ Start Recording
+                  </button>
+                  <button type="button" class="btn btn-danger" id="btnStopVoiceRec" onclick="stopVoiceRecording()" style="display:none; font-weight:700;">
+                    ⏹ Stop &amp; Save Voice
+                  </button>
+                </div>
+              </div>
+              <div class="rec-meter-bar">
+                <div class="rec-meter-fill" id="recMeterFill"></div>
+              </div>
+              <div id="recPreviewWrap" style="display:none; margin-top:12px; padding-top:10px; border-top:1px dashed #cbd5e1;">
+                <div style="font-size:11.5px; font-weight:700; color:#059669; margin-bottom:6px;" id="txtRecSavedHint">
+                  ✅ Voice saved! Sun kar check karein — video generate karne par yahi voice use hogi:
+                </div>
+                <audio id="recPreviewAudio" controls style="width:100%; height:36px;"></audio>
+              </div>
+            </div>
+
+            <div class="file-dropzone" style="padding:16px;"
               onclick="document.getElementById('fileInputVoice').click()">
-              <div style="font-size:12.5px; font-weight:600;">Drop your recorded voice audio (.mp3, .wav)</div>
-              <div class="dropzone-sub">Whisper will automatically generate word-level synced captions!</div>
-              <input type="file" id="fileInputVoice" accept="audio/*,.mp3,.wav,.m4a" style="display:none;"
+              <div style="font-size:12.5px; font-weight:600;">📁 Or Upload Recorded Voice File (.mp3, .wav, .m4a, .webm)</div>
+              <div class="dropzone-sub">Whisper automatically creates word-synced captions from your voice!</div>
+              <input type="file" id="fileInputVoice" accept="audio/*,.mp3,.wav,.m4a,.webm,.ogg" style="display:none;"
                 onchange="uploadSelectedFiles(this.files, 'voice')">
             </div>
             <div id="fileListVoice"></div>
@@ -1875,6 +1985,128 @@
       syncAllWorkspaceData();
     }
 
+    // Live Mic Voice Recording (Chrome, Edge, Safari, Android/iOS)
+    let MEDIA_RECORDER = null;
+    let REC_CHUNKS = [];
+    let REC_STREAM = null;
+    let REC_TIMER_ID = null;
+    let REC_START_MS = 0;
+    let REC_AUDIO_CTX = null;
+    let REC_RAF_ID = null;
+
+    function _formatRecTime(sec) {
+      const m = String(Math.floor(sec / 60)).padStart(2, "0");
+      const s = String(sec % 60).padStart(2, "0");
+      return `${m}:${s}`;
+    }
+
+    async function startVoiceRecording() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showToast("Mic recording requires HTTPS/localhost browser access. Please upload audio file below.");
+        return;
+      }
+      try {
+        REC_STREAM = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const mimeTypes = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"];
+        const chosenMime = mimeTypes.find(m => window.MediaRecorder && MediaRecorder.isTypeSupported(m)) || "";
+        MEDIA_RECORDER = chosenMime ? new MediaRecorder(REC_STREAM, { mimeType: chosenMime }) : new MediaRecorder(REC_STREAM);
+        REC_CHUNKS = [];
+
+        MEDIA_RECORDER.ondataavailable = (e) => {
+          if (e.data && e.data.size > 0) REC_CHUNKS.push(e.data);
+        };
+
+        MEDIA_RECORDER.onstop = async () => {
+          const mime = (MEDIA_RECORDER && MEDIA_RECORDER.mimeType) || "audio/webm";
+          const ext = mime.includes("mp4") ? "m4a" : (mime.includes("ogg") ? "ogg" : "webm");
+          const blob = new Blob(REC_CHUNKS, { type: mime });
+
+          // Clean up mic stream and meter
+          if (REC_RAF_ID) cancelAnimationFrame(REC_RAF_ID);
+          if (REC_AUDIO_CTX) { try { REC_AUDIO_CTX.close(); } catch (e) {} REC_AUDIO_CTX = null; }
+          if (REC_STREAM) { REC_STREAM.getTracks().forEach(t => t.stop()); REC_STREAM = null; }
+
+          const previewUrl = URL.createObjectURL(blob);
+          const audioEl = document.getElementById("recPreviewAudio");
+          const wrapEl = document.getElementById("recPreviewWrap");
+          const hintEl = document.getElementById("txtRecSavedHint");
+          if (audioEl) audioEl.src = previewUrl;
+          if (wrapEl) wrapEl.style.display = "block";
+          if (hintEl) hintEl.innerText = "⏳ Saving your recorded voiceover...";
+
+          // Auto-upload recorded voice so it is immediately ready in the video
+          const fd = new FormData();
+          fd.append("file", blob, `recorded_voice.${ext}`);
+          try {
+            const res = await apiFetch("/api/upload/voice", { method: "POST", body: fd });
+            const data = await res.json();
+            if (res.ok) {
+              if (hintEl) hintEl.innerText = `✅ Voice saved (${data.filename})! Sun kar check karein — video me yahi voice use hogi:`;
+              showToast(`🎙️ Recorded voice saved as ${data.filename}!`);
+              syncAllWorkspaceData();
+            } else {
+              if (hintEl) hintEl.innerText = `⚠️ Voice save failed: ${data.error || "Unknown error"}`;
+              showToast(`Voice save failed: ${data.error}`);
+            }
+          } catch (err) {
+            if (hintEl) hintEl.innerText = `⚠️ Upload error: ${err.message}`;
+            showToast(`Upload error: ${err.message}`);
+          }
+        };
+
+        MEDIA_RECORDER.start(250);
+        REC_START_MS = Date.now();
+        document.getElementById("voiceRecorderBox").classList.add("recording");
+        document.getElementById("btnStartVoiceRec").style.display = "none";
+        document.getElementById("btnStopVoiceRec").style.display = "inline-flex";
+        document.getElementById("txtRecStatus").innerText = "Recording live voice...";
+        const timerEl = document.getElementById("txtRecTimer");
+        timerEl.style.display = "inline-block";
+        timerEl.innerText = "00:00";
+
+        if (REC_TIMER_ID) clearInterval(REC_TIMER_ID);
+        REC_TIMER_ID = setInterval(() => {
+          const sec = Math.floor((Date.now() - REC_START_MS) / 1000);
+          timerEl.innerText = _formatRecTime(sec);
+        }, 500);
+
+        // Live audio level meter
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          REC_AUDIO_CTX = new AudioCtx();
+          const src = REC_AUDIO_CTX.createMediaStreamSource(REC_STREAM);
+          const analyser = REC_AUDIO_CTX.createAnalyser();
+          analyser.fftSize = 64;
+          src.connect(analyser);
+          const buf = new Uint8Array(analyser.frequencyBinCount);
+          const fillEl = document.getElementById("recMeterFill");
+          const tickMeter = () => {
+            if (!MEDIA_RECORDER || MEDIA_RECORDER.state !== "recording") return;
+            analyser.getByteFrequencyData(buf);
+            const avg = buf.reduce((a, b) => a + b, 0) / Math.max(1, buf.length);
+            if (fillEl) fillEl.style.width = `${Math.min(100, Math.max(8, Math.round(avg * 1.4)))}%`;
+            REC_RAF_ID = requestAnimationFrame(tickMeter);
+          };
+          tickMeter();
+        } catch (e) {}
+      } catch (err) {
+        showToast(`Mic access denied or unavailable: ${err.message}`);
+      }
+    }
+
+    function stopVoiceRecording() {
+      if (REC_TIMER_ID) { clearInterval(REC_TIMER_ID); REC_TIMER_ID = null; }
+      document.getElementById("voiceRecorderBox").classList.remove("recording");
+      document.getElementById("btnStartVoiceRec").style.display = "inline-flex";
+      document.getElementById("btnStartVoiceRec").innerText = "🎙️ Re-record Voice";
+      document.getElementById("btnStopVoiceRec").style.display = "none";
+      document.getElementById("txtRecStatus").innerText = "Recording complete — ready for video!";
+      document.getElementById("txtRecTimer").style.display = "none";
+      if (MEDIA_RECORDER && MEDIA_RECORDER.state !== "inactive") {
+        MEDIA_RECORDER.stop();
+      }
+    }
+
     // Save Links
     async function saveYouTubeLinks() {
       const links = document.getElementById("inputYtLinks").value.trim();
@@ -2059,23 +2291,28 @@
         bgmContainer.innerHTML = "";
 
         const audioFiles = (data.audio || []).filter(a =>
-          /\.(mp3|wav|m4a|aac|ogg)$/i.test(a.name) &&
+          /\.(mp3|wav|m4a|aac|ogg|webm)$/i.test(a.name) &&
           !["raw_ai.mp3", "voiceover.mp3", "rhythm_beat.mp3"].includes(a.name.toLowerCase())
         );
         audioFiles.forEach(a => {
+          const isBgm = a.name.toLowerCase().includes("bgm");
           const row = document.createElement("div");
           row.className = "file-item-row";
+          row.style.flexWrap = "wrap";
+          row.style.gap = "8px";
+          const audioUrl = `/api/audio/${encodeURIComponent(a.name)}?session_id=${encodeURIComponent(CURRENT_SESSION)}&t=${Date.now()}`;
           row.innerHTML = `
             <div class="file-name-col" title="${a.name}">
-              <span class="file-badge" style="background:#e0f2fe; color:#0369a1;">AUDIO</span>
+              <span class="file-badge" style="background:${isBgm ? "#ede9fe" : "#dcfce7"}; color:${isBgm ? "#6d28d9" : "#15803d"};">${isBgm ? "MUSIC" : "VOICE"}</span>
               <strong>${a.name}</strong>
             </div>
-            <div class="file-actions-col">
+            <div class="file-actions-col" style="display:flex; align-items:center; gap:8px;">
+              <audio controls preload="none" src="${audioUrl}" style="height:30px; max-width:170px;"></audio>
               <span class="file-size-txt">${a.size_mb} MB</span>
               <button class="btn-file-del" title="Delete file" onclick="deleteMediaFile('audio', '${a.name}')">✕</button>
             </div>
           `;
-          if (a.name.toLowerCase().includes("bgm")) {
+          if (isBgm) {
             bgmContainer.appendChild(row);
           } else {
             voiceContainer.appendChild(row);

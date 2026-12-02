@@ -150,28 +150,50 @@ def run_vlog_pro():
     out_file = os.path.join(EXPORT_DIR, "pro_self_video.mp4")
     alt_file = os.path.join(EXPORT_DIR, "final_reel.mp4")
 
-    # If user uploaded long continuous/non-paused raw footage (e.g. scenic/action/gameplay + music),
-    # automatically engage Smart Highlight + Beat-Sync + xfade Transitions Reel Editor instead of returning unedited footage!
-    if (not any_multicut_speech and total_uncut_dur > 12.0) or (not any_multicut_speech and has_bgm_file and total_uncut_dur > 6.0):
-        print("🎯 Continuous raw footage detected -> activating Pro Highlight Reel & Transition Editor...")
+    my_voices = sorted(glob.glob(os.path.join(AUDIO_DIR, "my_voice.*")))
+    has_my_voice = bool(my_voices)
+
+    # If user uploaded long continuous/non-paused raw footage OR recorded a custom voiceover on top of clips,
+    # automatically engage Pro Highlight Reel + Beat-Sync + xfade Transitions Editor!
+    if has_my_voice or (not any_multicut_speech and total_uncut_dur > 12.0) or (not any_multicut_speech and has_bgm_file and total_uncut_dur > 6.0):
+        print("🎯 Activating Pro Highlight Reel & Voice/Beat Transition Editor...")
         pace = cfg.get("cut_pace", "normal")
         min_c = 0.9 if pace == "fast" else (2.0 if pace == "slow" else 1.15)
         max_c = 1.7 if pace == "fast" else (3.6 if pace == "slow" else 2.3)
-        cap_len = min(20.0, max(10.0, total_uncut_dur * 0.65)) if total_uncut_dur > 16.0 else max(5.0, total_uncut_dur * 0.85)
-        if has_bgm_file:
-            aud_dur = probe_video_duration(bgm_path)
-            target_len = min(cap_len, aud_dur) if aud_dur >= 4.0 else cap_len
-            beat_src = bgm_path
+        voiceover_path = ""
+        if has_my_voice:
+            from audio_master import master_voice
+            voiceover_path = os.path.join(AUDIO_DIR, "voiceover.mp3")
+            master_voice(my_voices[0], voiceover_path)
+            target_len = min(30.0, max(2.5, probe_video_duration(voiceover_path)))
+            beat_src = voiceover_path
         else:
-            target_len = cap_len
-            beat_src = None
+            cap_len = min(20.0, max(10.0, total_uncut_dur * 0.65)) if total_uncut_dur > 16.0 else max(5.0, total_uncut_dur * 0.85)
+            if has_bgm_file:
+                aud_dur = probe_video_duration(bgm_path)
+                target_len = min(cap_len, aud_dur) if aud_dur >= 4.0 else cap_len
+                beat_src = bgm_path
+            else:
+                target_len = cap_len
+                beat_src = None
         beat_durs = analyze_music_beats(beat_src, target_len, min_cut=min_c, max_cut=max_c, max_cuts=8)
         cut_specs = select_smart_highlights(raws, beat_durs, cfg)
 
         tmp_aud_dir = tempfile.mkdtemp(prefix="vlogaud_")
         try:
             mixed_aud = os.path.join(tmp_aud_dir, "vlog_bgm.m4a")
-            if has_bgm_file and bgm_enabled:
+            if voiceover_path and os.path.exists(voiceover_path):
+                if has_bgm_file and bgm_enabled:
+                    subprocess.run([
+                        "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                        "-i", voiceover_path, "-stream_loop", "-1", "-i", bgm_path,
+                        "-filter_complex", f"[1:a]volume={bgm_vol:.3f}[b];[0:a][b]amix=inputs=2:duration=first:dropout_transition=1[outa]",
+                        "-map", "[outa]", "-t", f"{target_len:.3f}",
+                        "-c:a", "aac", "-b:a", "192k", mixed_aud
+                    ], check=True)
+                else:
+                    shutil.copy2(voiceover_path, mixed_aud)
+            elif has_bgm_file and bgm_enabled:
                 vol_val = min(1.5, max(0.5, bgm_vol / 0.12 * 0.90))
                 subprocess.run([
                     "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
@@ -207,7 +229,17 @@ def run_vlog_pro():
                 ref_txt = detect_reference_text_style(ref_vid_cand)
                 if ref_txt.get("has_text"):
                     hl_cfg = apply_reference_text_style(hl_cfg, ref_txt)
-            hl_cfg["captions_enabled"] = False
+
+            subs = []
+            subs_path = os.path.join(AUDIO_DIR, "subs.json")
+            if voiceover_path and os.path.exists(voiceover_path):
+                try:
+                    from auto_pilot import transcribe_my_voice
+                    transcribe_my_voice(voiceover_path, subs_path)
+                    subs = json.load(open(subs_path, "r", encoding="utf-8"))
+                except Exception:
+                    subs = []
+            hl_cfg["captions_enabled"] = bool(cfg.get("captions_enabled", True) and subs)
             hl_cfg["hook_enabled"] = bool(cfg.get("hook_enabled", True) and hook_title)
             hl_cfg["transitions_enabled"] = bool(cfg.get("transitions_enabled", True))
             render_cuts_with_ffmpeg(
@@ -219,6 +251,7 @@ def run_vlog_pro():
                 target_h=target_h,
                 bitrate=bitrate,
                 cfg=hl_cfg,
+                subs=subs,
                 hook_title=hook_title
             )
         finally:

@@ -742,6 +742,79 @@ def test_font_extraction_and_fetch_endpoints(session_id):
         shutil.rmtree(temp_dir, ignore_errors=True)
 
 
+def test_voice_recorder_and_multi_engine(session_id):
+    print("\n--- Testing Browser Voice Recording Upload, Normalization & Playback ---")
+    import insta_reel
+    headers = {"X-Session-ID": session_id}
+    temp_dir = tempfile.mkdtemp(prefix="test_voice_rec_")
+    try:
+        # 1. Create synthetic browser .webm recording (FFmpeg opus/webm) and upload to /api/upload/voice
+        rec_webm = os.path.join(temp_dir, "recorded_voice.webm")
+        subprocess.run([
+            "ffmpeg", "-y", "-f", "lavfi", "-i", "sine=frequency=260:duration=2",
+            "-c:a", "libopus", rec_webm
+        ], capture_output=True, check=True)
+
+        with open(rec_webm, "rb") as vf:
+            r_up = client.post(
+                "/api/upload/voice",
+                headers=headers,
+                data={"file": (vf, "recorded_voice.webm")},
+                content_type="multipart/form-data"
+            )
+        assert r_up.status_code == 200, f"Voice recording upload failed: {r_up.data}"
+        up_json = r_up.get_json()
+        assert up_json["filename"] == "my_voice.mp3", f"Expected normalized my_voice.mp3, got {up_json}"
+
+        # 2. Verify /api/audio/my_voice.mp3 streams cleanly for preview playback
+        r_aud = client.get("/api/audio/my_voice.mp3", headers=headers)
+        assert r_aud.status_code == 200 and len(r_aud.data) > 500
+        assert "audio" in (r_aud.headers.get("Content-Type") or "")
+        print("  Browser .webm -> my_voice.mp3 normalization & /api/audio playback: SUCCESS")
+
+        # 3. Verify UI has live mic recording controls
+        html = open("index.html", "r", encoding="utf-8").read()
+        for tok in ["voiceRecorderBox", "startVoiceRecording", "stopVoiceRecording", "recPreviewAudio"]:
+            assert tok in html, f"Missing voice recorder UI element: {tok}"
+
+        # 4. Verify recorded voice works in insta_reel engine cleanly
+        raw_dir = os.path.join(temp_dir, "Raw video")
+        ref_dir = os.path.join(temp_dir, "References")
+        aud_dir = os.path.join(temp_dir, "audio")
+        exp_dir = os.path.join(temp_dir, "Export")
+        for d in [raw_dir, ref_dir, aud_dir, exp_dir]:
+            os.makedirs(d, exist_ok=True)
+        clip = os.path.join(raw_dir, "clip.mp4")
+        subprocess.run([
+            "ffmpeg", "-y", "-f", "lavfi", "-i", "testsrc=duration=5:size=480x854:rate=24",
+            "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", clip
+        ], capture_output=True, check=True)
+        shutil.copy2(os.path.join(WORKSPACES_ROOT, session_id, "audio", "my_voice.mp3"), os.path.join(aud_dir, "my_voice.mp3"))
+
+        old_env = os.environ.get("WORKSPACE_DIR")
+        old_q = os.environ.get("EXPORT_QUALITY")
+        old_ir = (insta_reel.BASE_DIR, insta_reel.RAW_DIR, insta_reel.REF_DIR, insta_reel.AUDIO_DIR, insta_reel.EXPORT_DIR)
+        try:
+            os.environ["WORKSPACE_DIR"] = temp_dir
+            os.environ["EXPORT_QUALITY"] = "720p"
+            insta_reel.BASE_DIR, insta_reel.RAW_DIR, insta_reel.REF_DIR, insta_reel.AUDIO_DIR, insta_reel.EXPORT_DIR = (
+                temp_dir, raw_dir, ref_dir, aud_dir, exp_dir
+            )
+            insta_reel.build_insta_reel()
+            out_r = os.path.join(exp_dir, "insta_reel.mp4")
+            assert os.path.exists(out_r) and vlog_pro.has_audio_stream(out_r)
+            print("  Recorded voice mixed cleanly into Instagram Reel output: SUCCESS")
+        finally:
+            insta_reel.BASE_DIR, insta_reel.RAW_DIR, insta_reel.REF_DIR, insta_reel.AUDIO_DIR, insta_reel.EXPORT_DIR = old_ir
+            if old_env is None: os.environ.pop("WORKSPACE_DIR", None)
+            else: os.environ["WORKSPACE_DIR"] = old_env
+            if old_q is None: os.environ.pop("EXPORT_QUALITY", None)
+            else: os.environ["EXPORT_QUALITY"] = old_q
+        print("✅ Browser Voice Recording & Multi-Engine Integration verified!")
+    finally:
+        shutil.rmtree(temp_dir, ignore_errors=True)
+
+
 if __name__ == "__main__":
     test_session = "suite_test_session"
     try:
@@ -761,6 +834,7 @@ if __name__ == "__main__":
         test_smart_highlights_and_transitions()
         test_instagram_reference_style_and_song()
         test_font_extraction_and_fetch_endpoints(test_session)
+        test_voice_recorder_and_multi_engine(test_session)
         test_exports_preview_and_download(test_session)
         test_index_js_syntax()
         print("\n" + "="*60)

@@ -193,17 +193,27 @@ def build_insta_reel():
     if not raws:
         raise FileNotFoundError("Raw video clips missing. Kripya pehle apni video clip (.mp4) upload karein!")
 
-    total_raw_dur = sum(probe_video_duration(r) for r in raws)
-    cap_len = min(20.0, max(10.0, total_raw_dur * 0.65)) if total_raw_dur > 16.0 else max(4.0, total_raw_dur * 0.85)
-    is_synth_fallback = os.path.basename(music_path) == "rhythm_beat.mp3"
-    if ref_vid:
-        target_len = min(ref_dur, cap_len)
-    elif is_synth_fallback:
-        target_len = min(12.0, cap_len)
+    my_voices = sorted(glob.glob(os.path.join(AUDIO_DIR, "my_voice.*")))
+    voiceover_path = ""
+    if my_voices:
+        from audio_master import master_voice
+        voiceover_path = os.path.join(AUDIO_DIR, "voiceover.mp3")
+        print("🎙️ Recorded/Uploaded Voiceover found! Mastering voice & syncing with Reel...")
+        master_voice(my_voices[0], voiceover_path)
+        voice_dur = max(2.5, probe_video_duration(voiceover_path))
+        total_dur = min(30.0, voice_dur)
     else:
-        target_len = cap_len
+        total_raw_dur = sum(probe_video_duration(r) for r in raws)
+        cap_len = min(20.0, max(10.0, total_raw_dur * 0.65)) if total_raw_dur > 16.0 else max(4.0, total_raw_dur * 0.85)
+        is_synth_fallback = os.path.basename(music_path) == "rhythm_beat.mp3"
+        if ref_vid:
+            target_len = min(ref_dur, cap_len)
+        elif is_synth_fallback:
+            target_len = min(12.0, cap_len)
+        else:
+            target_len = cap_len
 
-    total_dur = min(music_dur, target_len) if music_dur >= 3.0 else target_len
+        total_dur = min(music_dur, target_len) if music_dur >= 3.0 else target_len
     if not cfg.get("bgm_enabled", True):
         aud_vol = 0.0
     else:
@@ -225,19 +235,29 @@ def build_insta_reel():
     else:
         min_c = 0.85 if pace == "fast" else (2.0 if pace == "slow" else max(0.85, cut_speed * 0.7))
         max_c = 1.65 if pace == "fast" else (3.5 if pace == "slow" else max(1.6, cut_speed * 1.3))
-        beat_durs = analyze_music_beats(music_path, total_dur, min_cut=min_c, max_cut=max_c, max_cuts=8)
+        beat_durs = analyze_music_beats(voiceover_path or music_path, total_dur, min_cut=min_c, max_cut=max_c, max_cuts=8)
     cut_specs = select_smart_highlights(raws, beat_durs, cfg)
 
     tmp_aud_dir = tempfile.mkdtemp(prefix="instaaud_")
     out_path = os.path.join(EXPORT_DIR, "insta_reel.mp4")
     try:
         mixed_audio_path = os.path.join(tmp_aud_dir, "reel_audio.m4a")
-        subprocess.run([
-            "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
-            "-i", music_path, "-t", f"{total_dur:.3f}",
-            "-af", f"volume={aud_vol:.3f},dynaudnorm=f=150:g=15",
-            "-c:a", "aac", "-b:a", "192k", mixed_audio_path
-        ], check=True)
+        if voiceover_path and os.path.exists(voiceover_path):
+            bgm_duck_vol = 0.0 if not cfg.get("bgm_enabled", True) else float(cfg.get("bgm_volume", 0.12))
+            subprocess.run([
+                "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                "-i", voiceover_path, "-stream_loop", "-1", "-i", music_path,
+                "-filter_complex", f"[1:a]volume={bgm_duck_vol:.3f}[b];[0:a][b]amix=inputs=2:duration=first:dropout_transition=1[outa]",
+                "-map", "[outa]", "-t", f"{total_dur:.3f}",
+                "-c:a", "aac", "-b:a", "192k", mixed_audio_path
+            ], check=True)
+        else:
+            subprocess.run([
+                "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                "-i", music_path, "-t", f"{total_dur:.3f}",
+                "-af", f"volume={aud_vol:.3f},dynaudnorm=f=150:g=15",
+                "-c:a", "aac", "-b:a", "192k", mixed_audio_path
+            ], check=True)
 
         hook_title = ""
         meta_path = os.path.join(BASE_DIR, "metadata.json")
@@ -261,6 +281,12 @@ def build_insta_reel():
 
         subs = []
         subs_path = os.path.join(AUDIO_DIR, "subs.json")
+        if voiceover_path and os.path.exists(voiceover_path):
+            try:
+                from auto_pilot import transcribe_my_voice
+                transcribe_my_voice(voiceover_path, subs_path)
+            except Exception:
+                pass
         if os.path.exists(subs_path):
             try:
                 subs = json.load(open(subs_path, "r", encoding="utf-8"))
