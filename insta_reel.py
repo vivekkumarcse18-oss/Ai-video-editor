@@ -13,7 +13,12 @@ except (ImportError, ModuleNotFoundError):
         from moviepy.video.io.VideoFileClip import VideoFileClip
         from moviepy.audio.io.AudioFileClip import AudioFileClip
 
-from build_video import get_export_resolution_and_bitrate, render_cuts_with_ffmpeg, probe_video_duration, download_clip_from_url
+from build_video import (
+    get_export_resolution_and_bitrate, render_cuts_with_ffmpeg,
+    probe_video_duration, download_clip_from_url,
+    analyze_music_beats, select_smart_highlights
+)
+import json
 from edit_config import load_edit_config
 
 import sys
@@ -157,14 +162,17 @@ def build_insta_reel():
     if not raws:
         raise FileNotFoundError("Raw video clips missing. Kripya pehle apni video clip (.mp4) upload karein!")
 
+    total_raw_dur = sum(probe_video_duration(r) for r in raws)
+    cap_len = min(20.0, max(10.0, total_raw_dur * 0.65)) if total_raw_dur > 16.0 else max(4.0, total_raw_dur * 0.85)
     is_synth_fallback = os.path.basename(music_path) == "rhythm_beat.mp3"
-    if not ref_vid and is_synth_fallback:
-        total_raw_dur = sum(probe_video_duration(r) for r in raws)
-        target_len = min(12.0, max(4.0, total_raw_dur))
+    if ref_vid:
+        target_len = min(ref_dur, cap_len)
+    elif is_synth_fallback:
+        target_len = min(12.0, cap_len)
     else:
-        target_len = ref_dur if ref_vid else 20.0
+        target_len = cap_len
 
-    total_dur = min(music_dur, target_len)
+    total_dur = min(music_dur, target_len) if music_dur >= 3.0 else target_len
     if not cfg.get("bgm_enabled", True):
         aud_vol = 0.0
     else:
@@ -174,20 +182,11 @@ def build_insta_reel():
     grade_mode = cfg.get("color_grade", "cinematic")
     zoom_punch = cfg.get("zoom_punch", True)
 
-    print(f"3. Auto-editing {len(raws)} clips matching reference pacing ({cut_speed}s cuts) at {target_w}x{target_h}...")
-    cut_specs = []
-    if len(raws) == 1:
-        src_dur = probe_video_duration(raws[0])
-        num_cuts = min(8, max(3, int(total_dur // cut_speed)))
-        per_dur = total_dur / num_cuts
-        max_start = max(0.0, src_dur - min(per_dur, src_dur * 0.8))
-        starts = np.linspace(0.0, max_start, num_cuts)
-        for st in starts:
-            cut_specs.append((raws[0], float(st) if src_dur > per_dur + 0.2 else 0.0, per_dur))
-    else:
-        per_dur = total_dur / len(raws)
-        for vp in raws:
-            cut_specs.append((vp, 0.0, per_dur))
+    print(f"3. Smart Beat-Sync Highlight Editor: extracting top moments at {target_w}x{target_h}...")
+    min_c = 0.85 if pace == "fast" else (2.0 if pace == "slow" else 1.1)
+    max_c = 1.65 if pace == "fast" else (3.5 if pace == "slow" else 2.2)
+    beat_durs = analyze_music_beats(music_path, total_dur, min_cut=min_c, max_cut=max_c, max_cuts=8)
+    cut_specs = select_smart_highlights(raws, beat_durs, cfg)
 
     tmp_aud_dir = tempfile.mkdtemp(prefix="instaaud_")
     out_path = os.path.join(EXPORT_DIR, "insta_reel.mp4")
@@ -196,17 +195,26 @@ def build_insta_reel():
         subprocess.run([
             "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
             "-i", music_path, "-t", f"{total_dur:.3f}",
-            "-af", f"volume={aud_vol:.3f}",
+            "-af", f"volume={aud_vol:.3f},dynaudnorm=f=150:g=15",
             "-c:a", "aac", "-b:a", "192k", mixed_audio_path
         ], check=True)
 
-        # Pass a copy of cfg tailored for clean reel rendering (captions/banner off unless user enabled)
+        hook_title = ""
+        meta_path = os.path.join(BASE_DIR, "metadata.json")
+        if os.path.exists(meta_path):
+            try:
+                hook_title = (json.load(open(meta_path, "r", encoding="utf-8")).get("title") or "").strip()
+            except Exception:
+                hook_title = ""
+
+        # Enable transitions & visual FX; show hook banner if user set a title
         reel_cfg = dict(cfg)
         reel_cfg["captions_enabled"] = False
-        reel_cfg["hook_enabled"] = False
-        reel_cfg["progress_bar_enabled"] = False
+        reel_cfg["hook_enabled"] = bool(cfg.get("hook_enabled", True) and hook_title)
+        reel_cfg["progress_bar_enabled"] = bool(cfg.get("progress_bar_enabled", True))
+        reel_cfg["transitions_enabled"] = bool(cfg.get("transitions_enabled", True))
 
-        print("⚡ Rendering Instagram Reel with high-speed native FFmpeg pipeline...")
+        print("⚡ Rendering Beat-Synced Instagram Reel with Pro Transitions & Highlight Cuts...")
         render_cuts_with_ffmpeg(
             cut_specs=cut_specs,
             audio_path=mixed_audio_path,
@@ -215,7 +223,8 @@ def build_insta_reel():
             target_w=target_w,
             target_h=target_h,
             bitrate=bitrate,
-            cfg=reel_cfg
+            cfg=reel_cfg,
+            hook_title=hook_title
         )
     finally:
         shutil.rmtree(tmp_aud_dir, ignore_errors=True)

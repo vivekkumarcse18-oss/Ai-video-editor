@@ -1,5 +1,8 @@
-import os, sys, glob, re, subprocess, shutil
-from build_video import crop_and_pro_fx, get_export_resolution_and_bitrate, download_clip_from_url
+import os, sys, glob, re, subprocess, shutil, tempfile, json
+from build_video import (
+    crop_and_pro_fx, get_export_resolution_and_bitrate, download_clip_from_url,
+    analyze_music_beats, select_smart_highlights, render_cuts_with_ffmpeg, probe_video_duration
+)
 from edit_config import load_edit_config
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -106,18 +109,132 @@ def run_vlog_pro():
             raise FileNotFoundError("Raw video folder mein apni clips (.mp4, .mov, .mkv) upload karein!")
 
     print(f"Found {len(raws)} clip(s): {[os.path.basename(r) for r in raws]}")
-    print(f"[2/4] Detecting silence & cutting dead air (noise: {silence_thresh}, min: 0.15s)...")
+    print(f"[2/4] Detecting silence & smart highlights (noise: {silence_thresh}, min: 0.15s)...")
+
+    bgm_path = os.path.join(AUDIO_DIR, "bgm.mp3")
+    if not os.path.exists(bgm_path):
+        for af in sorted(glob.glob(os.path.join(AUDIO_DIR, "*.*"))):
+            if af.lower().endswith((".mp3", ".wav", ".m4a", ".aac")) and not os.path.basename(af).startswith("voiceover"):
+                bgm_path = af
+                break
+    has_bgm_file = os.path.exists(bgm_path)
+
+    clip_scan = []
+    any_multicut_speech = False
+    total_uncut_dur = 0.0
+    for clip_path in raws:
+        clip_has_audio = has_audio_stream(clip_path)
+        segs = parse_silence_segments(clip_path, noise_threshold=silence_thresh) if clip_has_audio else [(0.0, probe_video_duration(clip_path))]
+        if len(segs) >= 2:
+            any_multicut_speech = True
+        total_uncut_dur += sum(max(0.0, e - s) for s, e in segs)
+        clip_scan.append((clip_path, clip_has_audio, segs))
+
+    out_file = os.path.join(EXPORT_DIR, "pro_self_video.mp4")
+    alt_file = os.path.join(EXPORT_DIR, "final_reel.mp4")
+
+    # If user uploaded long continuous/non-paused raw footage (e.g. scenic/action/gameplay + music),
+    # automatically engage Smart Highlight + Beat-Sync + xfade Transitions Reel Editor instead of returning unedited footage!
+    if (not any_multicut_speech and total_uncut_dur > 12.0) or (not any_multicut_speech and has_bgm_file and total_uncut_dur > 6.0):
+        print("🎯 Continuous raw footage detected -> activating Pro Highlight Reel & Transition Editor...")
+        pace = cfg.get("cut_pace", "normal")
+        min_c = 0.9 if pace == "fast" else (2.0 if pace == "slow" else 1.15)
+        max_c = 1.7 if pace == "fast" else (3.6 if pace == "slow" else 2.3)
+        cap_len = min(20.0, max(10.0, total_uncut_dur * 0.65)) if total_uncut_dur > 16.0 else max(5.0, total_uncut_dur * 0.85)
+        if has_bgm_file:
+            aud_dur = probe_video_duration(bgm_path)
+            target_len = min(cap_len, aud_dur) if aud_dur >= 4.0 else cap_len
+            beat_src = bgm_path
+        else:
+            target_len = cap_len
+            beat_src = None
+        beat_durs = analyze_music_beats(beat_src, target_len, min_cut=min_c, max_cut=max_c, max_cuts=8)
+        cut_specs = select_smart_highlights(raws, beat_durs, cfg)
+
+        tmp_aud_dir = tempfile.mkdtemp(prefix="vlogaud_")
+        try:
+            mixed_aud = os.path.join(tmp_aud_dir, "vlog_bgm.m4a")
+            if has_bgm_file and bgm_enabled:
+                vol_val = min(1.5, max(0.5, bgm_vol / 0.12 * 0.90))
+                subprocess.run([
+                    "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                    "-stream_loop", "-1", "-i", bgm_path, "-t", f"{target_len:.3f}",
+                    "-af", f"volume={vol_val:.3f},dynaudnorm=f=150:g=15",
+                    "-c:a", "aac", "-b:a", "192k", mixed_aud
+                ], check=True)
+            elif clip_scan[0][1]:
+                subprocess.run([
+                    "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                    "-i", raws[0], "-t", f"{target_len:.3f}", "-vn",
+                    "-af", "dynaudnorm=f=150:g=15",
+                    "-c:a", "aac", "-b:a", "192k", mixed_aud
+                ], check=True)
+            else:
+                subprocess.run([
+                    "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                    "-f", "lavfi", "-i", f"anullsrc=channel_layout=stereo:sample_rate=44100:d={target_len:.3f}",
+                    "-c:a", "aac", "-b:a", "128k", mixed_aud
+                ], check=True)
+
+            hook_title = ""
+            meta_path = os.path.join(BASE_DIR, "metadata.json")
+            if os.path.exists(meta_path):
+                try:
+                    hook_title = (json.load(open(meta_path, "r", encoding="utf-8")).get("title") or "").strip()
+                except Exception:
+                    hook_title = ""
+
+            hl_cfg = dict(cfg)
+            hl_cfg["captions_enabled"] = False
+            hl_cfg["hook_enabled"] = bool(cfg.get("hook_enabled", True) and hook_title)
+            hl_cfg["transitions_enabled"] = bool(cfg.get("transitions_enabled", True))
+            render_cuts_with_ffmpeg(
+                cut_specs=cut_specs,
+                audio_path=mixed_aud,
+                out_path=out_file,
+                total_dur=target_len,
+                target_w=target_w,
+                target_h=target_h,
+                bitrate=bitrate,
+                cfg=hl_cfg,
+                hook_title=hook_title
+            )
+        finally:
+            shutil.rmtree(tmp_aud_dir, ignore_errors=True)
+
+        if os.path.exists(out_file):
+            try:
+                shutil.copy2(out_file, alt_file)
+                shutil.copy2(out_file, os.path.join(EXPORT_DIR, "final_video.mp4"))
+            except Exception:
+                pass
+            print(f"DONE! Pro Highlight Vlog/Reel exported to: {out_file}")
+            return
+        raise RuntimeError("Failed to generate pro_self_video.mp4")
 
     inputs = []
     filters = []
     cin = ""
     total_segments = 0
     in_idx = 0
+    transitions_on = bool(cfg.get("transitions_enabled", True))
 
-    for clip_path in raws:
+    for clip_path, clip_has_audio, raw_segs in clip_scan:
         clip_name = os.path.basename(clip_path)
-        clip_has_audio = has_audio_stream(clip_path)
-        segs = parse_silence_segments(clip_path, noise_threshold=silence_thresh) if clip_has_audio else [(0.0, 5.0)]
+        # Sub-split long monologues > 3.5s so dynamic zoom punches keep retention high
+        segs = []
+        for ss, ee in raw_segs:
+            if (ee - ss) > 3.6:
+                cur_t = ss
+                while cur_t < ee - 0.8:
+                    nxt_t = min(ee, cur_t + 2.6)
+                    if (ee - nxt_t) < 0.8:
+                        nxt_t = ee
+                    segs.append((cur_t, nxt_t))
+                    cur_t = nxt_t
+            else:
+                segs.append((ss, ee))
+
         k = len(segs)
         print(f"   -> {clip_name}: Kept {k} active segments (audio={clip_has_audio})")
 
@@ -133,7 +250,7 @@ def run_vlog_pro():
             in_idx += 1
             a_in_ref = f"[{a_in_idx}:a]"
 
-        vchain = f"[{v_in_idx}:v]scale={target_w}:{target_h}:force_original_aspect_ratio=decrease,pad={target_w}:{target_h}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=30,format=yuv420p"
+        vchain = f"[{v_in_idx}:v]scale={target_w}:{target_h}:force_original_aspect_ratio=increase,crop={target_w}:{target_h},setsar=1,fps=30,format=yuv420p"
         achain = f"{a_in_ref}aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo"
 
         vl = [f"[v{v_in_idx}_{j}]" for j in range(k)]
@@ -151,11 +268,14 @@ def run_vlog_pro():
 
         for j in range(k):
             ss, ee = segs[j]
-            # Dynamic subtle zoom punch for alternating cuts
-            if zoom_punch and j % 2 == 1:
-                vfilter = f"{vl[j]}trim=start={ss:.3f}:end={ee:.3f},setpts=PTS-STARTPTS,scale=1.08*iw:-1,crop={target_w}:{target_h}[sv{total_segments}]"
+            flash_fx = ",fade=t=in:st=0:d=0.07:color=white" if (transitions_on and total_segments > 0 and j % 2 == 1) else ""
+            # Dynamic 3-step zoom punch for alternating cuts
+            if zoom_punch and j % 3 == 1:
+                vfilter = f"{vl[j]}trim=start={ss:.3f}:end={ee:.3f},setpts=PTS-STARTPTS,scale=trunc(iw*1.08/2)*2:trunc(ih*1.08/2)*2,crop={target_w}:{target_h},setsar=1{flash_fx}[sv{total_segments}]"
+            elif zoom_punch and j % 3 == 2:
+                vfilter = f"{vl[j]}trim=start={ss:.3f}:end={ee:.3f},setpts=PTS-STARTPTS,scale=trunc(iw*1.14/2)*2:trunc(ih*1.14/2)*2,crop={target_w}:{target_h},setsar=1{flash_fx}[sv{total_segments}]"
             else:
-                vfilter = f"{vl[j]}trim=start={ss:.3f}:end={ee:.3f},setpts=PTS-STARTPTS[sv{total_segments}]"
+                vfilter = f"{vl[j]}trim=start={ss:.3f}:end={ee:.3f},setpts=PTS-STARTPTS{flash_fx}[sv{total_segments}]"
 
             afilter = f"{al[j]}atrim=start={ss:.3f}:end={ee:.3f},asetpts=PTS-STARTPTS[sa{total_segments}]"
             filters.append(vfilter)
@@ -170,7 +290,6 @@ def run_vlog_pro():
     filters.append(f"{cin}concat=n={total_segments}:v=1:a=1[mergedv][mergeda]")
 
     # Check for optional background music
-    bgm_path = os.path.join(AUDIO_DIR, "bgm.mp3")
     has_bgm = bgm_enabled and os.path.exists(bgm_path)
     grade_vf = ""
     if color_grade == "vivid":
@@ -200,8 +319,6 @@ def run_vlog_pro():
         else:
             map_v, map_a = "[mergedv]", "[outa]"
 
-    out_file = os.path.join(EXPORT_DIR, "pro_self_video.mp4")
-    alt_file = os.path.join(EXPORT_DIR, "final_reel.mp4")
     filter_complex = ";".join(filters)
 
     buf_size = f"{int(bitrate.replace('k',''))*2}k"

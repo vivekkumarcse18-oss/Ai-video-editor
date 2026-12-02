@@ -399,11 +399,203 @@ def write_ass_subtitles(subs, ass_path, target_w, target_h, cfg):
     with open(ass_path, "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
 
+def _fallback_beat_durs(total_dur, min_cut, max_cut, max_cuts):
+    """Natural human-like rhythmic cut durations (avoids robotic uniform slices)."""
+    avg = (min_cut + max_cut) * 0.5
+    num_cuts = min(max_cuts, max(3, int(round(total_dur / max(avg, 0.4)))))
+    weights = [1.05, 0.85, 0.95, 1.15, 0.90, 1.10, 0.85, 1.15][:num_cuts]
+    s = sum(weights)
+    durs = [max(0.45, total_dur * (w / s)) for w in weights]
+    diff = total_dur - sum(durs)
+    durs[-1] = max(0.35, durs[-1] + diff)
+    return durs
+
+
+def analyze_music_beats(audio_path, total_dur, min_cut=1.15, max_cut=2.6, max_cuts=8):
+    """
+    Analyzes uploaded music PCM energy peaks in <0.1s via FFmpeg + NumPy
+    to produce beat-synced cut durations totaling exact `total_dur`.
+    """
+    total_dur = max(0.5, float(total_dur))
+    if not audio_path or not os.path.exists(audio_path):
+        return _fallback_beat_durs(total_dur, min_cut, max_cut, max_cuts)
+
+    # Adjust bounds if long video with max_cuts cap
+    if total_dur / max_cuts > max_cut:
+        max_cut = total_dur / max_cuts * 1.15
+        min_cut = max(1.0, max_cut * 0.65)
+
+    try:
+        sr = 8000
+        hop = 400  # 50ms windows -> 20 bins/sec
+        res = subprocess.run([
+            "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+            "-t", f"{total_dur:.3f}", "-i", audio_path,
+            "-ac", "1", "-ar", str(sr), "-f", "s16le", "-"
+        ], capture_output=True, timeout=15)
+        pcm = np.frombuffer(res.stdout, dtype=np.int16).astype(np.float32)
+        if len(pcm) < sr * 1.2:
+            return _fallback_beat_durs(total_dur, min_cut, max_cut, max_cuts)
+
+        n_bins = len(pcm) // hop
+        if n_bins < 10:
+            return _fallback_beat_durs(total_dur, min_cut, max_cut, max_cuts)
+        frames = pcm[:n_bins * hop].reshape(n_bins, hop)
+        rms = np.sqrt(np.mean(frames ** 2, axis=1))
+        if np.std(rms) < 1e-3 * max(1.0, float(np.mean(rms))):
+            # Constant test tone / ambient hum -> use natural rhythmic pacing
+            return _fallback_beat_durs(total_dur, min_cut, max_cut, max_cuts)
+
+        flux = np.zeros_like(rms)
+        flux[1:] = np.maximum(0.0, rms[1:] - rms[:-1])
+        score = flux + 0.35 * rms
+
+        bins_per_sec = sr / hop
+        cuts = []
+        cur_t = 0.0
+        while cur_t < total_dur - 0.1 and len(cuts) < max_cuts - 1:
+            rem = total_dur - cur_t
+            if rem <= max_cut * 1.25:
+                break
+            lo_t = min(total_dur - 0.4, cur_t + min_cut)
+            hi_t = min(total_dur - 0.4, cur_t + max_cut)
+            if hi_t <= lo_t:
+                break
+            lo_bin = max(0, min(n_bins - 1, int(lo_t * bins_per_sec)))
+            hi_bin = max(lo_bin + 1, min(n_bins, int(hi_t * bins_per_sec)))
+            peak_bin = lo_bin + int(np.argmax(score[lo_bin:hi_bin]))
+            cut_t = peak_bin / bins_per_sec
+            cuts.append(max(0.45, cut_t - cur_t))
+            cur_t = cut_t
+
+        rem = max(0.45, total_dur - sum(cuts))
+        cuts.append(rem)
+        return cuts
+    except Exception:
+        return _fallback_beat_durs(total_dur, min_cut, max_cut, max_cuts)
+
+
+def score_clip_windows(clip_path, num_samples=32):
+    """
+    Fast OpenCV visual highlight detector (~0.2-0.5s):
+    Scores timestamps by motion energy, sharpness (Laplacian), and visual exposure
+    so Reels/Shorts pick engaging action moments instead of boring/static frames.
+    """
+    candidates = []
+    cap = cv2.VideoCapture(clip_path)
+    if not cap.isOpened():
+        return [(0.0, 1.0)]
+    try:
+        fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
+        frame_count = cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0
+        dur = (frame_count / fps) if (fps > 0 and frame_count > 0) else probe_video_duration(clip_path)
+        dur = max(0.3, float(dur))
+        n = min(num_samples, max(6, int(dur * 2.0)))
+        sample_times = np.linspace(0.0, max(0.05, dur - 0.35), n)
+
+        prev_gray = None
+        for idx, t in enumerate(sample_times):
+            cap.set(cv2.CAP_PROP_POS_MSEC, float(t) * 1000.0)
+            ok, frm = cap.read()
+            if not ok or frm is None:
+                continue
+            small = cv2.resize(frm, (160, 90), interpolation=cv2.INTER_AREA)
+            gray = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY)
+            mean_luma = float(np.mean(gray))
+            # Sharpness via Laplacian variance + brightness penalty on blank black/white fades
+            sharp = float(cv2.Laplacian(gray, cv2.CV_64F).var())
+            motion = float(np.mean(np.abs(gray.astype(np.float32) - prev_gray))) if prev_gray is not None else 6.0
+            prev_gray = gray.astype(np.float32)
+
+            exposure_mult = 0.25 if (mean_luma < 14 or mean_luma > 244) else 1.0
+            # Slight hook bias for early frames and dynamic action
+            score = (motion * 2.2 + min(sharp, 800.0) * 0.04) * exposure_mult
+            candidates.append((float(t), float(score)))
+    finally:
+        cap.release()
+
+    return candidates if candidates else [(0.0, 1.0)]
+
+
+def select_smart_highlights(video_paths, cut_durs, cfg=None):
+    """
+    Human-editor-like highlight selector: extracts top visual-energy timestamps
+    from long or multi-clip raw videos, avoids duplicate moments, and keeps chronological flow.
+    """
+    if not video_paths or not cut_durs:
+        return []
+
+    cut_specs = []
+    if len(video_paths) == 1:
+        vp = video_paths[0]
+        src_dur = probe_video_duration(vp)
+        max_need = max(cut_durs)
+        if src_dur <= max_need + 0.35:
+            # Very short source clip: distribute starts evenly across available frames
+            starts = np.linspace(0.0, max(0.0, src_dur - min(src_dur * 0.85, max_need)), len(cut_durs))
+            for st, cd in zip(starts, cut_durs):
+                cut_specs.append((vp, float(st) if src_dur > cd + 0.2 else 0.0, float(cd)))
+            return cut_specs
+
+        cands = score_clip_windows(vp, num_samples=min(42, max(16, int(src_dur * 1.5))))
+        # Sort by visual score descending to grab best action highlights
+        ranked = sorted(cands, key=lambda x: x[1], reverse=True)
+        chosen = []
+        min_gap = max(0.9, (src_dur / max(len(cut_durs), 1)) * 0.45)
+
+        for cand_t, _ in ranked:
+            if all(abs(cand_t - ct) >= min_gap for ct in chosen):
+                chosen.append(cand_t)
+                if len(chosen) >= len(cut_durs):
+                    break
+
+        # Top up if min_gap was tight
+        if len(chosen) < len(cut_durs):
+            fallback_starts = np.linspace(0.0, max(0.0, src_dur - max_need), len(cut_durs))
+            for ft in fallback_starts:
+                if len(chosen) >= len(cut_durs):
+                    break
+                if all(abs(float(ft) - ct) >= 0.45 for ct in chosen):
+                    chosen.append(float(ft))
+            while len(chosen) < len(cut_durs):
+                chosen.append(float(fallback_starts[len(chosen) % len(fallback_starts)]))
+
+        # Sort chronologically so story flows smoothly
+        chosen = sorted(chosen[:len(cut_durs)])
+        for st, cd in zip(chosen, cut_durs):
+            safe_st = min(max(0.0, st), max(0.0, src_dur - cd))
+            cut_specs.append((vp, float(safe_st), float(cd)))
+        return cut_specs
+
+    # Multiple clips: analyze each clip and interleave top highlights across cuts
+    clip_pools = {}
+    clip_durs = {}
+    for vp in video_paths:
+        sd = probe_video_duration(vp)
+        clip_durs[vp] = sd
+        cands = score_clip_windows(vp, num_samples=min(20, max(6, int(sd * 1.5))))
+        clip_pools[vp] = sorted(cands, key=lambda x: x[1], reverse=True)
+
+    used_per_clip = {vp: [] for vp in video_paths}
+    for i, cd in enumerate(cut_durs):
+        vp = video_paths[i % len(video_paths)]
+        sd = clip_durs[vp]
+        pick_t = 0.0
+        for cand_t, _ in clip_pools[vp]:
+            if all(abs(cand_t - ut) >= max(0.8, cd * 0.6) for ut in used_per_clip[vp]):
+                pick_t = cand_t
+                break
+        used_per_clip[vp].append(pick_t)
+        safe_st = min(max(0.0, pick_t), max(0.0, sd - cd)) if sd > cd + 0.2 else 0.0
+        cut_specs.append((vp, float(safe_st), float(cd)))
+    return cut_specs
+
+
 def render_cuts_with_ffmpeg(cut_specs, audio_path, out_path, total_dur, target_w, target_h, bitrate, cfg, subs=None, hook_title=""):
     """
     High-speed native FFmpeg renderer (~15-30x faster than Python frame-by-frame MoviePy).
-    Handles aspect-crop, alternating punch-zoom, DaVinci/Vivid/Dark color grading,
-    progress bar, hook banner overlay, and word-synced subtitle PNG overlays in C/SIMD.
+    Handles aspect-crop, 3-step dynamic punch-zoom, xfade transitions (fadewhite, zoomin,
+    smoothleft, wipeup, dissolve), cinema color grading, progress bar, hook banner, and ASS captions.
     """
     temp_dir = tempfile.mkdtemp(prefix="ffrender_")
     try:
@@ -413,20 +605,36 @@ def render_cuts_with_ffmpeg(cut_specs, audio_path, out_path, total_dur, target_w
 
         grade_mode = cfg.get("color_grade", "cinematic")
         zoom_punch = cfg.get("zoom_punch", True)
+        min_cut_d = min(max(0.15, float(cs[2])) for cs in cut_specs) if cut_specs else 1.0
+        xf_dur = round(min(0.20, min_cut_d * 0.35), 3)
+        use_xfade = bool(cfg.get("transitions_enabled", True)) and len(cut_specs) > 1 and xf_dur >= 0.08
 
         grade_filter = ""
         if grade_mode == "cinematic":
-            grade_filter = ",eq=contrast=1.10:brightness=0.01:saturation=1.18"
+            grade_filter = ",eq=contrast=1.12:brightness=0.01:saturation=1.22"
         elif grade_mode == "vivid":
             grade_filter = ",eq=contrast=1.18:saturation=1.35"
         elif grade_mode == "dark":
             grade_filter = ",eq=contrast=1.14:brightness=-0.06:saturation=0.90"
 
+        def _zoom_filter(idx):
+            if not zoom_punch:
+                return ""
+            z_step = idx % 3
+            if z_step == 1:
+                return f",scale=trunc(iw*1.08/2)*2:trunc(ih*1.08/2)*2,crop={target_w}:{target_h},setsar=1"
+            elif z_step == 2:
+                return f",scale=trunc(iw*1.14/2)*2:trunc(ih*1.14/2)*2,crop={target_w}:{target_h},setsar=1"
+            return ""
+
         unique_paths = list({cs[0] for cs in cut_specs})
         if len(cut_specs) > 1 and len(unique_paths) == 1:
             single_path = unique_paths[0]
-            max_end = max(max(0.0, float(st)) + max(0.15, float(dur)) for _, st, dur in cut_specs)
-            inputs.extend(["-stream_loop", "-1", "-t", f"{max_end + 0.25:.3f}", "-i", single_path])
+            max_end = max(
+                max(0.0, float(st)) + max(0.15, float(dur)) + (xf_dur if (use_xfade and i < len(cut_specs) - 1) else 0.0)
+                for i, (_, st, dur) in enumerate(cut_specs)
+            )
+            inputs.extend(["-stream_loop", "-1", "-t", f"{max_end + 0.35:.3f}", "-i", single_path])
             fc_parts.append(
                 f"[0:v]scale={target_w}:{target_h}:force_original_aspect_ratio=increase,"
                 f"crop={target_w}:{target_h},setsar=1,fps=30,format=yuv420p{grade_filter}[src_v]"
@@ -434,11 +642,10 @@ def render_cuts_with_ffmpeg(cut_specs, audio_path, out_path, total_dur, target_w
             split_outs = "".join(f"[sp{i}]" for i in range(len(cut_specs)))
             fc_parts.append(f"[src_v]split={len(cut_specs)}{split_outs}")
             for i, (_, start_t, cut_dur) in enumerate(cut_specs):
-                safe_dur = max(0.15, float(cut_dur))
+                extra_xf = xf_dur if (use_xfade and i < len(cut_specs) - 1) else 0.0
+                safe_dur = max(0.15, float(cut_dur)) + extra_xf
                 safe_st = max(0.0, float(start_t))
-                zoom_f = ""
-                if zoom_punch and i % 2 == 1:
-                    zoom_f = f",scale=trunc(iw*1.06/2)*2:trunc(ih*1.06/2)*2,crop={target_w}:{target_h},setsar=1"
+                zoom_f = _zoom_filter(i)
                 fc_parts.append(
                     f"[sp{i}]trim=start={safe_st:.3f}:duration={safe_dur:.3f},setpts=PTS-STARTPTS{zoom_f}[v{i}]"
                 )
@@ -447,26 +654,36 @@ def render_cuts_with_ffmpeg(cut_specs, audio_path, out_path, total_dur, target_w
         else:
             in_idx = 0
             for i, (clip_path, start_t, cut_dur) in enumerate(cut_specs):
-                safe_dur = max(0.15, float(cut_dur))
+                extra_xf = xf_dur if (use_xfade and i < len(cut_specs) - 1) else 0.0
+                safe_dur = max(0.15, float(cut_dur)) + extra_xf
                 safe_st = max(0.0, float(start_t))
                 inputs.extend(["-stream_loop", "-1"])
                 if safe_st > 0.01:
                     inputs.extend(["-ss", f"{safe_st:.3f}"])
                 inputs.extend(["-t", f"{safe_dur:.3f}", "-i", clip_path])
 
-                zoom_f = ""
-                if zoom_punch and i % 2 == 1:
-                    zoom_f = f",scale=trunc(iw*1.06/2)*2:trunc(ih*1.06/2)*2,crop={target_w}:{target_h}"
-
+                zoom_f = _zoom_filter(i)
                 fc_parts.append(
                     f"[{in_idx}:v]scale={target_w}:{target_h}:force_original_aspect_ratio=increase,"
-                    f"crop={target_w}:{target_h}{zoom_f},setsar=1,fps=30,format=yuv420p{grade_filter}[v{i}]"
+                    f"crop={target_w}:{target_h},setsar=1{zoom_f},fps=30,format=yuv420p{grade_filter}[v{i}]"
                 )
                 concat_labels.append(f"[v{i}]")
                 in_idx += 1
 
         if len(concat_labels) == 1:
             cur_v = "v0"
+        elif use_xfade:
+            trans_pool = ["fadewhite", "zoomin", "smoothleft", "wipeup", "smoothright", "dissolve"]
+            cur_v = "v0"
+            cum_offset = 0.0
+            for i in range(len(concat_labels) - 1):
+                cum_offset += max(0.15, float(cut_specs[i][2]))
+                tr = trans_pool[i % len(trans_pool)]
+                nxt = f"xf{i}"
+                fc_parts.append(
+                    f"[{cur_v}][v{i+1}]xfade=transition={tr}:duration={xf_dur:.3f}:offset={cum_offset:.3f}[{nxt}]"
+                )
+                cur_v = nxt
         else:
             fc_parts.append(f"{''.join(concat_labels)}concat=n={len(concat_labels)}:v=1:a=0[basev]")
             cur_v = "basev"
@@ -544,12 +761,12 @@ def render_cuts_with_ffmpeg(cut_specs, audio_path, out_path, total_dur, target_w
     finally:
         shutil.rmtree(temp_dir, ignore_errors=True)
 
-def build_video():
+def build_video(music_only=False):
     base_dir = os.environ.get("WORKSPACE_DIR", BASE_DIR)
     cfg = load_edit_config(base_dir)
     target_w, target_h, bitrate, quality_label = get_export_resolution_and_bitrate()
     print(f"🎬 Studio Master Export Mode: {quality_label} -> Canvas: {target_w}x{target_h} @ {bitrate}")
-    print(f"🎛️ Edit Config: Grade={cfg['color_grade']}, Captions={cfg['captions_enabled']}({cfg['caption_color']}/{cfg['caption_size']}), Hook={cfg['hook_enabled']}, BGM={cfg['bgm_enabled']}({cfg['bgm_volume']})")
+    print(f"🎛️ Edit Config: Grade={cfg['color_grade']}, Captions={cfg['captions_enabled']}({cfg['caption_color']}/{cfg['caption_size']}), Hook={cfg['hook_enabled']}, Transitions={cfg.get('transitions_enabled', True)}, BGM={cfg['bgm_enabled']}({cfg['bgm_volume']})")
 
     audio_path = os.path.join(base_dir, "audio", "voiceover.mp3")
     bgm_path = os.path.join(base_dir, "audio", "bgm.mp3")
@@ -557,7 +774,13 @@ def build_video():
     meta_path = os.path.join(base_dir, "metadata.json")
     out_path = os.path.join(base_dir, "Export", "final_video.mp4")
 
-    total_dur = max(0.5, probe_video_duration(audio_path))
+    # Resolve primary audio for Music-Only Highlights mode if voiceover doesn't exist
+    resolved_music = bgm_path if os.path.exists(bgm_path) else ""
+    if not resolved_music:
+        for af in sorted(glob.glob(os.path.join(base_dir, "audio", "*.*"))):
+            if af.lower().endswith((".mp3", ".wav", ".m4a", ".aac")):
+                resolved_music = af
+                break
 
     vids = sorted(glob.glob(os.path.join(base_dir, "videos", "*.mp4")))
     if not vids:
@@ -568,34 +791,46 @@ def build_video():
     if not vids:
         raise FileNotFoundError("No video clips found! Please upload a clip or paste a valid YouTube link.")
 
-    cut_pace = cfg.get("cut_pace", "normal")
-    cut_specs = []
-    if len(vids) == 1:
-        src_dur = probe_video_duration(vids[0])
-        pace_sec = 1.6 if cut_pace == "fast" else (5.0 if cut_pace == "slow" else 3.0)
-        num_cuts = min(8, max(3, int(total_dur // pace_sec)))
-        per_dur = total_dur / num_cuts
-        usable_start = min(2.0, src_dur * 0.1) if src_dur > per_dur * 1.5 else 0.0
-        usable_end = max(usable_start, src_dur - per_dur)
-        starts = np.linspace(usable_start, usable_end, num_cuts)
-        for st in starts:
-            cut_specs.append((vids[0], float(st) if src_dur > per_dur + 0.2 else 0.0, per_dur))
+    if music_only or not os.path.exists(audio_path):
+        music_only = True
+        if not resolved_music:
+            raise FileNotFoundError("Audio/BGM file missing! Please upload a music track (.mp3) or voiceover.")
+        raw_aud_dur = probe_video_duration(resolved_music)
+        sum_raw_dur = sum(probe_video_duration(v) for v in vids)
+        cap_len = min(20.0, max(10.0, sum_raw_dur * 0.65)) if sum_raw_dur > 16.0 else max(4.0, sum_raw_dur * 0.85)
+        total_dur = min(cap_len, raw_aud_dur) if raw_aud_dur >= 4.0 else cap_len
     else:
-        per_dur = total_dur / max(1, len(vids))
-        for vp in vids:
-            cut_specs.append((vp, 0.0, per_dur))
+        total_dur = max(0.5, probe_video_duration(audio_path))
+
+    cut_pace = cfg.get("cut_pace", "normal")
+    min_c = 0.9 if cut_pace == "fast" else (2.2 if cut_pace == "slow" else 1.2)
+    max_c = 1.8 if cut_pace == "fast" else (4.0 if cut_pace == "slow" else 2.5)
+    beat_src = resolved_music if (resolved_music and os.path.exists(resolved_music)) else audio_path
+    cut_durs = analyze_music_beats(beat_src, total_dur, min_cut=min_c, max_cut=max_c, max_cuts=8)
+    print(f"🎯 Smart Highlight & Beat Sync: selecting {len(cut_durs)} high-energy moments...")
+    cut_specs = select_smart_highlights(vids, cut_durs, cfg)
 
     # Fast native FFmpeg audio mixing (avoids slow MoviePy frame/sample loops)
     tmp_aud_dir = tempfile.mkdtemp(prefix="ffaud_")
     mixed_audio_path = os.path.join(tmp_aud_dir, "mixed_audio.m4a")
-    render_audio_path = audio_path
+    render_audio_path = resolved_music if music_only else audio_path
     try:
-        if cfg.get("bgm_enabled", True):
+        if music_only:
+            vol_val = 0.0 if not cfg.get("bgm_enabled", True) else min(1.5, max(0.4, float(cfg.get("bgm_volume", 0.12)) / 0.12 * 0.90))
+            res_mix = subprocess.run([
+                "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                "-stream_loop", "-1", "-i", resolved_music, "-t", f"{total_dur:.3f}",
+                "-af", f"volume={vol_val:.3f},dynaudnorm=f=150:g=15",
+                "-c:a", "aac", "-b:a", "192k", mixed_audio_path
+            ], capture_output=True, text=True)
+            if res_mix.returncode == 0 and os.path.exists(mixed_audio_path):
+                render_audio_path = mixed_audio_path
+        elif cfg.get("bgm_enabled", True):
             bgm_vol = float(cfg.get("bgm_volume", 0.12))
-            if os.path.exists(bgm_path):
+            if resolved_music and os.path.exists(resolved_music):
                 res_mix = subprocess.run([
                     "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
-                    "-i", audio_path, "-stream_loop", "-1", "-i", bgm_path,
+                    "-i", audio_path, "-stream_loop", "-1", "-i", resolved_music,
                     "-filter_complex",
                     f"[1:a]volume={bgm_vol:.3f}[b];[0:a][b]amix=inputs=2:duration=first:dropout_transition=1[outa]",
                     "-map", "[outa]", "-t", f"{total_dur:.3f}",

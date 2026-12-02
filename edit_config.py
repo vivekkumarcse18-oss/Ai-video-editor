@@ -20,7 +20,8 @@ DEFAULT_EDIT_CONFIG = {
     "cut_pace": "normal",            # fast, normal, slow
     "silence_threshold": "-30dB",    # -24dB, -30dB, -38dB
     "zoom_punch": True,
-    "quality": "auto"                # auto, 1080p, 4k
+    "transitions_enabled": True,
+    "quality": "auto"                # auto, 720p, 1080p, 4k
 }
 
 COLOR_RGB_MAP = {
@@ -265,6 +266,14 @@ def apply_chat_command(user_msg, base_dir, meta_path):
         elif _has_any(msg, ["zoom on", "add zoom", "punch zoom", "enable zoom"]):
             cfg["zoom_punch"] = True
             changes.append("Dynamic Punch-Zoom -> ON")
+
+    if _has_any(msg, ["no transition", "remove transition", "transition off", "transition hata", "hard cut"]):
+        cfg["transitions_enabled"] = False
+        changes.append("Dynamic Transitions (xfade) -> OFF (Hard Cuts)")
+    elif _has_any(msg, ["add transition", "transitions on", "enable transition", "reel effect", "pro edit"]):
+        cfg["transitions_enabled"] = True
+        cfg["zoom_punch"] = True
+        changes.append("Pro Transitions & Dynamic Effects -> ON")
 
     if _has_any(msg, ["tight cut", "aggressive cut", "tighter"]):
         cfg["silence_threshold"] = "-24dB"

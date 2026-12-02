@@ -131,29 +131,54 @@ def run_autopilot():
     subs_out = os.path.join(AUDIO_DIR, "subs.json")
     os.makedirs(AUDIO_DIR, exist_ok=True)
     my_voices = glob.glob(os.path.join(AUDIO_DIR, "my_voice.*"))
-
-    if my_voices:
-        print("1. Using YOUR REAL VOICE + Auto-Generating Captions...")
-        master_voice(my_voices[0], audio_out)
-        transcribe_my_voice(audio_out, subs_out)
-    else:
-        print("1. Generating Energetic Voice + Captions...")
-        raw_ai = os.path.join(AUDIO_DIR, "raw_ai.mp3")
-        script_text = (meta.get("script") or "").strip()
-        if not script_text:
-            raise ValueError("No voiceover script provided! Please paste your script in the Voice & Script tab or upload your own voiceover.")
-        cfg = load_edit_config(BASE_DIR)
-        asyncio.run(generate_ai_voice(script_text, raw_ai, subs_out, rate=cfg.get("voice_speed", "+12%")))
-        master_voice(raw_ai, audio_out)
-
     links_file = os.path.join(RAW_DIR, "links.txt")
     raws = sorted([
         f for f in glob.glob(os.path.join(RAW_DIR, "*.*"))
         if f.lower().endswith((".mp4", ".mov", ".mkv", ".webm"))
     ])
+    bgm_files = [
+        f for f in sorted(glob.glob(os.path.join(AUDIO_DIR, "*.*")))
+        if f.lower().endswith((".mp3", ".wav", ".m4a", ".aac"))
+        and os.path.basename(f) not in ("voiceover.mp3", "raw_ai.mp3", "rhythm_beat.mp3")
+    ]
+    script_text = (meta.get("script") or "").strip()
+    has_links = os.path.exists(links_file) and any(
+        l.strip().startswith("http") for l in open(links_file, "r", encoding="utf-8", errors="ignore")
+    )
+    music_only_mode = False
+
+    if my_voices:
+        print("1. Using YOUR REAL VOICE + Auto-Generating Captions...")
+        master_voice(my_voices[0], audio_out)
+        transcribe_my_voice(audio_out, subs_out)
+    elif script_text:
+        print("1. Generating Energetic Voice + Captions...")
+        raw_ai = os.path.join(AUDIO_DIR, "raw_ai.mp3")
+        cfg = load_edit_config(BASE_DIR)
+        asyncio.run(generate_ai_voice(script_text, raw_ai, subs_out, rate=cfg.get("voice_speed", "+12%")))
+        master_voice(raw_ai, audio_out)
+    elif bgm_files or raws or has_links:
+        print("1. Music & Visual Highlights Shorts Mode detected (Beat-Sync + Auto Transitions)...")
+        music_only_mode = True
+        with open(subs_out, "w", encoding="utf-8") as sf:
+            json.dump([], sf)
+        if not bgm_files and raws:
+            extracted_bgm = os.path.join(AUDIO_DIR, "bgm.mp3")
+            res_ext = subprocess.run([
+                "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                "-i", raws[0], "-vn", "-c:a", "libmp3lame", "-b:a", "192k", extracted_bgm
+            ], capture_output=True)
+            if res_ext.returncode != 0 or not os.path.exists(extracted_bgm):
+                subprocess.run([
+                    "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                    "-f", "lavfi", "-i", "sine=frequency=120:duration=20",
+                    "-c:a", "libmp3lame", "-b:a", "128k", extracted_bgm
+                ], check=False)
+    else:
+        raise ValueError("No voiceover script or music provided! Please paste a script, upload music, or add a video clip.")
 
     yt_ok, yt_err = (False, "")
-    if os.path.exists(links_file):
+    if has_links:
         yt_ok, yt_err = download_yt_links(links_file)
 
     if yt_ok:
@@ -172,8 +197,8 @@ def run_autopilot():
             reason = f" ({yt_err})" if yt_err else ""
             raise RuntimeError(f"YouTube download blocked on cloud server{reason}. Please upload an .mp4 clip directly in Step 2 -> Video Clips!")
 
-    print("3. Rendering Pro Studio Master Edit...")
-    build_video()
+    print("3. Rendering Pro Studio Master Edit (Highlights + Transitions + Effects)...")
+    build_video(music_only=music_only_mode)
     print("DONE! Video Saved in Export/final_video.mp4!")
 
 if __name__ == "__main__":

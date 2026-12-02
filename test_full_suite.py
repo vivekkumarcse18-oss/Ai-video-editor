@@ -509,6 +509,113 @@ def test_build_video_e2e_fast():
     finally:
         shutil.rmtree(temp_dir, ignore_errors=True)
 
+def test_smart_highlights_and_transitions():
+    print("\n--- Testing Smart Highlight Selection, Beat Sync & xfade Transitions ---")
+    import insta_reel, auto_pilot, time as _t
+    temp_dir = tempfile.mkdtemp(prefix="test_hl_")
+    try:
+        raw_dir = os.path.join(temp_dir, "Raw video")
+        ref_dir = os.path.join(temp_dir, "References")
+        aud_dir = os.path.join(temp_dir, "audio")
+        exp_dir = os.path.join(temp_dir, "Export")
+        vids_dir = os.path.join(temp_dir, "videos")
+        for d in [raw_dir, ref_dir, aud_dir, exp_dir, vids_dir]:
+            os.makedirs(d, exist_ok=True)
+
+        # Create a 24s raw clip: mostly dark/static, with moving testsrc action segments
+        raw_clip = os.path.join(raw_dir, "long_raw.mp4")
+        subprocess.run([
+            "ffmpeg", "-y", "-f", "lavfi", "-i", "testsrc=duration=24:size=640x360:rate=15",
+            "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", raw_clip
+        ], capture_output=True, check=True)
+
+        # Create a 24s rhythmic pulsed BGM track
+        bgm_mp3 = os.path.join(aud_dir, "bgm.mp3")
+        subprocess.run([
+            "ffmpeg", "-y", "-f", "lavfi",
+            "-i", "aevalsrc=0.4*sin(2*PI*110*t)*(0.5+0.5*sin(2*PI*1.5*t)):d=24",
+            "-c:a", "libmp3lame", "-b:a", "128k", bgm_mp3
+        ], capture_output=True, check=True)
+
+        beats = build_video.analyze_music_beats(bgm_mp3, 12.0)
+        assert len(beats) >= 3 and abs(sum(beats) - 12.0) < 0.25, f"Beat sum mismatch: {beats}"
+        specs = build_video.select_smart_highlights([raw_clip], beats)
+        assert len(specs) == len(beats)
+        print(f"  Beat cuts: {[round(b,2) for b in beats]} | Highlights: {[round(s[1],2) for s in specs]}")
+
+        # 1. Auto-Pilot Music-Only Highlights mode (raw video + music, NO script)
+        with open(os.path.join(temp_dir, "metadata.json"), "w", encoding="utf-8") as f:
+            json.dump({"title": "VIRAL HIGHLIGHTS", "script": ""}, f)
+
+        old_env = os.environ.get("WORKSPACE_DIR")
+        old_q = os.environ.get("EXPORT_QUALITY")
+        old_ap = (auto_pilot.BASE_DIR, auto_pilot.RAW_DIR, auto_pilot.VIDEOS_DIR, auto_pilot.AUDIO_DIR)
+        try:
+            os.environ["WORKSPACE_DIR"] = temp_dir
+            os.environ["EXPORT_QUALITY"] = "720p"
+            auto_pilot.BASE_DIR, auto_pilot.RAW_DIR, auto_pilot.VIDEOS_DIR, auto_pilot.AUDIO_DIR = (
+                temp_dir, raw_dir, vids_dir, aud_dir
+            )
+            t0 = _t.time()
+            auto_pilot.run_autopilot()
+            out_ap = os.path.join(exp_dir, "final_video.mp4")
+            assert os.path.exists(out_ap)
+            out_dur = build_video.probe_video_duration(out_ap)
+            assert 8.0 <= out_dur <= 21.0, f"Expected trimmed highlight reel (not full 24s raw!), got {out_dur}s"
+            print(f"  Auto-Pilot Music-Only Highlights (24s raw -> {out_dur:.2f}s edited) in {_t.time()-t0:.2f}s: SUCCESS")
+        finally:
+            auto_pilot.BASE_DIR, auto_pilot.RAW_DIR, auto_pilot.VIDEOS_DIR, auto_pilot.AUDIO_DIR = old_ap
+            if old_env is None: os.environ.pop("WORKSPACE_DIR", None)
+            else: os.environ["WORKSPACE_DIR"] = old_env
+            if old_q is None: os.environ.pop("EXPORT_QUALITY", None)
+            else: os.environ["EXPORT_QUALITY"] = old_q
+
+        # 2. Vlog-Pro Continuous Raw + BGM Highlight Reel fallback
+        old_vp = (vlog_pro.BASE_DIR, vlog_pro.RAW_DIR, vlog_pro.EXPORT_DIR, vlog_pro.AUDIO_DIR)
+        try:
+            os.environ["WORKSPACE_DIR"] = temp_dir
+            os.environ["EXPORT_QUALITY"] = "720p"
+            vlog_pro.BASE_DIR, vlog_pro.RAW_DIR, vlog_pro.EXPORT_DIR, vlog_pro.AUDIO_DIR = (
+                temp_dir, raw_dir, exp_dir, aud_dir
+            )
+            vlog_pro.run_vlog_pro()
+            vp_out = os.path.join(exp_dir, "pro_self_video.mp4")
+            assert os.path.exists(vp_out)
+            vp_dur = build_video.probe_video_duration(vp_out)
+            assert 8.0 <= vp_dur <= 21.0, f"Expected trimmed vlog highlight reel, got {vp_dur}s"
+            print(f"  Vlog-Pro Continuous Footage Highlight Reel (24s -> {vp_dur:.2f}s): SUCCESS")
+        finally:
+            vlog_pro.BASE_DIR, vlog_pro.RAW_DIR, vlog_pro.EXPORT_DIR, vlog_pro.AUDIO_DIR = old_vp
+            if old_env is None: os.environ.pop("WORKSPACE_DIR", None)
+            else: os.environ["WORKSPACE_DIR"] = old_env
+            if old_q is None: os.environ.pop("EXPORT_QUALITY", None)
+            else: os.environ["EXPORT_QUALITY"] = old_q
+
+        # 3. Insta-Reel Long Raw + Music Highlights + xfade Transitions
+        old_ir = (insta_reel.BASE_DIR, insta_reel.RAW_DIR, insta_reel.REF_DIR, insta_reel.AUDIO_DIR, insta_reel.EXPORT_DIR)
+        try:
+            os.environ["WORKSPACE_DIR"] = temp_dir
+            os.environ["EXPORT_QUALITY"] = "720p"
+            insta_reel.BASE_DIR, insta_reel.RAW_DIR, insta_reel.REF_DIR, insta_reel.AUDIO_DIR, insta_reel.EXPORT_DIR = (
+                temp_dir, raw_dir, ref_dir, aud_dir, exp_dir
+            )
+            insta_reel.build_insta_reel()
+            ir_out = os.path.join(exp_dir, "insta_reel.mp4")
+            assert os.path.exists(ir_out)
+            ir_dur = build_video.probe_video_duration(ir_out)
+            assert 8.0 <= ir_dur <= 21.0, f"Expected trimmed insta highlight reel, got {ir_dur}s"
+            print(f"  Insta-Reel Beat-Synced Highlights + Transitions (24s -> {ir_dur:.2f}s): SUCCESS")
+        finally:
+            insta_reel.BASE_DIR, insta_reel.RAW_DIR, insta_reel.REF_DIR, insta_reel.AUDIO_DIR, insta_reel.EXPORT_DIR = old_ir
+            if old_env is None: os.environ.pop("WORKSPACE_DIR", None)
+            else: os.environ["WORKSPACE_DIR"] = old_env
+            if old_q is None: os.environ.pop("EXPORT_QUALITY", None)
+            else: os.environ["EXPORT_QUALITY"] = old_q
+        print("✅ Smart Highlights, Beat Sync & xfade Transitions verified!")
+    finally:
+        shutil.rmtree(temp_dir, ignore_errors=True)
+
+
 if __name__ == "__main__":
     test_session = "suite_test_session"
     try:
@@ -525,6 +632,7 @@ if __name__ == "__main__":
         test_vlog_pro_silent_clip()
         test_insta_reel_short_clip()
         test_build_video_e2e_fast()
+        test_smart_highlights_and_transitions()
         test_exports_preview_and_download(test_session)
         test_index_js_syntax()
         print("\n" + "="*60)
