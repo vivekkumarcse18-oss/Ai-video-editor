@@ -132,11 +132,12 @@ def run_autopilot():
     os.makedirs(AUDIO_DIR, exist_ok=True)
     my_voices = glob.glob(os.path.join(AUDIO_DIR, "my_voice.*"))
     links_file = os.path.join(RAW_DIR, "links.txt")
+    script_text = (meta.get("script") or "").strip()
     raws = sorted([
         f for f in glob.glob(os.path.join(RAW_DIR, "*.*"))
         if f.lower().endswith((".mp4", ".mov", ".mkv", ".webm"))
     ])
-    # Auto-fetch song from Instagram Reel link if pasted in Music & Hook tab
+    # Auto-fetch song & style from Reference/Instagram/YouTube audio link if pasted in Music & Hook tab
     for link_cand in [
         os.path.join(AUDIO_DIR, "insta_link.txt"),
         os.path.join(BASE_DIR, "References", "style_link.txt")
@@ -147,10 +148,10 @@ def run_autopilot():
                 ref_vid = os.path.join(BASE_DIR, "References", "ref_sample.mp4")
                 insta_mp3 = os.path.join(AUDIO_DIR, "insta_bgm.mp3")
                 if not os.path.exists(insta_mp3):
-                    print(f"Fetching song & style from Instagram link: {u}...")
+                    print(f"Fetching song & style from link: {u}...")
                     vid_ok, aud_ok, err = download_instagram_reel(u, ref_vid, out_audio_path=insta_mp3, base_dir=BASE_DIR)
                     if not aud_ok and not os.path.exists(os.path.join(AUDIO_DIR, "bgm.mp3")) and not my_voices and not script_text:
-                        raise RuntimeError(f"Link se music fetch nahi ho paya ({err}). Kripya Reference Reel (.mp4) ya Song (.mp3) upload karein!")
+                        raise RuntimeError(f"Link se music fetch nahi ho paya ({err}). Kripya Reference Video (.mp4) ya Song (.mp3) upload karein!")
                 if os.path.exists(insta_mp3) and os.path.getsize(insta_mp3) > 500:
                     shutil.copy2(insta_mp3, os.path.join(AUDIO_DIR, "bgm.mp3"))
                 break
@@ -160,7 +161,6 @@ def run_autopilot():
         if f.lower().endswith((".mp3", ".wav", ".m4a", ".aac"))
         and os.path.basename(f) not in ("voiceover.mp3", "raw_ai.mp3", "rhythm_beat.mp3")
     ]
-    script_text = (meta.get("script") or "").strip()
     has_links = os.path.exists(links_file) and any(
         l.strip().startswith("http") for l in open(links_file, "r", encoding="utf-8", errors="ignore")
     )

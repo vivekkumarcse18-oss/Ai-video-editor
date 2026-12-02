@@ -1274,25 +1274,30 @@ def build_video(music_only=False):
     base_dir = os.environ.get("WORKSPACE_DIR", BASE_DIR)
     cfg = load_edit_config(base_dir)
     ref_vid_cand = os.path.join(base_dir, "References", "ref_sample.mp4")
+    ref_style = None
     if os.path.exists(ref_vid_cand):
-        ref_txt_style = detect_reference_text_style(ref_vid_cand)
+        ref_style = analyze_reference_reel_style(ref_vid_cand, max_cuts=8)
+        ref_txt_style = ref_style.get("text_style") or {}
         if ref_txt_style.get("has_text"):
             cfg = apply_reference_text_style(cfg, ref_txt_style)
+        if not os.path.exists(os.path.join(base_dir, "edit_config.json")):
+            cfg["color_grade"] = ref_style.get("grade_hint", cfg.get("color_grade", "cinematic"))
     target_w, target_h, bitrate, quality_label = get_export_resolution_and_bitrate()
     print(f"🎬 Studio Master Export Mode: {quality_label} -> Canvas: {target_w}x{target_h} @ {bitrate}")
-    print(f"🎛️ Edit Config: Grade={cfg['color_grade']}, Captions={cfg['captions_enabled']}({cfg['caption_color']}/{cfg['caption_size']}), Hook={cfg['hook_enabled']}, Transitions={cfg.get('transitions_enabled', True)}, BGM={cfg['bgm_enabled']}({cfg['bgm_volume']})")
+    print(f"🎛️ Edit Config: Grade={cfg['color_grade']}, Captions={cfg['captions_enabled']}({cfg['caption_color']}/{cfg['caption_size']}), Font={cfg.get('font_family','auto')}, Hook={cfg['hook_enabled']}, Transitions={cfg.get('transitions_enabled', True)}, BGM={cfg['bgm_enabled']}({cfg['bgm_volume']})")
 
     audio_path = os.path.join(base_dir, "audio", "voiceover.mp3")
     bgm_path = os.path.join(base_dir, "audio", "bgm.mp3")
+    insta_bgm_path = os.path.join(base_dir, "audio", "insta_bgm.mp3")
     subs_path = os.path.join(base_dir, "audio", "subs.json")
     meta_path = os.path.join(base_dir, "metadata.json")
     out_path = os.path.join(base_dir, "Export", "final_video.mp4")
 
-    # Resolve primary audio for Music-Only Highlights mode if voiceover doesn't exist
-    resolved_music = bgm_path if os.path.exists(bgm_path) else ""
+    # Resolve primary audio for Music-Only Highlights mode (prioritize fresh insta_bgm/bgm)
+    resolved_music = insta_bgm_path if os.path.exists(insta_bgm_path) else (bgm_path if os.path.exists(bgm_path) else "")
     if not resolved_music:
         for af in sorted(glob.glob(os.path.join(base_dir, "audio", "*.*"))):
-            if af.lower().endswith((".mp3", ".wav", ".m4a", ".aac")):
+            if af.lower().endswith((".mp3", ".wav", ".m4a", ".aac")) and os.path.basename(af) not in ("voiceover.mp3", "raw_ai.mp3"):
                 resolved_music = af
                 break
 
@@ -1307,6 +1312,17 @@ def build_video(music_only=False):
 
     if music_only or not os.path.exists(audio_path):
         music_only = True
+        if not resolved_music and vids:
+            # Extract audio from reference/raw clip or synthesize beat so link-only YouTube Shorts also succeed
+            os.makedirs(os.path.join(base_dir, "audio"), exist_ok=True)
+            ext_aud = os.path.join(base_dir, "audio", "bgm.mp3")
+            src_for_aud = ref_vid_cand if os.path.exists(ref_vid_cand) else vids[0]
+            r_ext = subprocess.run([
+                "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                "-i", src_for_aud, "-vn", "-c:a", "libmp3lame", "-b:a", "192k", ext_aud
+            ], capture_output=True)
+            if r_ext.returncode == 0 and os.path.exists(ext_aud) and os.path.getsize(ext_aud) > 500:
+                resolved_music = ext_aud
         if not resolved_music:
             raise FileNotFoundError("Audio/BGM file missing! Please upload a music track (.mp3) or voiceover.")
         raw_aud_dur = probe_video_duration(resolved_music)
@@ -1317,10 +1333,18 @@ def build_video(music_only=False):
         total_dur = max(0.5, probe_video_duration(audio_path))
 
     cut_pace = cfg.get("cut_pace", "normal")
-    min_c = 0.9 if cut_pace == "fast" else (2.2 if cut_pace == "slow" else 1.2)
-    max_c = 1.8 if cut_pace == "fast" else (4.0 if cut_pace == "slow" else 2.5)
-    beat_src = resolved_music if (resolved_music and os.path.exists(resolved_music)) else audio_path
-    cut_durs = analyze_music_beats(beat_src, total_dur, min_cut=min_c, max_cut=max_c, max_cuts=8)
+    ref_cuts = (ref_style or {}).get("cut_durs")
+    if ref_cuts and len(ref_cuts) >= 2 and cut_pace == "normal":
+        raw_sum = max(0.5, sum(ref_cuts))
+        cut_durs = [max(0.45, d * (total_dur / raw_sum)) for d in ref_cuts[:8]]
+        diff = total_dur - sum(cut_durs)
+        cut_durs[-1] = max(0.35, cut_durs[-1] + diff)
+        print(f"🎯 Mirroring Reference cut rhythm in YouTube Shorts ({len(cut_durs)} cuts): {[round(x, 2) for x in cut_durs]}")
+    else:
+        min_c = 0.9 if cut_pace == "fast" else (2.2 if cut_pace == "slow" else 1.2)
+        max_c = 1.8 if cut_pace == "fast" else (4.0 if cut_pace == "slow" else 2.5)
+        beat_src = resolved_music if (resolved_music and os.path.exists(resolved_music)) else audio_path
+        cut_durs = analyze_music_beats(beat_src, total_dur, min_cut=min_c, max_cut=max_c, max_cuts=8)
     print(f"🎯 Smart Highlight & Beat Sync: selecting {len(cut_durs)} high-energy moments...")
     cut_specs = select_smart_highlights(vids, cut_durs, cfg)
 
