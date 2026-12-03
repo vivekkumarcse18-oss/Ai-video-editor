@@ -522,35 +522,45 @@ def manage_links():
                 f.write(data["yt_links"].strip() + "\n")
         if "insta_link" in data:
             new_insta = data["insta_link"].strip()
-            old_insta = open(insta_links_path, "r", encoding="utf-8").read().strip() if os.path.exists(insta_links_path) else ""
-            with open(insta_links_path, "w", encoding="utf-8") as f:
-                f.write(new_insta + "\n")
-            if new_insta != old_insta:
-                for stale in [os.path.join(paths["audio"], "insta_bgm.mp3")]:
-                    if os.path.exists(stale):
-                        try: os.remove(stale)
-                        except Exception: pass
+            if not new_insta or new_insta.startswith("http"):
+                from build_video import _normalize_social_url
+                old_insta = open(insta_links_path, "r", encoding="utf-8").read().strip() if os.path.exists(insta_links_path) else ""
+                marker_p = os.path.join(paths["ref"], ".last_url")
+                last_fetched = open(marker_p, "r", encoding="utf-8").read().strip() if os.path.exists(marker_p) else ""
+                with open(insta_links_path, "w", encoding="utf-8") as f:
+                    f.write((new_insta + "\n") if new_insta else "")
+                norm_new = _normalize_social_url(new_insta) if new_insta else ""
+                if new_insta != old_insta and norm_new != last_fetched:
+                    for stale in [os.path.join(paths["audio"], "insta_bgm.mp3")]:
+                        if os.path.exists(stale):
+                            try: os.remove(stale)
+                            except Exception: pass
         if "ref_link" in data:
             new_ref = data["ref_link"].strip()
-            old_ref = open(ref_links_path, "r", encoding="utf-8").read().strip() if os.path.exists(ref_links_path) else ""
-            val = new_ref + "\n"
-            with open(ref_links_path, "w", encoding="utf-8") as f:
-                f.write(val)
-            try:
-                with open(alt_ref_links_path, "w", encoding="utf-8") as f:
+            if not new_ref or new_ref.startswith("http"):
+                from build_video import _normalize_social_url
+                old_ref = open(ref_links_path, "r", encoding="utf-8").read().strip() if os.path.exists(ref_links_path) else ""
+                marker_p = os.path.join(paths["ref"], ".last_url")
+                last_fetched = open(marker_p, "r", encoding="utf-8").read().strip() if os.path.exists(marker_p) else ""
+                val = (new_ref + "\n") if new_ref else ""
+                with open(ref_links_path, "w", encoding="utf-8") as f:
                     f.write(val)
-            except Exception:
-                pass
-            if new_ref != old_ref:
-                for stale in [
-                    os.path.join(paths["ref"], "ref_sample.mp4"),
-                    os.path.join(paths["alt_ref"], "ref_sample.mp4"),
-                    os.path.join(paths["ref"], ".last_url"),
-                    os.path.join(paths["audio"], "insta_bgm.mp3")
-                ]:
-                    if os.path.exists(stale):
-                        try: os.remove(stale)
-                        except Exception: pass
+                try:
+                    with open(alt_ref_links_path, "w", encoding="utf-8") as f:
+                        f.write(val)
+                except Exception:
+                    pass
+                norm_new = _normalize_social_url(new_ref) if new_ref else ""
+                if new_ref != old_ref and norm_new != last_fetched:
+                    for stale in [
+                        os.path.join(paths["ref"], "ref_sample.mp4"),
+                        os.path.join(paths["alt_ref"], "ref_sample.mp4"),
+                        os.path.join(paths["ref"], ".last_url"),
+                        os.path.join(paths["audio"], "insta_bgm.mp3")
+                    ]:
+                        if os.path.exists(stale):
+                            try: os.remove(stale)
+                            except Exception: pass
 
         return jsonify({"status": "success", "message": "Links saved successfully", "session_id": session_id})
 

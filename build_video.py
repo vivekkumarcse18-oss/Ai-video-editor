@@ -393,10 +393,17 @@ def probe_video_duration(path):
 
 def download_clip_from_url(url, out_path, base_dir=None):
     """
-    Resilient yt-dlp downloader with multiple YouTube player_client fallbacks
+    Resilient yt-dlp downloader with Instagram public fallback + YouTube player_client fallbacks
     and optional cookies.txt support for cloud deployments.
     Returns (success: bool, error_message: str).
     """
+    raw_u = str(url or "").strip()
+    if ("instagram.com" in raw_u.lower()) or ("instagr.am" in raw_u.lower()):
+        vid_ok, _, err = download_instagram_reel(raw_u, out_path, out_audio_path=None, base_dir=base_dir)
+        if vid_ok:
+            return True, ""
+        return False, err
+
     search_dirs = [d for d in [base_dir, BASE_DIR, SCRIPT_DIR] if d]
     cookies_args = []
     for d in search_dirs:
@@ -451,16 +458,28 @@ def _normalize_social_url(url):
     if not u.startswith("http"):
         return u
     if "instagram.com" in u or "instagr.am" in u:
-        try:
-            if "/share/" in u:
-                r = requests.head(u, allow_redirects=True, timeout=8, headers={
-                    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36"
-                })
-                if r.url and "instagram.com" in r.url:
-                    u = r.url
-        except Exception:
-            pass
+        if "/share/" in u:
+            req_hdrs = {
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36"
+            }
+            for method in (requests.get, requests.head):
+                try:
+                    kw = {"allow_redirects": True, "timeout": 8, "headers": req_hdrs}
+                    if method is requests.get:
+                        kw["stream"] = True
+                    r = method(u, **kw)
+                    final_u = getattr(r, "url", "")
+                    if method is requests.get:
+                        r.close()
+                    if final_u and "instagram.com" in final_u and "/share/" not in final_u:
+                        u = final_u
+                        break
+                except Exception:
+                    continue
         p = urlparse(u)
+        m_aud = re.search(r"/reels/audio/(\d+)", p.path)
+        if m_aud:
+            return f"https://www.instagram.com/reels/audio/{m_aud.group(1)}/"
         m = re.search(r"/(reel|reels|p|tv)/([A-Za-z0-9_-]+)", p.path)
         if m:
             kind = "reel" if m.group(1) == "reels" else m.group(1)
@@ -469,57 +488,193 @@ def _normalize_social_url(url):
     return u
 
 
-def _fetch_instagram_embed_mp4(url, out_video_path, ua):
-    """Fallback public Instagram embed/meta MP4 extractor when yt-dlp API is rate-limited."""
+def _unescape_ig_payload(raw_txt):
+    import html as html_lib
+    txt = str(raw_txt or "")
+    for src, dst in [
+        ("\\\\u0026", "&"), ("\\u0026", "&"),
+        ("\\\\u002F", "/"), ("\\u002F", "/"), ("\\u002f", "/"),
+        ("\\\\u0025", "%"), ("\\u0025", "%"),
+        ("\\\\/", "/"), ("\\/", "/"),
+    ]:
+        txt = txt.replace(src, dst)
+    return html_lib.unescape(txt)
+
+
+def _extract_ig_song_hint(body, oembed_json=None):
+    """Extracts probable song/track title & artist from Instagram embed/oEmbed HTML."""
+    import re
+    candidates = []
+    song_m = re.search(r'"song_name"\s*:\s*"([^"]{2,90})"', body)
+    art_m = re.search(r'"display_artist"\s*:\s*"([^"]{2,60})"|"artist_name"\s*:\s*"([^"]{2,60})"', body)
+    if song_m:
+        song_n = song_m.group(1).strip()
+        art_n = ((art_m.group(1) or art_m.group(2)) if art_m else "").strip()
+        if "original audio" not in song_n.lower():
+            candidates.append(f"{song_n} {art_n}".strip())
+
+    orig_m = re.search(r'"original_audio_title"\s*:\s*"([^"]{2,90})"', body)
+    if orig_m and "original audio" not in orig_m.group(1).lower():
+        candidates.append(orig_m.group(1).strip())
+
+    aud_lbl = re.search(r'class="[^"]*Audio[^"]*"[^>]*>([^<]{3,80})<', body)
+    if aud_lbl and "original audio" not in aud_lbl.group(1).lower():
+        candidates.append(aud_lbl.group(1).strip())
+
+    if isinstance(oembed_json, dict):
+        t = (oembed_json.get("title") or "").strip()
+        a = (oembed_json.get("author_name") or "").strip()
+        if t and len(t) >= 4 and "instagram" not in t.lower():
+            clean_t = re.sub(r"#\S+", "", t).strip()[:65]
+            if len(clean_t) >= 4:
+                candidates.append(f"{clean_t} {a}".strip())
+
+    for c in candidates:
+        cleaned = re.sub(r"\s+", " ", re.sub(r"[\r\n\"']+", " ", c)).strip()
+        if len(cleaned) >= 4:
+            return cleaned[:80]
+    return ""
+
+
+def _fetch_instagram_public_media(url, out_video_path, ua, out_audio_path=None):
+    """
+    Multi-endpoint Instagram embed, JSON/GraphQL, CDN audio/video & oEmbed song extractor.
+    Returns (vid_ok: bool, aud_ok: bool, song_hint: str, err_msg: str).
+    """
     import re, html as html_lib, requests
     m = re.search(r"/(reel|reels|p|tv)/([A-Za-z0-9_-]+)", url)
-    if not m:
-        return False, "Unrecognized Instagram URL format"
-    kind = "reel" if m.group(1) == "reels" else m.group(1)
-    code = m.group(2)
-    embed_urls = [
-        f"https://www.instagram.com/{kind}/{code}/embed/captioned/",
-        f"https://www.instagram.com/p/{code}/embed/captioned/",
-        f"https://www.instagram.com/{kind}/{code}/",
-    ]
+    m_aud = re.search(r"/reels/audio/(\d+)", url)
+    if not m and not m_aud:
+        return False, False, "", "Unrecognized Instagram URL format"
+
+    endpoints = []
+    if m:
+        kind = "reel" if m.group(1) == "reels" else m.group(1)
+        code = m.group(2)
+        endpoints = [
+            f"https://www.instagram.com/{kind}/{code}/embed/captioned/",
+            f"https://www.instagram.com/p/{code}/embed/captioned/",
+            f"https://www.instagram.com/{kind}/{code}/embed/",
+            f"https://www.instagram.com/{kind}/{code}/?__a=1&__d=dis",
+            f"https://www.instagram.com/{kind}/{code}/",
+        ]
+    elif m_aud:
+        endpoints = [url, f"https://www.instagram.com/reels/audio/{m_aud.group(1)}/?__a=1&__d=dis"]
+
     headers = {
         "User-Agent": ua,
         "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
         "Accept-Language": "en-US,en;q=0.9",
         "Referer": "https://www.instagram.com/",
     }
-    for eu in embed_urls:
+
+    vid_ok = False
+    aud_ok = False
+    song_hint = ""
+
+    for eu in endpoints:
         try:
             resp = requests.get(eu, headers=headers, timeout=15)
             if resp.status_code != 200 or not resp.text:
                 continue
-            body = resp.text.replace("\\u0026", "&").replace("\\/", "/").replace("\\u0025", "%")
-            v_matches = []
-            v_matches.extend(re.findall(r'<meta[^>]+property=["\']og:video(?::secure_url)?["\'][^>]+content=["\']([^"\']+)["\']', body))
-            v_matches.extend(re.findall(r'"video_url"\s*:\s*"([^"]+)"', body))
-            v_matches.extend(re.findall(r'<video[^>]+src=["\']([^"\']+)["\']', body))
-            v_matches.extend(re.findall(r'"url"\s*:\s*"(https://[^"]*(?:scontent|cdninstagram|fbcdn)[^"]*\.mp4[^"]*)"', body))
-            for raw_v in v_matches:
-                vid_url = html_lib.unescape(raw_v)
-                if not vid_url.startswith("http"):
-                    continue
-                vr = requests.get(vid_url, headers=headers, stream=True, timeout=30)
-                if vr.status_code == 200:
-                    with open(out_video_path, "wb") as f:
-                        for chunk in vr.iter_content(chunk_size=65536):
-                            if chunk:
-                                f.write(chunk)
-                    if os.path.exists(out_video_path) and os.path.getsize(out_video_path) > 5000:
-                        return True, ""
+            body = _unescape_ig_payload(resp.text)
+            if not song_hint:
+                song_hint = _extract_ig_song_hint(body)
+
+            # 1) Try direct video stream candidates
+            if not vid_ok:
+                v_matches = []
+                v_matches.extend(re.findall(r'<meta[^>]+property=["\']og:video(?::secure_url)?["\'][^>]+content=["\']([^"\']+)["\']', body))
+                v_matches.extend(re.findall(r'"playable_url_quality_hd"\s*:\s*"([^"]+)"', body))
+                v_matches.extend(re.findall(r'"playable_url"\s*:\s*"([^"]+)"', body))
+                v_matches.extend(re.findall(r'"video_url"\s*:\s*"([^"]+)"', body))
+                v_matches.extend(re.findall(r'"fallbackUrl"\s*:\s*"([^"]+)"', body))
+                v_matches.extend(re.findall(r'"video_versions"\s*:\s*\[\s*\{[^}]*"url"\s*:\s*"([^"]+)"', body))
+                v_matches.extend(re.findall(r'<video[^>]+src=["\']([^"\']+)["\']', body))
+                v_matches.extend(re.findall(r'"url"\s*:\s*"(https://[^"]*(?:scontent|cdninstagram|fbcdn)[^"]*\.mp4[^"]*)"', body))
+                for raw_v in v_matches:
+                    vid_url = html_lib.unescape(raw_v).strip()
+                    if not vid_url.startswith("http"):
+                        continue
+                    try:
+                        vr = requests.get(vid_url, headers=headers, stream=True, timeout=30)
+                        if vr.status_code == 200:
+                            with open(out_video_path, "wb") as f:
+                                for chunk in vr.iter_content(chunk_size=65536):
+                                    if chunk:
+                                        f.write(chunk)
+                            if os.path.exists(out_video_path) and os.path.getsize(out_video_path) > 5000:
+                                vid_ok = True
+                                break
+                    except Exception:
+                        continue
+
+            # 2) Try direct Instagram CDN audio asset URLs (works even when video failed or for /reels/audio/)
+            if not vid_ok and not aud_ok and out_audio_path:
+                a_matches = []
+                a_matches.extend(re.findall(r'"progressive_download_url"\s*:\s*"([^"]+)"', body))
+                a_matches.extend(re.findall(r'"fast_start_progressive_download_url"\s*:\s*"([^"]+)"', body))
+                a_matches.extend(re.findall(r'"audio_src"\s*:\s*"([^"]+)"', body))
+                a_matches.extend(re.findall(r'"audio_url"\s*:\s*"([^"]+)"', body))
+                for raw_a in a_matches:
+                    aud_url = html_lib.unescape(raw_a).strip()
+                    if not aud_url.startswith("http"):
+                        continue
+                    tmp_raw_a = out_audio_path + ".raw_dl"
+                    try:
+                        ar = requests.get(aud_url, headers=headers, stream=True, timeout=25)
+                        if ar.status_code == 200:
+                            with open(tmp_raw_a, "wb") as f:
+                                for chunk in ar.iter_content(chunk_size=65536):
+                                    if chunk:
+                                        f.write(chunk)
+                            if os.path.exists(tmp_raw_a) and os.path.getsize(tmp_raw_a) > 1000:
+                                r_conv = subprocess.run([
+                                    "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                                    "-i", tmp_raw_a, "-vn", "-ac", "2", "-ar", "44100",
+                                    "-c:a", "libmp3lame", "-b:a", "192k", out_audio_path
+                                ], capture_output=True, timeout=30)
+                                if r_conv.returncode == 0 and os.path.exists(out_audio_path) and os.path.getsize(out_audio_path) > 500:
+                                    aud_ok = True
+                                    break
+                    except Exception:
+                        pass
+                    finally:
+                        if os.path.exists(tmp_raw_a):
+                            try: os.remove(tmp_raw_a)
+                            except Exception: pass
+
+            if vid_ok or aud_ok:
+                return vid_ok, aud_ok, song_hint, ""
         except Exception:
             continue
-    return False, "Instagram login/IP wall on server — upload .mp4/.mp3 or use Built-in BGM / Song Search"
+
+    # 3) Check official oEmbed endpoint for song/reel title fallback if needed
+    if not song_hint:
+        try:
+            oe = requests.get(
+                "https://www.instagram.com/api/v1/oembed/",
+                params={"url": url}, headers=headers, timeout=10
+            )
+            if oe.status_code == 200:
+                song_hint = _extract_ig_song_hint("", oembed_json=oe.json())
+        except Exception:
+            pass
+
+    return False, False, song_hint, "Instagram login/IP wall on server — try typing Song Name in Music search or upload .mp3/.mp4"
+
+
+def _fetch_instagram_embed_mp4(url, out_video_path, ua):
+    """Backward-compatible wrapper around `_fetch_instagram_public_media`."""
+    vid_ok, _, _, err = _fetch_instagram_public_media(url, out_video_path, ua)
+    return vid_ok, err
 
 
 def download_instagram_reel(url, out_video_path, out_audio_path=None, base_dir=None):
     """
     Fetches BOTH Reference video (for style/cut/font analysis) AND extracts its song cleanly.
-    Supports Instagram links, YouTube/Shorts links, direct .mp3/.mp4 URLs, and `ytsearch1:` song queries.
+    Supports Instagram links (including /share/reel/, /reels/audio/, GraphQL/embed, & song-hint search fallback),
+    YouTube/Shorts links, direct .mp3/.mp4 URLs, and `ytsearch1:` song queries.
     Returns (vid_ok: bool, aud_ok: bool, err_msg: str).
     """
     raw_in = str(url or "").strip()
@@ -544,12 +699,14 @@ def download_instagram_reel(url, out_video_path, out_audio_path=None, base_dir=N
     lower_u = url.lower()
     is_yt = is_search or ("youtube.com" in lower_u) or ("youtu.be" in lower_u)
     is_ig = ("instagram.com" in lower_u) or ("instagr.am" in lower_u)
+    is_ig_audio_only = is_ig and ("/reels/audio/" in lower_u)
 
     vid_ok = False
     aud_ok = False
+    song_hint = ""
     last_err = ""
 
-    if not is_search:
+    if not is_search and not is_ig_audio_only:
         if is_yt:
             strategies = [
                 [
@@ -595,7 +752,7 @@ def download_instagram_reel(url, out_video_path, out_audio_path=None, base_dir=N
                 try: os.remove(out_video_path)
                 except Exception: pass
             try:
-                res = subprocess.run(cmd, capture_output=True, text=True, timeout=75)
+                res = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
                 if res.returncode == 0 and os.path.exists(out_video_path) and os.path.getsize(out_video_path) > 1000:
                     vid_ok = True
                     break
@@ -605,16 +762,20 @@ def download_instagram_reel(url, out_video_path, out_audio_path=None, base_dir=N
             except Exception as e:
                 last_err = str(e)
 
-        # Fallback: public Instagram embed HTML extractor if yt-dlp failed on Instagram
-        if not vid_ok and is_ig:
-            emb_ok, emb_err = _fetch_instagram_embed_mp4(url, out_video_path, ua)
-            if emb_ok:
-                vid_ok = True
-            elif emb_err:
-                last_err = f"{last_err} | {emb_err}".strip(" |")
+    # Fallback: public Instagram multi-endpoint embed/JSON/audio/song-hint extractor
+    if not vid_ok and is_ig:
+        emb_v_ok, emb_a_ok, song_hint, emb_err = _fetch_instagram_public_media(
+            url, out_video_path, ua, out_audio_path=out_audio_path
+        )
+        if emb_v_ok:
+            vid_ok = True
+        if emb_a_ok:
+            aud_ok = True
+        if not (vid_ok or aud_ok) and emb_err:
+            last_err = f"{last_err} | {emb_err}".strip(" |")
 
     # Extract song cleanly from downloaded video in <0.3s via FFmpeg
-    if vid_ok and out_audio_path:
+    if vid_ok and out_audio_path and not aud_ok:
         try:
             if os.path.exists(out_audio_path):
                 os.remove(out_audio_path)
@@ -628,43 +789,49 @@ def download_instagram_reel(url, out_video_path, out_audio_path=None, base_dir=N
         except Exception as e:
             last_err = last_err or str(e)
 
-    # Audio-only / YouTube audio / ytsearch fallback (converts ANY downloaded audio format to MP3)
+    # Audio-only / YouTube audio / ytsearch fallback (also uses IG discovered `song_hint` if IG CDN blocked video)
     if not aud_ok and out_audio_path:
-        try:
-            stem = os.path.splitext(out_audio_path)[0]
-            for old_f in glob.glob(f"{stem}.*"):
-                try: os.remove(old_f)
-                except Exception: pass
+        audio_target = url
+        extra_yt = ["--extractor-args", "youtube:player_client=android,tv_embedded,ios"] if is_yt else []
+        if is_ig and song_hint:
+            audio_target = f"ytsearch1:{song_hint} audio"
+            extra_yt = ["--extractor-args", "youtube:player_client=android,tv_embedded,ios"]
+            print(f"🎵 Extracted Reel track hint '{song_hint}' -> fetching audio match...")
 
-            extra_yt = ["--extractor-args", "youtube:player_client=android,tv_embedded,ios"] if is_yt else []
-            cmd_a = [
-                "yt-dlp", "--no-playlist", "--geo-bypass", "--user-agent", ua,
-                *extra_yt,
-                "-f", "bestaudio[ext=m4a]/bestaudio/best",
-                "-x", "--audio-format", "mp3", *cookies_args,
-                "-o", f"{stem}.%(ext)s", url
-            ]
-            res_a = subprocess.run(cmd_a, capture_output=True, text=True, timeout=60)
-            if os.path.exists(out_audio_path) and os.path.getsize(out_audio_path) > 500:
-                aud_ok = True
-            else:
-                # Convert any non-mp3 downloaded stream (e.g. .m4a, .webm, .opus) cleanly via FFmpeg
-                for cand in glob.glob(f"{stem}.*"):
-                    if cand != out_audio_path and os.path.getsize(cand) > 500:
-                        r_conv = subprocess.run([
-                            "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
-                            "-i", cand, "-vn", "-ac", "2", "-ar", "44100",
-                            "-c:a", "libmp3lame", "-b:a", "192k", out_audio_path
-                        ], capture_output=True, timeout=30)
-                        if r_conv.returncode == 0 and os.path.exists(out_audio_path) and os.path.getsize(out_audio_path) > 500:
-                            aud_ok = True
-                            break
-                if not aud_ok and not last_err:
-                    err_lines = [l.strip() for l in (res_a.stderr or res_a.stdout or "").splitlines() if l.strip()]
-                    if err_lines:
-                        last_err = err_lines[-1]
-        except Exception as e:
-            last_err = last_err or str(e)
+        if not (is_ig and not song_hint and ("login" in last_err.lower() or "rate" in last_err.lower())):
+            try:
+                stem = os.path.splitext(out_audio_path)[0]
+                for old_f in glob.glob(f"{stem}.*"):
+                    try: os.remove(old_f)
+                    except Exception: pass
+
+                cmd_a = [
+                    "yt-dlp", "--no-playlist", "--geo-bypass", "--user-agent", ua,
+                    *extra_yt,
+                    "-f", "bestaudio[ext=m4a]/bestaudio/best",
+                    "-x", "--audio-format", "mp3", *cookies_args,
+                    "-o", f"{stem}.%(ext)s", audio_target
+                ]
+                res_a = subprocess.run(cmd_a, capture_output=True, text=True, timeout=50)
+                if os.path.exists(out_audio_path) and os.path.getsize(out_audio_path) > 500:
+                    aud_ok = True
+                else:
+                    for cand in glob.glob(f"{stem}.*"):
+                        if cand != out_audio_path and os.path.getsize(cand) > 500:
+                            r_conv = subprocess.run([
+                                "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                                "-i", cand, "-vn", "-ac", "2", "-ar", "44100",
+                                "-c:a", "libmp3lame", "-b:a", "192k", out_audio_path
+                            ], capture_output=True, timeout=30)
+                            if r_conv.returncode == 0 and os.path.exists(out_audio_path) and os.path.getsize(out_audio_path) > 500:
+                                aud_ok = True
+                                break
+                    if not aud_ok and not last_err:
+                        err_lines = [l.strip() for l in (res_a.stderr or res_a.stdout or "").splitlines() if l.strip()]
+                        if err_lines:
+                            last_err = err_lines[-1]
+            except Exception as e:
+                last_err = last_err or str(e)
 
     if (vid_ok or aud_ok):
         try:
@@ -1316,53 +1483,353 @@ def analyze_music_beats(audio_path, total_dur, min_cut=1.15, max_cut=2.6, max_cu
         return _fallback_beat_durs(total_dur, min_cut, max_cut, max_cuts)
 
 
-def score_clip_windows(clip_path, num_samples=32):
+_CLIP_ORIENTATION_CACHE = {}
+
+
+def _load_face_cascade():
+    try:
+        xml_p = os.path.join(cv2.data.haarcascades, "haarcascade_frontalface_default.xml")
+        if os.path.exists(xml_p):
+            return cv2.CascadeClassifier(xml_p)
+    except Exception:
+        pass
+    return None
+
+
+def detect_clip_orientation_fix(clip_path, num_samples=5):
     """
-    Fast OpenCV visual highlight detector (~0.2-0.5s):
-    Scores timestamps by motion energy, sharpness (Laplacian), and visual exposure
-    so Reels/Shorts pick engaging action moments instead of boring/static frames.
+    Detects if an entire raw video clip was filmed physically upside-down (no rotation tag)
+    by comparing upright vs 180-deg rotated frontal face detections conservatively.
+    Returns 180 if whole clip should be flipped right-side up, else 0.
     """
-    candidates = []
+    if not clip_path or not os.path.exists(clip_path):
+        return 0
+    if clip_path in _CLIP_ORIENTATION_CACHE:
+        return _CLIP_ORIENTATION_CACHE[clip_path]
+
+    cascade = _load_face_cascade()
+    if cascade is None:
+        _CLIP_ORIENTATION_CACHE[clip_path] = 0
+        return 0
+
     cap = cv2.VideoCapture(clip_path)
     if not cap.isOpened():
-        return [(0.0, 1.0)]
+        _CLIP_ORIENTATION_CACHE[clip_path] = 0
+        return 0
+
+    upright_hits = 0
+    upside_hits = 0
+    try:
+        fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
+        n_frames = cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0
+        dur = (n_frames / fps) if (fps > 0 and n_frames > 0) else probe_video_duration(clip_path)
+        dur = max(0.4, float(dur))
+        ts = np.linspace(min(0.25, dur * 0.1), max(0.3, dur * 0.85), num_samples)
+
+        for t in ts:
+            cap.set(cv2.CAP_PROP_POS_MSEC, float(t) * 1000.0)
+            ok, frm = cap.read()
+            if not ok or frm is None:
+                continue
+            small = cv2.resize(frm, (240, 135), interpolation=cv2.INTER_AREA)
+            gray = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY)
+            if float(np.mean(gray)) < 20.0:
+                continue
+            f_up = cascade.detectMultiScale(gray, scaleFactor=1.15, minNeighbors=5, minSize=(24, 24))
+            f_dn = cascade.detectMultiScale(
+                cv2.rotate(gray, cv2.ROTATE_180), scaleFactor=1.15, minNeighbors=5, minSize=(24, 24)
+            )
+            if len(f_up) > 0:
+                upright_hits += 1
+            if len(f_dn) > 0 and len(f_up) == 0:
+                upside_hits += 1
+    finally:
+        cap.release()
+
+    fix_deg = 180 if (upside_hits >= 2 and upright_hits == 0) else 0
+    _CLIP_ORIENTATION_CACHE[clip_path] = fix_deg
+    return fix_deg
+
+
+def _evaluate_window_frames(cap, start_t, win_span, dur, cascade=None, clip_rot=0):
+    """
+    Pro-editor multi-frame quality inspector across a continuous window [start_t, start_t + win_span].
+    Detects violent camera shake (`is_shaky`), upside-down orientation, extreme blur, and covered/dark lens.
+    """
+    n_micro = 4
+    end_t = min(max(start_t + 0.25, start_t + win_span), max(0.1, dur - 0.04))
+    micro_ts = np.linspace(max(0.0, start_t), end_t, n_micro)
+
+    grays = []
+    sharps = []
+    lumas = []
+    stds = []
+    mid_bgr = None
+    mid_gray_hi = None
+
+    for idx, mt in enumerate(micro_ts):
+        cap.set(cv2.CAP_PROP_POS_MSEC, float(mt) * 1000.0)
+        ok, frm = cap.read()
+        if not ok or frm is None:
+            continue
+        if clip_rot == 180:
+            frm = cv2.rotate(frm, cv2.ROTATE_180)
+        small = cv2.resize(frm, (160, 90), interpolation=cv2.INTER_AREA)
+        g = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY)
+        grays.append(g)
+        lumas.append(float(np.mean(g)))
+        stds.append(float(np.std(g)))
+        sharps.append(float(cv2.Laplacian(g, cv2.CV_64F).var()))
+        if idx == 1 or mid_bgr is None:
+            mid_bgr = small
+            hi = cv2.resize(frm, (240, 135), interpolation=cv2.INTER_AREA)
+            mid_gray_hi = cv2.cvtColor(hi, cv2.COLOR_BGR2GRAY)
+
+    if not grays:
+        return None
+
+    mean_luma = float(np.mean(lumas))
+    std_luma = float(np.median(stds))
+    med_sharp = float(np.median(sharps))
+    min_sharp = float(np.min(sharps))
+
+    # Global camera shake & jitter via sub-pixel phase correlation across consecutive micro-frames
+    shifts = []
+    vecs = []
+    local_diffs = []
+    hann = cv2.createHanningWindow((160, 90), cv2.CV_32F)
+    for i in range(1, len(grays)):
+        g0 = grays[i - 1].astype(np.float32)
+        g1 = grays[i].astype(np.float32)
+        try:
+            (dx, dy), _ = cv2.phaseCorrelate(g0, g1, hann)
+            # Clamp huge wrap-around phase errors when frames are near-blank
+            dx = float(max(-40.0, min(40.0, dx)))
+            dy = float(max(-25.0, min(25.0, dy)))
+        except Exception:
+            dx, dy = 0.0, 0.0
+        vecs.append((dx, dy))
+        shifts.append(float(np.hypot(dx, dy)))
+        # Measure motion after factoring out excessive camera shake
+        diff_raw = float(np.mean(np.abs(g1 - g0)))
+        local_diffs.append(diff_raw)
+
+    avg_shift = float(np.mean(shifts)) if shifts else 0.0
+    max_shift = float(np.max(shifts)) if shifts else 0.0
+    accels = [
+        float(np.hypot(vecs[i][0] - vecs[i - 1][0], vecs[i][1] - vecs[i - 1][1]))
+        for i in range(1, len(vecs))
+    ]
+    avg_jerk = float(np.mean(accels)) if accels else (avg_shift * 1.2)
+    avg_motion = float(np.mean(local_diffs)) if local_diffs else 3.0
+
+    # Upright vs Upside-Down face orientation check
+    upright_faces = 0
+    upside_faces = 0
+    if cascade is not None and mid_gray_hi is not None and mean_luma >= 20.0:
+        try:
+            f_up = cascade.detectMultiScale(mid_gray_hi, scaleFactor=1.15, minNeighbors=4, minSize=(20, 20))
+            upright_faces = len(f_up)
+            if clip_rot == 0:
+                f_dn = cascade.detectMultiScale(
+                    cv2.rotate(mid_gray_hi, cv2.ROTATE_180), scaleFactor=1.15, minNeighbors=5, minSize=(22, 22)
+                )
+                upside_faces = len(f_dn)
+        except Exception:
+            pass
+
+    # Color histogram for shot-diversity comparison
+    hsv = cv2.cvtColor(mid_bgr, cv2.COLOR_BGR2HSV)
+    hist = cv2.calcHist([hsv], [0, 1], None, [12, 12], [0, 180, 0, 256])
+    cv2.normalize(hist, hist)
+
+    # Quality Gate: reject dark/covered lens, blank monochrome wall, blurry smear, upside-down shot, violent shake
+    reason = None
+    if mean_luma < 18.0 or mean_luma > 244.0 or std_luma < 9.0:
+        reason = "dark_or_covered"
+    elif med_sharp < 18.0:
+        reason = "blurry"
+    elif clip_rot == 0 and upside_faces > upright_faces:
+        reason = "upside_down"
+    elif avg_jerk > 6.5 or max_shift > 14.0 or (avg_shift > 4.5 and min_sharp < 25.0):
+        reason = "shaky_camera"
+
+    usable = (reason is None)
+    # Human Pro Score: sharp clarity + smooth subject action + upright face + stability bonus (penalize jitter!)
+    exposure_mult = 0.7 if (mean_luma < 32.0 or mean_luma > 225.0) else 1.0
+    stability_mult = 1.0 / (1.0 + 0.35 * avg_jerk)
+    smooth_motion = min(avg_motion, 12.0) * (1.0 if avg_shift < 4.5 else 0.45)
+    face_bonus = 12.0 if upright_faces > 0 else 0.0
+    base_score = (min(med_sharp, 500.0) * 0.035 + smooth_motion * 1.45 + face_bonus + 1.0) * exposure_mult * stability_mult
+    final_score = base_score if usable else max(0.01, base_score * 0.02)
+
+    return {
+        "t": float(start_t),
+        "score": float(final_score),
+        "usable": usable,
+        "reason": reason,
+        "sharp": med_sharp,
+        "jerk": avg_jerk,
+        "max_shift": max_shift,
+        "has_face": upright_faces > 0,
+        "hist": hist,
+    }
+
+
+def score_clip_windows(clip_path, num_samples=24, return_details=False):
+    """
+    Fast Pro-Editor OpenCV shot screener (~0.3-0.7s per clip):
+    Evaluates multi-frame windows for sharpness, camera shake, exposure, and face orientation.
+    Rejects shaky, blurry, upside-down, and pocket/covered shots cleanly.
+    """
+    fallback = [{"t": 0.0, "score": 1.0, "usable": False, "reason": "unreadable", "has_face": False, "jerk": 0.0, "sharp": 0.0, "hist": None}]
+    cap = cv2.VideoCapture(clip_path)
+    if not cap.isOpened():
+        return fallback if return_details else [(0.0, 1.0)]
+
+    cascade = _load_face_cascade()
+    clip_rot = detect_clip_orientation_fix(clip_path)
+    details = []
     try:
         fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
         frame_count = cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0
         dur = (frame_count / fps) if (fps > 0 and frame_count > 0) else probe_video_duration(clip_path)
         dur = max(0.3, float(dur))
-        n = min(num_samples, max(6, int(dur * 2.0)))
-        sample_times = np.linspace(0.0, max(0.05, dur - 0.35), n)
+        n = min(num_samples, max(5, int(dur * 1.6)))
+        win_span = min(0.95, max(0.30, dur * 0.25))
+        sample_times = np.linspace(0.0, max(0.05, dur - min(0.5, dur * 0.2)), n)
 
-        prev_gray = None
-        for idx, t in enumerate(sample_times):
-            cap.set(cv2.CAP_PROP_POS_MSEC, float(t) * 1000.0)
-            ok, frm = cap.read()
-            if not ok or frm is None:
-                continue
-            small = cv2.resize(frm, (160, 90), interpolation=cv2.INTER_AREA)
-            gray = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY)
-            mean_luma = float(np.mean(gray))
-            # Sharpness via Laplacian variance + brightness penalty on blank black/white fades
-            sharp = float(cv2.Laplacian(gray, cv2.CV_64F).var())
-            motion = float(np.mean(np.abs(gray.astype(np.float32) - prev_gray))) if prev_gray is not None else 6.0
-            prev_gray = gray.astype(np.float32)
-
-            exposure_mult = 0.25 if (mean_luma < 14 or mean_luma > 244) else 1.0
-            # Slight hook bias for early frames and dynamic action
-            score = (motion * 2.2 + min(sharp, 800.0) * 0.04) * exposure_mult
-            candidates.append((float(t), float(score)))
+        for t in sample_times:
+            ev = _evaluate_window_frames(cap, float(t), win_span, dur, cascade=cascade, clip_rot=clip_rot)
+            if ev is not None:
+                details.append(ev)
     finally:
         cap.release()
 
-    return candidates if candidates else [(0.0, 1.0)]
+    if not details:
+        details = fallback
+    if return_details:
+        return details
+    return [(d["t"], d["score"]) for d in details]
+
+
+def filter_clean_video_segments(clip_path, segs):
+    """
+    Filters/trims Vlog speech segments using visual quality screening so camera-down,
+    heavily shaking, or upside-down portions do not end up in the final Vlog cut.
+    Always keeps at least the least-bad segment so renders never fail on dark clips.
+    """
+    if not segs or not os.path.exists(clip_path):
+        return segs
+    cap = cv2.VideoCapture(clip_path)
+    if not cap.isOpened():
+        return segs
+    cascade = _load_face_cascade()
+    clip_rot = detect_clip_orientation_fix(clip_path)
+    dur = probe_video_duration(clip_path)
+    kept = []
+    scored_fallback = []
+    rejected_cnt = 0
+    try:
+        for ss, ee in segs:
+            seg_len = ee - ss
+            if seg_len < 0.25:
+                continue
+            mid_t = ss + min(0.35, seg_len * 0.25)
+            ev = _evaluate_window_frames(cap, mid_t, min(0.9, seg_len * 0.7), dur, cascade=cascade, clip_rot=clip_rot)
+            if ev is None or ev["usable"]:
+                kept.append((ss, ee))
+            else:
+                # If long speech block started/ended bad, check inner core
+                core_res = False
+                if seg_len >= 2.2:
+                    ev_mid = _evaluate_window_frames(cap, ss + seg_len * 0.4, min(0.9, seg_len * 0.4), dur, cascade=cascade, clip_rot=clip_rot)
+                    if ev_mid and ev_mid["usable"]:
+                        kept.append((round(ss + min(0.6, seg_len * 0.2), 2), round(ee - min(0.4, seg_len * 0.15), 2)))
+                        core_res = True
+                if not core_res:
+                    rejected_cnt += 1
+                    scored_fallback.append((ev["score"], (ss, ee)))
+    finally:
+        cap.release()
+
+    if kept:
+        if rejected_cnt > 0:
+            print(f"✂️ Pro Visual Screen ({os.path.basename(clip_path)}): kept {len(kept)} clean speech cuts, removed {rejected_cnt} shaky/bad segment(s).")
+        return kept
+    if scored_fallback:
+        scored_fallback.sort(key=lambda x: x[0], reverse=True)
+        return segs
+    return segs
+
+
+def _pick_diverse_usable_windows(details, needed_n, eff_lo, eff_hi, cut_durs, clip_label="clip"):
+    """
+    Pro Human Editor selector on one clip's screened windows:
+    - Strictly filters to `usable=True` windows first (shaky/blurry/upside-down/covered excluded!).
+    - Places the strongest upright Hero Shot first as the opening Hook.
+    - Avoids picking back-to-back visually identical frames via HSV histogram similarity.
+    - Only uses fallback non-usable windows if zero usable windows exist across the clip.
+    """
+    in_bounds = [d for d in details if eff_lo <= d["t"] <= max(eff_lo, eff_hi - 0.25)]
+    if not in_bounds:
+        in_bounds = details
+
+    usable = [d for d in in_bounds if d.get("usable")]
+    rejected = [d for d in in_bounds if not d.get("usable")]
+    if rejected:
+        reasons = sorted({r.get("reason") for r in rejected if r.get("reason")})
+        print(
+            f"✂️ Pro Editor Screen ({clip_label}): {len(usable)} steady clean windows kept, "
+            f"{len(rejected)} bad windows rejected {reasons}"
+        )
+
+    pool = usable if usable else in_bounds
+    ranked = sorted(pool, key=lambda x: x["score"], reverse=True)
+    eff_dur = max(0.3, eff_hi - eff_lo)
+    min_gap = max(0.85, (eff_dur / max(needed_n, 1)) * 0.42)
+
+    chosen = []
+    # Step 1: Pick the #1 Hero Hook Shot first, then fill remaining diverse steady cuts
+    for pass_strict in (True, False):
+        for d in ranked:
+            if len(chosen) >= needed_n:
+                break
+            if any(abs(d["t"] - c["t"]) < (min_gap if pass_strict else 0.40) for c in chosen):
+                continue
+            if pass_strict and chosen and d.get("hist") is not None:
+                # Visual variety check against already chosen shots
+                too_similar = any(
+                    c.get("hist") is not None and float(cv2.compareHist(d["hist"], c["hist"], cv2.HISTCMP_BHATTACHARYYA)) < 0.08
+                    for c in chosen
+                )
+                if too_similar and len(ranked) > needed_n + 2:
+                    continue
+            chosen.append(d)
+
+    if len(chosen) < needed_n:
+        max_need = max(cut_durs)
+        fallback_starts = np.linspace(eff_lo, max(eff_lo, eff_hi - max_need), needed_n)
+        for ft in fallback_starts:
+            if len(chosen) >= needed_n:
+                break
+            chosen.append({"t": float(ft), "score": 0.1, "usable": False})
+        while len(chosen) < needed_n:
+            chosen.append(chosen[len(chosen) % len(chosen)])
+
+    # Human Story Flow: Hero Hook Shot stays FIRST (#0), remaining shots flow chronologically!
+    hook_shot = chosen[0]
+    rest_chrono = sorted(chosen[1:needed_n], key=lambda x: x["t"])
+    return [hook_shot] + rest_chrono
 
 
 def select_smart_highlights(video_paths, cut_durs, cfg=None, trims=None):
     """
-    Human-editor-like highlight selector: extracts top visual-energy timestamps
-    from long or multi-clip raw videos, avoids duplicate moments, respects trim bounds,
-    and keeps chronological flow.
+    Pro Human Editor highlight selector:
+    - Screens windows for camera shake, blur, covered/dark lens, and upside-down framing.
+    - Detects whole-clip 180-deg upside-down orientation cleanly.
+    - Places the strongest upright, steady Hero Shot first as the 0-2s Hook.
+    - Dynamically prefers cleaner clips over unusable/shaky multi-clip uploads while respecting trims.
     """
     if not video_paths or not cut_durs:
         return []
@@ -1389,51 +1856,52 @@ def select_smart_highlights(video_paths, cut_durs, cfg=None, trims=None):
                 cut_specs.append((vp, float(st) if eff_dur > cd + 0.2 else lo, float(cd)))
             return cut_specs
 
-        cands = [c for c in score_clip_windows(vp, num_samples=min(42, max(16, int(src_dur * 1.5)))) if lo <= c[0] <= max(lo, hi - 0.3)]
-        ranked = sorted(cands, key=lambda x: x[1], reverse=True)
-        chosen = []
-        min_gap = max(0.9, (eff_dur / max(len(cut_durs), 1)) * 0.45)
-
-        for cand_t, _ in ranked:
-            if all(abs(cand_t - ct) >= min_gap for ct in chosen):
-                chosen.append(cand_t)
-                if len(chosen) >= len(cut_durs):
-                    break
-
-        if len(chosen) < len(cut_durs):
-            fallback_starts = np.linspace(lo, max(lo, hi - max_need), len(cut_durs))
-            for ft in fallback_starts:
-                if len(chosen) >= len(cut_durs):
-                    break
-                if all(abs(float(ft) - ct) >= 0.45 for ct in chosen):
-                    chosen.append(float(ft))
-            while len(chosen) < len(cut_durs):
-                chosen.append(float(fallback_starts[len(chosen) % len(fallback_starts)]))
-
-        chosen = sorted(chosen[:len(cut_durs)])
-        for st, cd in zip(chosen, cut_durs):
-            safe_st = min(max(lo, st), max(lo, hi - cd))
+        details = score_clip_windows(vp, num_samples=min(36, max(12, int(src_dur * 1.4))), return_details=True)
+        picked = _pick_diverse_usable_windows(details, len(cut_durs), lo, hi, cut_durs, os.path.basename(vp))
+        for p_win, cd in zip(picked, cut_durs):
+            safe_st = min(max(lo, p_win["t"]), max(lo, hi - cd))
             cut_specs.append((vp, float(safe_st), float(cd)))
         return cut_specs
 
+    # Multi-clip pool: prioritize clips that actually have clean usable footage
     clip_pools = {}
     clip_bounds = {}
+    clip_usable_cnt = {}
     for vp in video_paths:
         sd = probe_video_duration(vp)
         lo, hi = _bounds(vp, sd)
         clip_bounds[vp] = (lo, hi)
-        cands = [c for c in score_clip_windows(vp, num_samples=min(20, max(6, int(sd * 1.5)))) if lo <= c[0] <= max(lo, hi - 0.3)]
-        clip_pools[vp] = sorted(cands, key=lambda x: x[1], reverse=True)
+        details = [
+            d for d in score_clip_windows(vp, num_samples=min(20, max(6, int(sd * 1.4))), return_details=True)
+            if lo <= d["t"] <= max(lo, hi - 0.25)
+        ]
+        usable_only = sorted([d for d in details if d.get("usable")], key=lambda x: x["score"], reverse=True)
+        rejected_cnt = len(details) - len(usable_only)
+        if rejected_cnt > 0:
+            print(f"✂️ Pro Editor Screen ({os.path.basename(vp)}): {len(usable_only)} clean windows, {rejected_cnt} bad rejected")
+        clip_usable_cnt[vp] = len(usable_only)
+        clip_pools[vp] = usable_only if usable_only else sorted(details, key=lambda x: x["score"], reverse=True)
 
-    used_per_clip = {vp: [] for vp in video_paths}
+    active_clips = [vp for vp in video_paths if clip_usable_cnt[vp] > 0]
+    if not active_clips:
+        active_clips = list(video_paths)
+    elif len(active_clips) < len(video_paths):
+        skipped = [os.path.basename(vp) for vp in video_paths if vp not in active_clips]
+        print(f"✂️ Pro Editor skipped {len(skipped)} completely shaky/unusable clip(s): {skipped}")
+
+    # Pick #1 overall clean Hero Hook clip/moment first, then cycle cleanly across active clips
+    used_per_clip = {vp: [] for vp in active_clips}
     for i, cd in enumerate(cut_durs):
-        vp = video_paths[i % len(video_paths)]
+        if i == 0:
+            vp = max(active_clips, key=lambda p: clip_pools[p][0]["score"] if clip_pools[p] else 0.0)
+        else:
+            vp = active_clips[i % len(active_clips)]
         lo, hi = clip_bounds[vp]
         eff_dur = max(0.3, hi - lo)
         pick_t = lo
-        for cand_t, _ in clip_pools[vp]:
-            if all(abs(cand_t - ut) >= max(0.8, cd * 0.6) for ut in used_per_clip[vp]):
-                pick_t = cand_t
+        for cand in clip_pools[vp]:
+            if all(abs(cand["t"] - ut) >= max(0.8, cd * 0.55) for ut in used_per_clip[vp]):
+                pick_t = cand["t"]
                 break
         used_per_clip[vp].append(pick_t)
         safe_st = min(max(lo, pick_t), max(lo, hi - cd)) if eff_dur > cd + 0.2 else lo
@@ -1469,6 +1937,9 @@ def render_cuts_with_ffmpeg(cut_specs, audio_path, out_path, total_dur, target_w
         elif grade_mode == "dark":
             grade_filter = ",eq=contrast=1.14:brightness=-0.06:saturation=0.90"
 
+        def _rot_expr(clip_path):
+            return "hflip,vflip," if detect_clip_orientation_fix(clip_path) == 180 else ""
+
         def _crop_expr(clip_path):
             cx = detect_subject_center_x(clip_path) if face_track else 0.5
             return f"crop={target_w}:{target_h}:x='max(0,min(iw-ow,(iw-ow)*{cx:.3f}))':y='(ih-oh)/2'"
@@ -1501,7 +1972,7 @@ def render_cuts_with_ffmpeg(cut_specs, audio_path, out_path, total_dur, target_w
             )
             inputs.extend(["-stream_loop", "-1", "-t", f"{max_end + 0.35:.3f}", "-i", single_path])
             fc_parts.append(
-                f"[0:v]scale={target_w}:{target_h}:force_original_aspect_ratio=increase,"
+                f"[0:v]{_rot_expr(single_path)}scale={target_w}:{target_h}:force_original_aspect_ratio=increase,"
                 f"{_crop_expr(single_path)},setsar=1,fps=30,format=yuv420p{grade_filter}[src_v]"
             )
             split_outs = "".join(f"[sp{i}]" for i in range(len(cut_specs)))
@@ -1531,7 +2002,7 @@ def render_cuts_with_ffmpeg(cut_specs, audio_path, out_path, total_dur, target_w
 
                 zoom_f = _zoom_filter(i)
                 fc_parts.append(
-                    f"[{in_idx}:v]scale={target_w}:{target_h}:force_original_aspect_ratio=increase,"
+                    f"[{in_idx}:v]{_rot_expr(clip_path)}scale={target_w}:{target_h}:force_original_aspect_ratio=increase,"
                     f"{_crop_expr(clip_path)},setsar=1{zoom_f},{pts_f},fps=30,format=yuv420p{grade_filter}[v{i}]"
                 )
                 concat_labels.append(f"[v{i}]")

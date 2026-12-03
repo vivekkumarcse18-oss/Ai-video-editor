@@ -1,6 +1,6 @@
 from audio_master import master_voice, mix_voice_and_bgm
 import os, glob, json, shutil, asyncio, subprocess, requests, edge_tts
-from build_video import build_video, download_clip_from_url, download_instagram_reel
+from build_video import build_video, download_clip_from_url, download_instagram_reel, _normalize_social_url
 from upload_youtube import upload_video
 from edit_config import load_edit_config
 
@@ -137,21 +137,26 @@ def run_autopilot():
         f for f in glob.glob(os.path.join(RAW_DIR, "*.*"))
         if f.lower().endswith((".mp4", ".mov", ".mkv", ".webm"))
     ])
-    # Auto-fetch song & style from Reference/Instagram/YouTube audio link if pasted in Music & Hook tab
+    # Auto-fetch song & style from Reference/Instagram/YouTube audio link if pasted in Music & Ref tab
     for link_cand in [
         os.path.join(AUDIO_DIR, "insta_link.txt"),
         os.path.join(BASE_DIR, "References", "style_link.txt")
     ]:
         if os.path.exists(link_cand):
-            u = open(link_cand, "r", encoding="utf-8", errors="ignore").read().strip()
-            if u.startswith("http"):
+            raw_u = open(link_cand, "r", encoding="utf-8", errors="ignore").read().strip()
+            u = next((ln.strip() for ln in raw_u.splitlines() if ln.strip().startswith("http")), "")
+            if u:
                 ref_vid = os.path.join(BASE_DIR, "References", "ref_sample.mp4")
                 insta_mp3 = os.path.join(AUDIO_DIR, "insta_bgm.mp3")
-                if not os.path.exists(insta_mp3):
+                last_marker = os.path.join(BASE_DIR, "References", ".last_url")
+                cached_u = open(last_marker, "r", encoding="utf-8").read().strip() if os.path.exists(last_marker) else ""
+                norm_u = _normalize_social_url(u)
+                need_fetch = not (os.path.exists(insta_mp3) and os.path.getsize(insta_mp3) > 500 and (cached_u == norm_u or cached_u == u))
+                if need_fetch:
                     print(f"Fetching song & style from link: {u}...")
                     vid_ok, aud_ok, err = download_instagram_reel(u, ref_vid, out_audio_path=insta_mp3, base_dir=BASE_DIR)
                     if not aud_ok and not os.path.exists(os.path.join(AUDIO_DIR, "bgm.mp3")) and not my_voices and not script_text:
-                        raise RuntimeError(f"Link se music fetch nahi ho paya ({err}). Kripya Reference Video (.mp4) ya Song (.mp3) upload karein!")
+                        raise RuntimeError(f"Link se music fetch nahi ho paya ({err}). Kripya Song ka naam likh kar search karein ya .mp3/.mp4 upload karein!")
                 if os.path.exists(insta_mp3) and os.path.getsize(insta_mp3) > 500:
                     shutil.copy2(insta_mp3, os.path.join(AUDIO_DIR, "bgm.mp3"))
                 break
@@ -200,8 +205,12 @@ def run_autopilot():
     if has_links:
         yt_ok, yt_err = download_yt_links(links_file)
 
-    if yt_ok:
-        print("2. Downloaded YouTube link(s) from Raw video/links.txt!")
+    if yt_ok and raws:
+        for i, r in enumerate(raws, 1):
+            shutil.copy(r, os.path.join(VIDEOS_DIR, f"raw_{i:02d}.mp4"))
+        print(f"2. Merged {len(raws)} local raw clip(s) + downloaded link clips!")
+    elif yt_ok:
+        print("2. Downloaded video link(s) from Raw video/links.txt!")
     elif raws:
         for f in os.listdir(VIDEOS_DIR):
             os.remove(os.path.join(VIDEOS_DIR, f))

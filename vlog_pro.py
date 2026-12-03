@@ -4,7 +4,8 @@ from build_video import (
     download_instagram_reel, analyze_music_beats, select_smart_highlights,
     render_cuts_with_ffmpeg, probe_video_duration,
     detect_reference_text_style, apply_reference_text_style,
-    apply_timeline_overrides, mix_with_transition_sfx
+    apply_timeline_overrides, mix_with_transition_sfx,
+    _normalize_social_url, filter_clean_video_segments, detect_clip_orientation_fix
 )
 from edit_config import load_edit_config
 
@@ -117,15 +118,19 @@ def run_vlog_pro():
 
     # Auto-fetch song from Instagram Reel link if provided
     insta_mp3 = os.path.join(AUDIO_DIR, "insta_bgm.mp3")
+    last_marker = os.path.join(BASE_DIR, "References", ".last_url")
+    cached_u = open(last_marker, "r", encoding="utf-8").read().strip() if os.path.exists(last_marker) else ""
     for link_cand in [
         os.path.join(AUDIO_DIR, "insta_link.txt"),
         os.path.join(BASE_DIR, "References", "style_link.txt")
     ]:
         if os.path.exists(link_cand):
-            u = open(link_cand, "r", encoding="utf-8", errors="ignore").read().strip()
-            if u.startswith("http"):
+            raw_u = open(link_cand, "r", encoding="utf-8", errors="ignore").read().strip()
+            u = next((ln.strip() for ln in raw_u.splitlines() if ln.strip().startswith("http")), "")
+            if u:
                 ref_vid = os.path.join(BASE_DIR, "References", "ref_sample.mp4")
-                if not os.path.exists(insta_mp3):
+                norm_u = _normalize_social_url(u)
+                if not (os.path.exists(insta_mp3) and os.path.getsize(insta_mp3) > 500 and (cached_u == norm_u or cached_u == u)):
                     print(f"Fetching song from Instagram link: {u}...")
                     download_instagram_reel(u, ref_vid, out_audio_path=insta_mp3, base_dir=BASE_DIR)
                 break
@@ -144,6 +149,7 @@ def run_vlog_pro():
     for clip_path in raws:
         clip_has_audio = has_audio_stream(clip_path)
         segs = parse_silence_segments(clip_path, noise_threshold=silence_thresh) if clip_has_audio else [(0.0, probe_video_duration(clip_path))]
+        segs = filter_clean_video_segments(clip_path, segs)
         if len(segs) >= 2:
             any_multicut_speech = True
         total_uncut_dur += sum(max(0.0, e - s) for s, e in segs)
@@ -311,7 +317,8 @@ def run_vlog_pro():
             in_idx += 1
             a_in_ref = f"[{a_in_idx}:a]"
 
-        vchain = f"[{v_in_idx}:v]scale={target_w}:{target_h}:force_original_aspect_ratio=increase,crop={target_w}:{target_h},setsar=1,fps=30,format=yuv420p"
+        rot_fx = "hflip,vflip," if detect_clip_orientation_fix(clip_path) == 180 else ""
+        vchain = f"[{v_in_idx}:v]{rot_fx}scale={target_w}:{target_h}:force_original_aspect_ratio=increase,crop={target_w}:{target_h},setsar=1,fps=30,format=yuv420p"
         achain = f"{a_in_ref}aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo"
 
         vl = [f"[v{v_in_idx}_{j}]" for j in range(k)]

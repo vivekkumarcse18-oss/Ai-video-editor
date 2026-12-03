@@ -930,6 +930,80 @@ def test_pro_studio_features_e2e(session_id):
     print("✅ All 9 Pro Studio Features Verified Successfully!")
 
 
+def test_pro_human_shot_screening_and_ig_helpers(session_id):
+    print("\n--- Testing Pro Human Shot Screening (Shake, Blur, Covered, Upside-Down) & IG Song Extraction ---")
+    import numpy as np, cv2
+    headers = {"X-Session-ID": session_id}
+    client = app.test_client()
+
+    # 1. Verify /api/links does NOT wipe searched insta_bgm.mp3 when non-HTTP query is present
+    ws_dir = os.path.join(WORKSPACES_ROOT, session_id)
+    aud_dir = os.path.join(ws_dir, "audio")
+    os.makedirs(aud_dir, exist_ok=True)
+    fake_mp3 = os.path.join(aud_dir, "insta_bgm.mp3")
+    with open(fake_mp3, "wb") as f:
+        f.write(b"ID3" + b"\x00" * 1024)
+    r_lk = client.post("/api/links", headers=headers, json={"insta_link": "Kesariya audio", "ref_link": "Kesariya audio"})
+    assert r_lk.status_code == 200
+    assert os.path.exists(fake_mp3), "Non-HTTP song query in /api/links must NOT delete searched insta_bgm.mp3!"
+
+    # 2. Verify IG payload unescaping & song hint discovery
+    sample_html = r'''{"song_name":"Kesariya","artist_name":"Arijit Singh","playable_url_quality_hd":"https:\/\/cdninstagram.com\/v\/test.mp4?a=1\u0026b=2"}'''
+    un = build_video._unescape_ig_payload(sample_html)
+    assert "https://cdninstagram.com/v/test.mp4?a=1&b=2" in un
+    hint = build_video._extract_ig_song_hint(un)
+    assert "Kesariya" in hint and "Arijit Singh" in hint, f"Expected song hint, got: {hint}"
+
+    # 3. Verify Shaky / Covered / Clean Shot Rejection & Highlight Selection
+    tmp_dir = tempfile.mkdtemp(prefix="test_screen_")
+    try:
+        mixed_mp4 = os.path.join(tmp_dir, "mixed_shots.mp4")
+        # Build crisp grid base image to test camera shake vs rock-steady panning
+        w, h, fps = 320, 180, 15
+        fourcc = cv2.VideoWriter_fourcc(*"mp4v")
+        vw = cv2.VideoWriter(mixed_mp4, fourcc, fps, (w, h))
+        grid = np.zeros((h + 120, w + 120, 3), dtype=np.uint8)
+        for yy in range(0, grid.shape[0], 22):
+            cv2.line(grid, (0, yy), (grid.shape[1], yy), (210, 220, 230), 2)
+        for xx in range(0, grid.shape[1], 22):
+            cv2.line(grid, (xx, 0), (xx, grid.shape[0]), (120, 200, 255), 2)
+        cv2.circle(grid, (w // 2 + 60, h // 2 + 60), 32, (40, 230, 80), -1)
+
+        # Segment A (0-4s = 60 frames): Covered dark pocket lens!
+        dark_frm = np.zeros((h, w, 3), dtype=np.uint8)
+        for _ in range(60):
+            vw.write(dark_frm)
+
+        # Segment B (4-8s = 60 frames): Violent camera shake (+/- 35px frame reversals)!
+        for k in range(60):
+            ox = 60 + (35 if k % 2 == 0 else -35)
+            oy = 60 + (22 if (k // 1) % 2 == 0 else -22)
+            vw.write(grid[oy:oy + h, ox:ox + w])
+
+        # Segment C (8-12s = 60 frames): Steady smooth hero pan (+1px/frame) with local bright indicator
+        for k in range(60):
+            ox = 40 + min(30, k // 2)
+            oy = 60
+            clean_frm = grid[oy:oy + h, ox:ox + w].copy()
+            cv2.circle(clean_frm, (50 + k * 2, 90), 16, (0, 80, 255), -1)
+            vw.write(clean_frm)
+        vw.release()
+
+        details = build_video.score_clip_windows(mixed_mp4, num_samples=15, return_details=True)
+        bad_early = [d for d in details if d["t"] < 7.2]
+        good_late = [d for d in details if 8.0 <= d["t"] <= 11.2]
+        assert any(d["reason"] == "dark_or_covered" for d in bad_early), f"Dark pocket not rejected: {bad_early}"
+        assert any(d["reason"] == "shaky_camera" for d in bad_early), f"Violent shake not rejected: {bad_early}"
+        assert any(d["usable"] for d in good_late), f"Clean steady shot should be usable: {good_late}"
+
+        picks = build_video.select_smart_highlights([mixed_mp4], [1.5, 1.5])
+        assert all(st >= 7.5 for _, st, _ in picks), f"Should reject dark/shaky parts and pick clean [8-12s], got {picks}"
+        print(f"  Pro Shot Screen kept clean cuts {[round(p[1], 2) for p in picks]} & rejected dark/shaky 0-8s: SUCCESS")
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+    print("✅ Pro Human Editor Screening & IG Helpers Verified!")
+
+
 if __name__ == "__main__":
     test_session = "suite_test_session"
     try:
@@ -952,6 +1026,7 @@ if __name__ == "__main__":
         test_voice_recorder_and_multi_engine(test_session)
         test_exports_preview_and_download(test_session)
         test_pro_studio_features_e2e("pro_studio_test_session")
+        test_pro_human_shot_screening_and_ig_helpers(test_session)
         test_index_js_syntax()
         print("\n" + "="*60)
         print("🎉 ALL PROJECT INTEGRATION & UNIT TESTS PASSED SUCCESSFULLY! 100% OPERATIONAL!")

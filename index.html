@@ -1833,7 +1833,8 @@
           </div>
           <div class="link-box-row">
             <input type="text" class="input-field" id="inputInstaLink"
-              placeholder="Paste Reel/YT link OR type any song name (e.g. Kesariya)...">
+              placeholder="Paste Reel/YT link OR type any song name (e.g. Kesariya)..."
+              onkeydown="if(event.key==='Enter') saveInstagramLink()">
             <button class="btn btn-mode-primary" id="btnFetchInsta" onclick="saveInstagramLink()">Fetch Music /
               Style</button>
             <button class="btn" onclick="clearSavedLink('insta')" title="Clear saved link">Clear</button>
@@ -2961,15 +2962,17 @@
 
       await saveMetadataChanges();
 
-      // Auto-persist any pasted links even if user skipped clicking "Save Link"
+      // Auto-persist any pasted HTTP links (never wipe searched song MP3 if input holds plain song query)
       const ytVal = (document.getElementById("inputYtLinks")?.value || "").trim();
       const instaVal = (document.getElementById("inputInstaLink")?.value || "").trim();
-      if (ytVal || instaVal) {
+      const instaIsUrl = /^(https?:\/\/|www\.)/i.test(instaVal) || /(instagram\.com|instagr\.am|youtu\.be|youtube\.com)/i.test(instaVal);
+      if (ytVal || instaIsUrl) {
         const linkPayload = {};
         if (ytVal) linkPayload.yt_links = ytVal;
-        if (instaVal) {
-          linkPayload.insta_link = instaVal;
-          linkPayload.ref_link = instaVal;
+        if (instaIsUrl) {
+          const normInsta = /^https?:\/\//i.test(instaVal) ? instaVal : `https://${instaVal}`;
+          linkPayload.insta_link = normInsta;
+          linkPayload.ref_link = normInsta;
         }
         try {
           await apiFetch("/api/links", {
