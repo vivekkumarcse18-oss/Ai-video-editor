@@ -920,7 +920,12 @@ def test_pro_studio_features_e2e(session_id):
     # 7. NLE Layout Elements & Music Link Normalization / Query Endpoint Validation
     with open("index.html", "r", encoding="utf-8") as f:
         ui_html = f.read()
-    for nle_marker in ["studioTimelineDock", "loadTimelineDock", "subTabBtnClips", "subTabBtnVoice", "subTabBtnMusic", "subTabBtnFx", "tlTrackV1", "tlTrackA2"]:
+    for nle_marker in [
+        "studioTimelineDock", "loadTimelineDock", "subTabBtnClips", "subTabBtnVoice",
+        "subTabBtnMusic", "subTabBtnFx", "tlTrackV1", "tlTrackA2",
+        "uploadProgressBanner", "uploadProgressFill", "globalUploadHud",
+        "cancelActiveUpload", "xhr.upload.onprogress", "grid-template-areas"
+    ]:
         assert nle_marker in ui_html, f"Missing NLE marker: {nle_marker}"
     norm_share = build_video._normalize_social_url("https://www.instagram.com/share/reel/ABC123/?igsh=xyz")
     assert norm_share == "https://www.instagram.com/reel/ABC123/"

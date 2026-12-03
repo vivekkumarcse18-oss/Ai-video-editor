@@ -12,77 +12,74 @@
     rel="stylesheet">
   <style>
     :root {
-      /* Base Clean Light Palette */
-      --bg-base: #f8fafc;
-      --bg-surface: #ffffff;
-      --bg-subtle: #f1f5f9;
-      --bg-hover: #e2e8f0;
-      --border-color: #e2e8f0;
-      --border-input: #cbd5e1;
-      --text-main: #0f172a;
-      --text-muted: #475569;
-      --text-dim: #94a3b8;
+      /* Instagram Edits Pro Dark Obsidian Palette */
+      --bg-base: #090b10;
+      --bg-surface: #12151f;
+      --bg-subtle: #181c29;
+      --bg-hover: #22283a;
+      --border-color: #242a3d;
+      --border-input: #313952;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
 
-      /* Dynamic Theme Variables (Default: YouTube Red) */
-      --mode-color: #ff0033;
-      --mode-gradient: linear-gradient(135deg, #ff0033 0%, #d9002c 100%);
-      --mode-glow: rgba(255, 0, 51, 0.28);
-      --mode-bg-subtle: rgba(255, 0, 51, 0.05);
-      --mode-border: #ff0033;
-      --mode-badge-bg: #fee2e2;
-      --mode-badge-text: #dc2626;
+      /* Dynamic Theme Variables (Default: YouTube Red / IG Sunset Accent) */
+      --mode-color: #ff2a54;
+      --mode-gradient: linear-gradient(135deg, #ff2a54 0%, #d9002c 100%);
+      --mode-glow: rgba(255, 42, 84, 0.32);
+      --mode-bg-subtle: rgba(255, 42, 84, 0.10);
+      --mode-border: #ff2a54;
+      --mode-badge-bg: rgba(255, 42, 84, 0.16);
+      --mode-badge-text: #ff6b86;
 
       /* Utility Accents */
       --success: #10b981;
       --success-hover: #059669;
-      --success-subtle: #d1fae5;
+      --success-subtle: rgba(16, 185, 129, 0.15);
       --danger: #ef4444;
       --danger-hover: #dc2626;
-      --accent-blue: #0284c7;
+      --accent-blue: #38bdf8;
 
       --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       --font-mono: 'JetBrains Mono', Consolas, monospace;
-      --radius-sm: 8px;
-      --radius-md: 12px;
-      --radius-lg: 16px;
-      --radius-xl: 20px;
-      --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.05);
-      --shadow-card: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -2px rgba(0, 0, 0, 0.05);
-      --shadow-lg: 0 10px 25px -5px rgba(0, 0, 0, 0.08), 0 8px 10px -6px rgba(0, 0, 0, 0.04);
+      --radius-sm: 10px;
+      --radius-md: 14px;
+      --radius-lg: 18px;
+      --radius-xl: 22px;
+      --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.25);
+      --shadow-card: 0 8px 24px rgba(0, 0, 0, 0.35);
+      --shadow-lg: 0 14px 36px rgba(0, 0, 0, 0.45);
     }
 
     /* ================= DYNAMIC PLATFORM THEMES ================= */
-    /* 1. YouTube Shorts Theme (YouTube Red) */
     body[data-mode="auto_pilot"] {
-      --mode-color: #ff0033;
-      --mode-gradient: linear-gradient(135deg, #ff0033 0%, #cc0029 100%);
-      --mode-glow: rgba(255, 0, 51, 0.28);
-      --mode-bg-subtle: #fff1f2;
-      --mode-border: #ff0033;
-      --mode-badge-bg: #ffe4e6;
-      --mode-badge-text: #e11d48;
+      --mode-color: #ff2a54;
+      --mode-gradient: linear-gradient(135deg, #ff2a54 0%, #cc0029 100%);
+      --mode-glow: rgba(255, 42, 84, 0.30);
+      --mode-bg-subtle: rgba(255, 42, 84, 0.10);
+      --mode-border: #ff2a54;
+      --mode-badge-bg: rgba(255, 42, 84, 0.18);
+      --mode-badge-text: #ff7a93;
     }
 
-    /* 2. Self-Vlog Jump-Cuts Theme (Creator Blue & Teal) */
     body[data-mode="vlog_pro"] {
-      --mode-color: #0284c7;
-      --mode-gradient: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
-      --mode-glow: rgba(2, 132, 199, 0.28);
-      --mode-bg-subtle: #f0f9ff;
-      --mode-border: #0284c7;
-      --mode-badge-bg: #e0f2fe;
-      --mode-badge-text: #0369a1;
+      --mode-color: #38bdf8;
+      --mode-gradient: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%);
+      --mode-glow: rgba(56, 189, 248, 0.32);
+      --mode-bg-subtle: rgba(56, 189, 248, 0.10);
+      --mode-border: #38bdf8;
+      --mode-badge-bg: rgba(56, 189, 248, 0.18);
+      --mode-badge-text: #7dd3fc;
     }
 
-    /* 3. Instagram Reel Sync Theme (Instagram Sunset Gradient) */
     body[data-mode="insta_reel"] {
       --mode-color: #e1306c;
-      --mode-gradient: linear-gradient(135deg, #f09433 0%, #e6683c 25%, #dc2743 50%, #cc2366 75%, #bc1888 100%);
-      --mode-glow: rgba(225, 48, 108, 0.32);
-      --mode-bg-subtle: #fdf2f8;
+      --mode-gradient: linear-gradient(135deg, #f09433 0%, #e6683c 25%, #dc2743 50%, #cc2366 75%, #833ab4 100%);
+      --mode-glow: rgba(225, 48, 108, 0.36);
+      --mode-bg-subtle: rgba(225, 48, 108, 0.11);
       --mode-border: #e1306c;
-      --mode-badge-bg: #fce7f3;
-      --mode-badge-text: #be185d;
+      --mode-badge-bg: rgba(225, 48, 108, 0.18);
+      --mode-badge-text: #f472b6;
     }
 
     * {
@@ -186,21 +183,33 @@
       flex-wrap: wrap;
     }
 
-    /* ================= 2. NLE MAIN WORKSPACE ================= */
+    /* ================= 2. NLE DESKTOP & EDITS MOBILE WORKSPACE ================= */
     .app-main {
       flex: 1;
       max-width: 1520px;
       width: 100%;
       margin: 0 auto;
-      padding: 16px 20px 14px 20px;
+      padding: 16px 20px 24px 20px;
       display: grid;
-      grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
-      gap: 18px;
+      grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+      grid-template-areas:
+        "inspector monitor"
+        "timeline timeline";
+      gap: 16px;
       align-items: start;
     }
 
-    .studio-col-left,
+    .studio-col-left {
+      grid-area: inspector;
+      min-width: 0;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
     .studio-col-right {
+      grid-area: monitor;
       min-width: 0;
       width: 100%;
       display: flex;
@@ -335,52 +344,7 @@
       display: none;
     }
 
-    background: #e0f2fe;
-    color: #0284c7;
-    }
-
-    .mode-insta .engine-icon-pill {
-      background: #fce7f3;
-      color: #be185d;
-    }
-
-    .engine-radio-check {
-      width: 20px;
-      height: 20px;
-      border-radius: 50%;
-      border: 2px solid #cbd5e1;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      transition: border-color 0.2s ease, background-color 0.2s ease;
-    }
-
-    .engine-card.active .engine-radio-check {
-      border-color: var(--mode-color);
-      background: var(--mode-color);
-    }
-
-    .engine-card.active .engine-radio-check::after {
-      content: '';
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: #fff;
-    }
-
-    .engine-title {
-      font-size: 15.5px;
-      font-weight: 700;
-      color: var(--text-main);
-    }
-
-    .engine-desc {
-      font-size: 12.5px;
-      color: var(--text-muted);
-      line-height: 1.45;
-    }
-
-    /* ================= 5. STEP 2: MEDIA INPUTS ================= */
+    /* ================= 5. STEP 2: MEDIA INPUTS & DARK EDITS CONTROLS ================= */
     .sub-tabs-bar {
       display: flex;
       gap: 8px;
@@ -438,31 +402,32 @@
 
     /* Dropzone */
     .file-dropzone {
-      border: 2px dashed #cbd5e1;
+      border: 1.5px dashed #38415c;
       border-radius: var(--radius-md);
-      padding: 26px;
+      padding: 20px;
       text-align: center;
-      background: #f8fafc;
+      background: var(--bg-subtle);
       cursor: pointer;
       transition: all 0.2s ease;
-      margin-bottom: 16px;
+      margin-bottom: 14px;
     }
 
-    .file-dropzone:hover {
+    .file-dropzone:hover,
+    .file-dropzone.drag-over {
       border-color: var(--mode-color);
       background: var(--mode-bg-subtle);
     }
 
     .dropzone-icon {
-      font-size: 30px;
-      margin-bottom: 6px;
+      font-size: 28px;
+      margin-bottom: 5px;
     }
 
     .dropzone-title {
       font-size: 13.5px;
-      font-weight: 600;
+      font-weight: 700;
       color: var(--text-main);
-      margin-bottom: 4px;
+      margin-bottom: 3px;
     }
 
     .dropzone-sub {
@@ -470,24 +435,97 @@
       color: var(--text-muted);
     }
 
+    /* Live Upload Progress Banner & Header Pill */
+    .upload-progress-banner {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.14) 0%, rgba(139, 92, 246, 0.14) 100%);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      margin-bottom: 14px;
+      display: none;
+      animation: fadeIn 0.2s ease;
+    }
+
+    .upload-progress-banner.active {
+      display: block;
+    }
+
+    .upload-prog-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 8px;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #f8fafc;
+    }
+
+    .upload-prog-bar-bg {
+      width: 100%;
+      height: 9px;
+      background: #0f172a;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid #334155;
+    }
+
+    .upload-prog-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #38bdf8, #a855f7, #ec4899);
+      border-radius: 999px;
+      transition: width 0.14s linear;
+    }
+
+    .upload-prog-meta {
+      margin-top: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      color: #cbd5e1;
+      font-family: var(--font-mono);
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .global-upload-hud {
+      display: none;
+      align-items: center;
+      gap: 7px;
+      background: rgba(56, 189, 248, 0.18);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: #bae6fd;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+    }
+
+    .global-upload-hud.active {
+      display: inline-flex;
+    }
+
     /* URL Ingest Box */
     .link-box-row {
       display: flex;
       gap: 10px;
-      margin-bottom: 16px;
+      margin-bottom: 14px;
       align-items: stretch;
     }
 
     .input-field {
       flex: 1;
       min-width: 0;
-      min-height: 46px;
-      background: #ffffff;
+      min-height: 44px;
+      background: #0c0f17;
       border: 1px solid var(--border-input);
       border-radius: var(--radius-sm);
-      padding: 11px 15px;
+      padding: 10px 14px;
       color: var(--text-main);
-      font-size: 15px;
+      font-size: 14px;
       font-family: var(--font-sans);
       outline: none;
       transition: border-color 0.2s ease, box-shadow 0.2s ease;
@@ -571,7 +609,7 @@
 
     /* File List */
     .file-list-wrap {
-      background: #ffffff;
+      background: var(--bg-subtle);
       border: 1px solid var(--border-color);
       border-radius: var(--radius-sm);
       overflow: hidden;
@@ -579,7 +617,7 @@
     }
 
     .file-list-header {
-      background: #f8fafc;
+      background: #141824;
       padding: 9px 14px;
       font-size: 11.5px;
       font-weight: 700;
@@ -594,7 +632,7 @@
       align-items: center;
       justify-content: space-between;
       padding: 10px 14px;
-      border-bottom: 1px solid #f1f5f9;
+      border-bottom: 1px solid var(--border-color);
       font-size: 12.5px;
     }
 
@@ -656,17 +694,17 @@
 
     /* Live Mic Voice Recorder Card */
     .voice-recorder-box {
-      background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 100%);
-      border: 1.5px solid #cbd5e1;
+      background: linear-gradient(135deg, #161b29 0%, #192236 100%);
+      border: 1.5px solid #2e3854;
       border-radius: var(--radius-md);
-      padding: 16px;
+      padding: 14px;
       margin-bottom: 12px;
     }
 
     .voice-recorder-box.recording {
-      background: linear-gradient(135deg, #fff1f2 0%, #ffe4e6 100%);
+      background: linear-gradient(135deg, rgba(239, 68, 68, 0.16) 0%, rgba(190, 18, 60, 0.18) 100%);
       border-color: #ef4444;
-      box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.12);
+      box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.16);
     }
 
     .voice-rec-controls {
@@ -785,10 +823,10 @@
 
     /* Status Card Boxes (Loading, Complete, Error) */
     .status-card-box {
-      background: #ffffff;
+      background: var(--bg-surface);
       border: 1px solid var(--border-color);
       border-radius: var(--radius-md);
-      padding: 24px 20px;
+      padding: 20px 18px;
       text-align: center;
       animation: fadeIn 0.3s ease;
       box-shadow: var(--shadow-sm);
@@ -1079,13 +1117,13 @@
 
     .btn-youtube-pub {
       width: 100%;
-      background: #fff1f2;
-      border: 1px solid #fecdd3;
-      color: #e11d48;
-      font-size: 14.5px;
+      background: rgba(255, 42, 84, 0.12);
+      border: 1px solid rgba(255, 42, 84, 0.35);
+      color: #fb7185;
+      font-size: 14px;
       font-weight: 600;
-      padding: 14px 18px;
-      min-height: 50px;
+      padding: 12px 16px;
+      min-height: 46px;
       border-radius: var(--radius-md);
       cursor: pointer;
       display: flex;
@@ -1096,12 +1134,12 @@
     }
 
     .btn-youtube-pub:hover {
-      background: #ffe4e6;
+      background: rgba(255, 42, 84, 0.22);
     }
 
     /* Export History Card */
     .export-history-card {
-      margin-top: 22px;
+      margin-top: 0;
       width: 100%;
     }
 
@@ -1113,9 +1151,9 @@
       background: var(--mode-gradient);
       color: #fff;
       border: none;
-      padding: 14px 22px;
+      padding: 12px 18px;
       border-radius: 30px;
-      font-size: 15px;
+      font-size: 13.5px;
       font-weight: 700;
       font-family: var(--font-sans);
       cursor: pointer;
@@ -1137,12 +1175,12 @@
       bottom: 82px;
       right: 24px;
       width: 360px;
-      max-width: calc(100vw - 48px);
-      height: 480px;
-      background: #ffffff;
+      max-width: calc(100vw - 32px);
+      height: 470px;
+      background: var(--bg-surface);
       border: 1px solid var(--border-color);
       border-radius: var(--radius-lg);
-      box-shadow: 0 15px 35px rgba(0, 0, 0, 0.12);
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
       display: none;
       flex-direction: column;
       z-index: 101;
@@ -1155,7 +1193,7 @@
 
     .chat-header {
       padding: 14px 18px;
-      background: #f8fafc;
+      background: var(--bg-subtle);
       border-bottom: 1px solid var(--border-color);
       display: flex;
       align-items: center;
@@ -1197,8 +1235,9 @@
 
     .chat-msg.bot {
       align-self: flex-start;
-      background: #f1f5f9;
+      background: var(--bg-subtle);
       color: var(--text-main);
+      border: 1px solid var(--border-color);
       border-bottom-left-radius: 2px;
     }
 
@@ -1207,16 +1246,16 @@
       flex-wrap: wrap;
       gap: 6px;
       padding: 10px 16px;
-      background: #f8fafc;
+      background: var(--bg-base);
       border-top: 1px solid var(--border-color);
     }
 
     .chat-chip {
-      background: #ffffff;
+      background: var(--bg-subtle);
       border: 1px solid var(--border-input);
-      color: var(--text-muted);
-      font-size: 12.5px;
-      padding: 6px 12px;
+      color: var(--text-main);
+      font-size: 12px;
+      padding: 5px 11px;
       border-radius: 14px;
       cursor: pointer;
       transition: border-color 0.15s ease, color 0.15s ease;
@@ -1232,15 +1271,15 @@
       border-top: 1px solid var(--border-color);
       display: flex;
       gap: 8px;
-      background: #ffffff;
+      background: var(--bg-surface);
     }
 
     /* Modal Backdrop */
     .modal-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(15, 23, 42, 0.6);
-      backdrop-filter: blur(4px);
+      background: rgba(5, 7, 12, 0.78);
+      backdrop-filter: blur(6px);
       z-index: 200;
       display: none;
       align-items: center;
@@ -1253,13 +1292,13 @@
     }
 
     .modal-card {
-      background: #ffffff;
+      background: var(--bg-surface);
       border: 1px solid var(--border-color);
       border-radius: var(--radius-lg);
       width: 100%;
       max-width: 480px;
       padding: 24px;
-      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.15);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
     }
 
     /* Toast Notification */
@@ -1347,15 +1386,15 @@
     }
 
     .nle-timeline-dock {
-      max-width: 1520px;
-      width: calc(100% - 40px);
-      margin: 0 auto 24px auto;
-      background: #0f172a;
+      grid-area: timeline;
+      width: 100%;
+      margin: 0;
+      background: #0d1018;
       color: #e2e8f0;
-      border: 1px solid #1e293b;
+      border: 1px solid #23293d;
       border-radius: var(--radius-lg);
-      padding: 14px 18px;
-      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.22);
+      padding: 14px 16px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
     }
 
     .nle-timeline-header {
@@ -1487,83 +1526,114 @@
       font-style: italic;
     }
 
-    /* ================= 9. MOBILE RESPONSIVE ================= */
-    @media (max-width: 960px) {
+    /* ================= 9. INSTAGRAM EDITS PHONE / MOBILE APP RESPONSIVE ================= */
+    @media (max-width: 900px) {
       .app-main {
         grid-template-columns: 1fr;
-        padding: 14px 12px 14px 12px;
-        gap: 14px;
+        grid-template-areas:
+          "monitor"
+          "timeline"
+          "inspector";
+        padding: 10px 10px 84px 10px;
+        gap: 12px;
       }
 
       .nle-timeline-dock {
-        width: calc(100% - 24px);
-        margin: 0 auto 86px auto;
-        padding: 12px;
+        width: 100%;
+        margin: 0;
+        padding: 11px 12px;
       }
 
       .nle-track-row {
-        grid-template-columns: 1fr;
-        gap: 5px;
+        grid-template-columns: 96px 1fr;
+        gap: 8px;
+        padding: 5px 8px;
       }
 
       .app-header {
-        padding: 10px 14px;
+        padding: 8px 12px;
+        gap: 8px;
       }
 
       .brand-title {
-        font-size: 15.5px;
+        font-size: 14.5px;
+      }
+
+      .brand-sub {
+        display: none;
+      }
+
+      .nle-toolbar-center {
+        width: 100%;
+        justify-content: space-between;
+        order: 3;
+        gap: 6px;
       }
 
       .engine-modes-grid {
-        width: 100%;
-        justify-content: space-between;
+        flex: 1;
+        min-width: 200px;
       }
 
       .engine-card {
         flex: 1;
         justify-content: center;
+        padding: 5px 7px;
+      }
+
+      .engine-card .engine-title {
+        font-size: 11.5px;
+      }
+
+      .nle-export-btn {
+        padding: 7px 12px;
+        font-size: 11.5px;
       }
 
       .video-viewport-matte {
-        max-width: 320px;
+        max-width: 245px !important;
       }
 
       .player-actions-row {
-        max-width: 320px;
+        max-width: 100%;
+      }
+
+      /* Edits-style Horizontal Scrollable Tool Icon Bar */
+      .sub-tabs-bar {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 5px;
+        padding: 5px;
+      }
+
+      .sub-tab-btn {
+        flex-direction: column;
+        gap: 3px;
+        padding: 8px 4px;
+        min-height: 52px;
+        font-size: 11px;
+        text-align: center;
       }
 
       .chat-floating-btn {
-        bottom: 16px;
-        right: 16px;
-        padding: 13px 20px;
-        font-size: 14.5px;
+        bottom: 14px;
+        right: 14px;
+        padding: 11px 16px;
+        font-size: 13px;
       }
 
       .chat-drawer {
-        bottom: 78px;
-        right: 14px;
-        width: calc(100vw - 28px);
-        height: 440px;
+        bottom: 72px;
+        right: 12px;
+        width: calc(100vw - 24px);
+        height: 410px;
       }
     }
 
     @media (max-width: 640px) {
-
       .studio-card,
-      .generate-action-card,
       .player-card {
-        padding: 16px 14px;
-      }
-
-      .sub-tabs-bar {
-        flex-direction: column;
-      }
-
-      .sub-tab-btn {
-        width: 100%;
-        justify-content: flex-start;
-        padding: 13px 16px;
-        font-size: 15px;
+        padding: 13px 12px;
       }
 
       .link-box-row {
@@ -1577,22 +1647,12 @@
 
       .link-box-row .btn {
         flex: 1 1 auto;
-        min-height: 48px;
-        font-size: 15px;
+        min-height: 44px;
+        font-size: 13.5px;
       }
 
       .music-meta-grid {
         grid-template-columns: 1fr;
-      }
-
-      .btn-generate {
-        font-size: 16px;
-        min-height: 58px;
-      }
-
-      .btn-download-main {
-        font-size: 15.5px;
-        min-height: 54px;
       }
     }
   </style>
@@ -1665,10 +1725,15 @@
       </select>
     </div>
 
-    <!-- Right Header Actions: Refresh + Primary Export -->
+    <!-- Right Header Actions: Upload Pill + Refresh + Primary Export -->
     <div class="header-actions">
       <span id="headerSessionId" style="display:none;"></span>
       <span id="engineHealthBadge" style="display:none;"><span id="engineHealthText"></span></span>
+
+      <span class="global-upload-hud" id="globalUploadHud">
+        <span>⏳</span>
+        <span id="globalUploadTxt">Uploading 0%</span>
+      </span>
 
       <button class="btn btn-sm" style="background:#1e293b; color:#e2e8f0; border-color:#334155;"
         onclick="syncAllWorkspaceData()" title="Refresh workspace">
@@ -1698,6 +1763,24 @@
           <span style="font-size:11.5px; color:var(--text-muted);" id="txtClipCountSummary">0 clips</span>
         </div>
 
+        <!-- Live Upload Progress HUD (Always Visible During File Uploads) -->
+        <div class="upload-progress-banner" id="uploadProgressBanner">
+          <div class="upload-prog-top">
+            <span id="uploadProgFilename">⏳ Uploading file...</span>
+            <div style="display:flex; align-items:center; gap:8px;">
+              <span id="uploadProgPercent" style="color:#38bdf8; font-family:var(--font-mono);">0%</span>
+              <button type="button" class="btn btn-sm btn-danger" style="min-height:24px; padding:2px 8px; font-size:11px;" onclick="cancelActiveUpload()">✕ Cancel</button>
+            </div>
+          </div>
+          <div class="upload-prog-bar-bg">
+            <div class="upload-prog-bar-fill" id="uploadProgressFill"></div>
+          </div>
+          <div class="upload-prog-meta">
+            <span id="uploadProgSizes">0.0 MB / 0.0 MB</span>
+            <span id="uploadProgSpeed">Starting...</span>
+          </div>
+        </div>
+
         <!-- 4 Focused Editor Tool Tabs -->
         <div class="sub-tabs-bar" style="margin-bottom:14px;">
           <button class="sub-tab-btn active" id="subTabBtnClips" onclick="switchMediaTab('clips')">
@@ -1718,10 +1801,13 @@
         <!-- TAB 1: MEDIA & CLIPS -->
         <div class="tab-content-area active" id="tabContentClips">
           <div class="file-dropzone" id="clipsDropzone" onclick="document.getElementById('fileInputClips').click()"
+            ondragover="event.preventDefault(); this.classList.add('drag-over')"
+            ondragleave="this.classList.remove('drag-over')"
+            ondrop="event.preventDefault(); this.classList.remove('drag-over'); if(event.dataTransfer && event.dataTransfer.files) uploadSelectedFiles(event.dataTransfer.files, 'raw')"
             style="padding:18px 14px;">
             <div class="dropzone-icon">📁</div>
             <div class="dropzone-title">Drop Raw Video Clips Here or Click to Upload</div>
-            <div class="dropzone-sub">Supports .mp4, .mov, .mkv — multiple clips merge smoothly with transitions</div>
+            <div class="dropzone-sub">Supports .mp4, .mov, .mkv — live % progress indicator shown while uploading</div>
             <input type="file" id="fileInputClips" multiple accept="video/*,.mp4,.mov,.mkv" style="display:none;"
               onchange="uploadSelectedFiles(this.files, 'raw')">
           </div>
@@ -1747,7 +1833,7 @@
         <!-- TAB 2: VOICE, MIC & AI SCRIPT -->
         <div class="tab-content-area" id="tabContentVoice">
           <div
-            style="background:#f8fafc; border:1px solid var(--border-color); border-radius:var(--radius-sm); padding:11px; margin-bottom:12px;">
+            style="background:var(--bg-subtle); border:1px solid var(--border-color); border-radius:var(--radius-sm); padding:11px; margin-bottom:12px;">
             <div style="font-size:12px; font-weight:700; color:var(--text-main); margin-bottom:6px;">
               ✨ AI Viral Script &amp; Stock B-Roll Generator
             </div>
@@ -1922,7 +2008,7 @@
           </div>
 
           <div
-            style="display:flex; gap:12px; flex-wrap:wrap; font-size:12px; color:var(--text-main); padding:10px; background:#f8fafc; border:1px solid var(--border-color); border-radius:var(--radius-sm); margin-bottom:12px;">
+            style="display:flex; gap:12px; flex-wrap:wrap; font-size:12px; color:var(--text-main); padding:10px; background:var(--bg-subtle); border:1px solid var(--border-color); border-radius:var(--radius-sm); margin-bottom:12px;">
             <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;"><input type="checkbox"
                 id="chkKaraoke" checked onchange="saveProPolishConfig()"> Word Karaoke Pop</label>
             <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;"><input type="checkbox"
@@ -2087,47 +2173,47 @@
       </section>
     </div>
 
+    <!-- BOTTOM MULTI-TRACK VISUAL NLE TIMELINE DOCK (Between Monitor & Tools on Phone!) -->
+    <section class="nle-timeline-dock" id="studioTimelineDock">
+      <div class="nle-timeline-header">
+        <div class="nle-timeline-title">
+          <span>🎞️ Multi-Track NLE Timeline</span>
+          <span style="font-size:11px; font-weight:500; color:#94a3b8; text-transform:none;">Click any track to inspect
+            &amp; edit</span>
+        </div>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <span class="nle-timecode-pill" id="nleTotalDuration">00:00.0</span>
+          <button type="button" class="btn btn-sm" style="background:#1e293b; color:#cbd5e1; border-color:#334155;"
+            onclick="loadTimelineDock()">↻ Sync Tracks</button>
+        </div>
+      </div>
+
+      <div class="nle-tracks-stack">
+        <div class="nle-track-row" onclick="switchMediaTab('fx')">
+          <div class="nle-track-label"><span class="nle-track-tag" style="background:#92400e;">V2</span> Hook &amp; Text
+          </div>
+          <div class="nle-track-lane" id="tlTrackV2"><span class="nle-clip-empty">No hook or caption lines yet</span>
+          </div>
+        </div>
+        <div class="nle-track-row" onclick="switchMediaTab('clips')">
+          <div class="nle-track-label"><span class="nle-track-tag" style="background:#0369a1;">V1</span> Video Clips</div>
+          <div class="nle-track-lane" id="tlTrackV1"><span class="nle-clip-empty">Drop video clips or add link in Media
+              tab</span></div>
+        </div>
+        <div class="nle-track-row" onclick="switchMediaTab('voice')">
+          <div class="nle-track-label"><span class="nle-track-tag" style="background:#047857;">A1</span> Voice / Mic</div>
+          <div class="nle-track-lane" id="tlTrackA1"><span class="nle-clip-empty">Record mic or enter AI script</span>
+          </div>
+        </div>
+        <div class="nle-track-row" onclick="switchMediaTab('music')">
+          <div class="nle-track-label"><span class="nle-track-tag" style="background:#6d28d9;">A2</span> Music + SFX</div>
+          <div class="nle-track-lane" id="tlTrackA2"><span class="nle-clip-empty">Search song, paste Reel link, or pick
+              BGM</span></div>
+        </div>
+      </div>
+    </section>
+
   </main>
-
-  <!-- ================= BOTTOM MULTI-TRACK VISUAL NLE TIMELINE DOCK ================= -->
-  <section class="nle-timeline-dock" id="studioTimelineDock">
-    <div class="nle-timeline-header">
-      <div class="nle-timeline-title">
-        <span>🎞️ Multi-Track NLE Timeline</span>
-        <span style="font-size:11px; font-weight:500; color:#94a3b8; text-transform:none;">Click any track to inspect
-          &amp; edit</span>
-      </div>
-      <div style="display:flex; align-items:center; gap:8px;">
-        <span class="nle-timecode-pill" id="nleTotalDuration">00:00.0</span>
-        <button type="button" class="btn btn-sm" style="background:#1e293b; color:#cbd5e1; border-color:#334155;"
-          onclick="loadTimelineDock()">↻ Sync Tracks</button>
-      </div>
-    </div>
-
-    <div class="nle-tracks-stack">
-      <div class="nle-track-row" onclick="switchMediaTab('fx')">
-        <div class="nle-track-label"><span class="nle-track-tag" style="background:#92400e;">V2</span> Hook &amp; Text
-        </div>
-        <div class="nle-track-lane" id="tlTrackV2"><span class="nle-clip-empty">No hook or caption lines yet</span>
-        </div>
-      </div>
-      <div class="nle-track-row" onclick="switchMediaTab('clips')">
-        <div class="nle-track-label"><span class="nle-track-tag" style="background:#0369a1;">V1</span> Video Clips</div>
-        <div class="nle-track-lane" id="tlTrackV1"><span class="nle-clip-empty">Drop video clips or add link in Media
-            tab</span></div>
-      </div>
-      <div class="nle-track-row" onclick="switchMediaTab('voice')">
-        <div class="nle-track-label"><span class="nle-track-tag" style="background:#047857;">A1</span> Voice / Mic</div>
-        <div class="nle-track-lane" id="tlTrackA1"><span class="nle-clip-empty">Record mic or enter AI script</span>
-        </div>
-      </div>
-      <div class="nle-track-row" onclick="switchMediaTab('music')">
-        <div class="nle-track-label"><span class="nle-track-tag" style="background:#6d28d9;">A2</span> Music + SFX</div>
-        <div class="nle-track-lane" id="tlTrackA2"><span class="nle-clip-empty">Search song, paste Reel link, or pick
-            BGM</span></div>
-      </div>
-    </div>
-  </section>
 
   <!-- ================= FLOATING AI DIRECTOR & EDIT CHAT ================= -->
   <button class="chat-floating-btn" onclick="toggleChatDrawer()">
@@ -2336,36 +2422,112 @@
       return s.charAt(0).toUpperCase() + s.slice(1);
     }
 
-    // Upload Files
+    // Live Upload Files with Real-Time XHR Progress Indicator
+    let ACTIVE_UPLOAD_XHR = null;
+
+    function _setUploadHud(active, label = "", pct = 0, sizesTxt = "", speedTxt = "") {
+      const banner = document.getElementById("uploadProgressBanner");
+      const hud = document.getElementById("globalUploadHud");
+      const hudTxt = document.getElementById("globalUploadTxt");
+      const fnEl = document.getElementById("uploadProgFilename");
+      const pctEl = document.getElementById("uploadProgPercent");
+      const fillEl = document.getElementById("uploadProgressFill");
+      const szEl = document.getElementById("uploadProgSizes");
+      const spEl = document.getElementById("uploadProgSpeed");
+      if (!active) {
+        if (banner) banner.classList.remove("active");
+        if (hud) hud.classList.remove("active");
+        return;
+      }
+      if (banner) banner.classList.add("active");
+      if (hud) hud.classList.add("active");
+      const pInt = Math.max(0, Math.min(100, Math.round(pct)));
+      if (hudTxt) hudTxt.innerText = `Uploading ${pInt}%`;
+      if (fnEl && label) fnEl.innerText = label;
+      if (pctEl) pctEl.innerText = `${pInt}%`;
+      if (fillEl) fillEl.style.width = `${pInt}%`;
+      if (szEl && sizesTxt) szEl.innerText = sizesTxt;
+      if (spEl && speedTxt) spEl.innerText = speedTxt;
+    }
+
+    function cancelActiveUpload() {
+      if (ACTIVE_UPLOAD_XHR) {
+        try { ACTIVE_UPLOAD_XHR.abort(); } catch (e) {}
+        ACTIVE_UPLOAD_XHR = null;
+        _setUploadHud(false);
+        showToast("Upload cancelled.");
+      }
+    }
+
+    function _uploadSingleFileWithProgress(file, category, idx, totalFiles) {
+      return new Promise((resolve) => {
+        const fd = new FormData();
+        fd.append("file", file);
+        const xhr = new XMLHttpRequest();
+        ACTIVE_UPLOAD_XHR = xhr;
+        const startMs = Date.now();
+        const totalMb = (file.size / (1024 * 1024)).toFixed(1);
+        const qTxt = totalFiles > 1 ? ` (${idx + 1}/${totalFiles})` : "";
+
+        _setUploadHud(true, `⏳ Uploading ${file.name}${qTxt}...`, 2, `0.0 MB / ${totalMb} MB`, "Connecting...");
+
+        xhr.upload.onprogress = (ev) => {
+          if (!ev.lengthComputable) return;
+          const pct = Math.min(99, (ev.loaded / Math.max(1, ev.total)) * 100);
+          const sentMb = (ev.loaded / (1024 * 1024)).toFixed(1);
+          const elapsedS = Math.max(0.2, (Date.now() - startMs) / 1000);
+          const mbps = (ev.loaded / (1024 * 1024)) / elapsedS;
+          const remS = mbps > 0.02 ? Math.max(1, Math.round((ev.total - ev.loaded) / (mbps * 1024 * 1024))) : 0;
+          const spTxt = ev.loaded >= ev.total
+            ? "⚡ Saving & indexing on server..."
+            : `${mbps.toFixed(1)} MB/s • ~${remS}s left`;
+          _setUploadHud(true, `⏳ Uploading ${file.name}${qTxt}...`, ev.loaded >= ev.total ? 100 : pct, `${sentMb} MB / ${totalMb} MB`, spTxt);
+        };
+
+        xhr.upload.onload = () => {
+          _setUploadHud(true, `⚡ Processing ${file.name}${qTxt}...`, 100, `${totalMb} MB / ${totalMb} MB`, "Saving on server...");
+        };
+
+        xhr.onload = () => {
+          ACTIVE_UPLOAD_XHR = null;
+          let data = {};
+          try { data = JSON.parse(xhr.responseText || "{}"); } catch (e) { data = { error: `HTTP ${xhr.status}` }; }
+          if (xhr.status >= 200 && xhr.status < 300) {
+            showToast(`✅ Uploaded: ${data.filename || file.name}`);
+            resolve(true);
+          } else {
+            showToast(`Upload failed: ${data.error || xhr.status}`);
+            resolve(false);
+          }
+        };
+
+        xhr.onerror = () => {
+          ACTIVE_UPLOAD_XHR = null;
+          showToast(`Network error while uploading ${file.name}`);
+          resolve(false);
+        };
+
+        xhr.onabort = () => {
+          ACTIVE_UPLOAD_XHR = null;
+          resolve(false);
+        };
+
+        xhr.open("POST", `/api/upload/${category}`);
+        if (CURRENT_SESSION) xhr.setRequestHeader("X-Session-ID", CURRENT_SESSION);
+        xhr.send(fd);
+      });
+    }
+
     async function uploadSelectedFiles(files, category) {
       if (!files || files.length === 0) return;
       for (let i = 0; i < files.length; i++) {
-        const file = files[i];
-        const fd = new FormData();
-        fd.append("file", file);
-        showToast(`Uploading ${file.name}...`);
-
-        try {
-          const res = await apiFetch(`/api/upload/${category}`, {
-            method: "POST",
-            body: fd
-          });
-          const rawText = await res.text();
-          let data = {};
-          try {
-            data = JSON.parse(rawText);
-          } catch (parseErr) {
-            data = { error: rawText || `Server error (HTTP ${res.status})` };
-          }
-          if (res.ok) {
-            showToast(`Uploaded: ${data.filename}`);
-          } else {
-            showToast(`Upload failed: ${data.error}`);
-          }
-        } catch (e) {
-          showToast(`Network error: ${e.message}`);
-        }
+        await _uploadSingleFileWithProgress(files[i], category, i, files.length);
       }
+      _setUploadHud(false);
+      ["fileInputClips", "fileInputVoice", "fileInputBgm", "fileInputRefReel"].forEach(id => {
+        const inp = document.getElementById(id);
+        if (inp) inp.value = "";
+      });
       syncAllWorkspaceData();
     }
 
