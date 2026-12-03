@@ -111,30 +111,33 @@
       transition: background-color 0.2s ease;
     }
 
-    /* ================= 1. HEADER ================= */
+    /* ================= 1. TOP NLE STUDIO TOOLBAR ================= */
     .app-header {
-      background: var(--bg-surface);
-      border-bottom: 1px solid var(--border-color);
-      padding: 14px 28px;
+      background: #0f172a;
+      color: #f8fafc;
+      border-bottom: 1px solid #1e293b;
+      padding: 10px 20px;
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
       position: sticky;
       top: 0;
-      z-index: 50;
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+      z-index: 60;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.18);
     }
 
     .brand-group {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
     }
 
     .brand-icon-box {
-      width: 38px;
-      height: 38px;
-      border-radius: var(--radius-md);
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
       background: var(--mode-gradient);
       display: flex;
       align-items: center;
@@ -144,47 +147,55 @@
     }
 
     .brand-title {
-      font-size: 19px;
+      font-size: 16px;
       font-weight: 800;
-      letter-spacing: -0.6px;
-      color: var(--text-main);
+      letter-spacing: -0.4px;
+      color: #ffffff;
       display: flex;
       align-items: center;
       gap: 8px;
     }
 
     .brand-platform-pill {
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 700;
       background: var(--mode-badge-bg);
       color: var(--mode-badge-text);
-      padding: 3px 9px;
+      padding: 2px 8px;
       border-radius: 20px;
       letter-spacing: 0.2px;
       transition: all 0.3s ease;
     }
 
     .brand-sub {
-      font-size: 11.5px;
-      color: var(--text-muted);
+      font-size: 11px;
+      color: #94a3b8;
     }
 
     .header-actions {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
+      flex-wrap: wrap;
     }
 
-    /* ================= 2. MAIN LAYOUT ================= */
+    .nle-toolbar-center {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    /* ================= 2. NLE MAIN WORKSPACE ================= */
     .app-main {
       flex: 1;
-      max-width: 1400px;
+      max-width: 1520px;
       width: 100%;
       margin: 0 auto;
-      padding: 24px;
+      padding: 16px 20px 14px 20px;
       display: grid;
-      grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.95fr);
-      gap: 24px;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+      gap: 18px;
       align-items: start;
     }
 
@@ -192,15 +203,18 @@
     .studio-col-right {
       min-width: 0;
       width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
     }
 
-    /* ================= 3. CARDS & CONTAINERS ================= */
+    /* ================= 3. CARDS & INSPECTOR CONTAINERS ================= */
     .studio-card {
       background: var(--bg-surface);
       border: 1px solid var(--border-color);
       border-radius: var(--radius-lg);
-      padding: 22px;
-      margin-bottom: 22px;
+      padding: 18px;
+      margin-bottom: 0;
       box-shadow: var(--shadow-card);
       transition: all 0.2s ease;
     }
@@ -213,102 +227,116 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 16px;
-      padding-bottom: 12px;
+      margin-bottom: 12px;
+      padding-bottom: 10px;
       border-bottom: 1px solid var(--border-color);
+      gap: 8px;
+      flex-wrap: wrap;
     }
 
     .card-title {
-      font-size: 15px;
+      font-size: 14px;
       font-weight: 700;
       color: var(--text-main);
       display: flex;
       align-items: center;
-      gap: 9px;
+      gap: 8px;
     }
 
     .step-number {
-      width: 24px;
-      height: 24px;
+      width: 22px;
+      height: 22px;
       background: var(--mode-color);
       color: #fff;
       border-radius: 50%;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 12px;
+      font-size: 11px;
       font-weight: 800;
       transition: background 0.3s ease;
     }
 
-    /* ================= 4. STEP 1: ENGINE MODE CARDS ================= */
+    /* ================= 4. COMPACT TOOLBAR ENGINE SWITCH ================= */
     .engine-modes-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 12px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: #1e293b;
+      padding: 4px;
+      border-radius: 10px;
+      border: 1px solid #334155;
     }
 
     .engine-card {
-      background: var(--bg-surface);
-      border: 2px solid var(--border-color);
-      border-radius: var(--radius-md);
-      padding: 16px 14px;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 7px;
+      padding: 6px 11px;
       cursor: pointer;
       display: flex;
-      flex-direction: column;
-      gap: 7px;
-      transition: all 0.2s ease;
+      align-items: center;
+      gap: 6px;
+      color: #cbd5e1;
+      transition: all 0.18s ease;
       position: relative;
+      white-space: nowrap;
     }
 
     .engine-card:hover {
-      background: var(--bg-subtle);
-      border-color: #cbd5e1;
+      background: rgba(255, 255, 255, 0.08);
+      color: #ffffff;
     }
 
-    /* Platform Specific Card States */
+    /* Platform Specific Active Pills */
     .engine-card.mode-yt.active {
-      background: #fff5f5;
-      border-color: #ff0033;
-      box-shadow: 0 0 16px rgba(255, 0, 51, 0.16);
+      background: #ff0033;
+      border-color: #ff4d6d;
+      color: #ffffff;
+      box-shadow: 0 2px 10px rgba(255, 0, 51, 0.35);
     }
 
     .engine-card.mode-vlog.active {
-      background: #f0f9ff;
-      border-color: #0284c7;
-      box-shadow: 0 0 16px rgba(2, 132, 199, 0.16);
+      background: #0284c7;
+      border-color: #38bdf8;
+      color: #ffffff;
+      box-shadow: 0 2px 10px rgba(2, 132, 199, 0.35);
     }
 
     .engine-card.mode-insta.active {
-      background: #fdf2f8;
-      border-color: #e1306c;
-      box-shadow: 0 0 18px rgba(225, 48, 108, 0.18);
+      background: linear-gradient(135deg, #f09433 0%, #dc2743 55%, #bc1888 100%);
+      border-color: #f472b6;
+      color: #ffffff;
+      box-shadow: 0 2px 10px rgba(225, 48, 108, 0.38);
     }
 
     .engine-card-header {
       display: flex;
       align-items: center;
-      justify-content: space-between;
+      justify-content: center;
     }
 
     .engine-icon-pill {
-      width: 38px;
-      height: 38px;
-      border-radius: 10px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 19px;
+      width: auto;
+      height: auto;
+      border-radius: 0;
+      background: transparent !important;
+      font-size: 14px;
     }
 
-    .mode-yt .engine-icon-pill {
-      background: #fee2e2;
-      color: #dc2626;
+    .engine-card .engine-title {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: inherit;
     }
 
-    .mode-vlog .engine-icon-pill {
-      background: #e0f2fe;
-      color: #0284c7;
+    .engine-card .engine-desc,
+    .engine-card .engine-radio-check {
+      display: none;
+    }
+
+    background: #e0f2fe;
+    color: #0284c7;
     }
 
     .mode-insta .engine-icon-pill {
@@ -671,8 +699,17 @@
     }
 
     @keyframes recPulse {
-      0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.4; transform: scale(1.25); }
+
+      0%,
+      100% {
+        opacity: 1;
+        transform: scale(1);
+      }
+
+      50% {
+        opacity: 0.4;
+        transform: scale(1.25);
+      }
     }
 
     .rec-timer {
@@ -1249,24 +1286,242 @@
       opacity: 1;
     }
 
+    /* ================= 8B. NLE TOOLBAR BUTTONS & MULTI-TRACK TIMELINE DOCK ================= */
+    .nle-ratio-group {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      background: #1e293b;
+      padding: 3px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+    }
+
+    .nle-ratio-group .btn-sm {
+      background: transparent;
+      color: #cbd5e1;
+      border: none;
+      min-height: 28px;
+      padding: 4px 9px;
+      font-size: 11.5px;
+      font-weight: 700;
+    }
+
+    .nle-ratio-group .btn-sm.btn-mode-primary {
+      background: var(--mode-gradient);
+      color: #ffffff;
+    }
+
+    .nle-header-select {
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      font-family: var(--font-sans);
+      cursor: pointer;
+    }
+
+    .nle-export-btn {
+      background: var(--mode-gradient);
+      color: #ffffff;
+      border: none;
+      border-radius: 9px;
+      padding: 8px 16px;
+      font-size: 12.5px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      box-shadow: 0 3px 12px var(--mode-glow);
+      transition: transform 0.15s ease, box-shadow 0.2s ease;
+      font-family: var(--font-sans);
+    }
+
+    .nle-export-btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 5px 18px var(--mode-glow);
+    }
+
+    .nle-timeline-dock {
+      max-width: 1520px;
+      width: calc(100% - 40px);
+      margin: 0 auto 24px auto;
+      background: #0f172a;
+      color: #e2e8f0;
+      border: 1px solid #1e293b;
+      border-radius: var(--radius-lg);
+      padding: 14px 18px;
+      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.22);
+    }
+
+    .nle-timeline-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid #1e293b;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .nle-timeline-title {
+      font-size: 12.5px;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+      color: #f8fafc;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .nle-timecode-pill {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      background: #1e293b;
+      color: #38bdf8;
+      padding: 3px 9px;
+      border-radius: 6px;
+      border: 1px solid #334155;
+    }
+
+    .nle-tracks-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .nle-track-row {
+      display: grid;
+      grid-template-columns: 140px 1fr;
+      align-items: center;
+      gap: 10px;
+      background: #162033;
+      border: 1px solid #24324b;
+      border-radius: 8px;
+      padding: 6px 10px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .nle-track-row:hover {
+      border-color: #475569;
+      background: #1b2840;
+    }
+
+    .nle-track-label {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #cbd5e1;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .nle-track-tag {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 5px;
+      border-radius: 4px;
+      background: #334155;
+      color: #f8fafc;
+    }
+
+    .nle-track-lane {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      min-height: 28px;
+      scrollbar-width: thin;
+    }
+
+    .nle-clip-block {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+      border: 1px solid transparent;
+    }
+
+    .nle-clip-v2 {
+      background: rgba(245, 158, 11, 0.2);
+      border-color: rgba(245, 158, 11, 0.55);
+      color: #fde68a;
+    }
+
+    .nle-clip-v1 {
+      background: rgba(56, 189, 248, 0.2);
+      border-color: rgba(56, 189, 248, 0.55);
+      color: #bae6fd;
+    }
+
+    .nle-clip-a1 {
+      background: rgba(16, 185, 129, 0.2);
+      border-color: rgba(16, 185, 129, 0.55);
+      color: #a7f3d0;
+    }
+
+    .nle-clip-a2 {
+      background: rgba(168, 85, 247, 0.22);
+      border-color: rgba(168, 85, 247, 0.55);
+      color: #e9d5ff;
+    }
+
+    .nle-clip-empty {
+      font-size: 11px;
+      color: #64748b;
+      font-style: italic;
+    }
+
     /* ================= 9. MOBILE RESPONSIVE ================= */
     @media (max-width: 960px) {
       .app-main {
         grid-template-columns: 1fr;
-        padding: 16px 14px 92px 14px;
-        gap: 18px;
+        padding: 14px 12px 14px 12px;
+        gap: 14px;
+      }
+
+      .nle-timeline-dock {
+        width: calc(100% - 24px);
+        margin: 0 auto 86px auto;
+        padding: 12px;
+      }
+
+      .nle-track-row {
+        grid-template-columns: 1fr;
+        gap: 5px;
       }
 
       .app-header {
-        padding: 12px 14px;
+        padding: 10px 14px;
       }
 
       .brand-title {
-        font-size: 17px;
+        font-size: 15.5px;
       }
 
       .engine-modes-grid {
-        grid-template-columns: 1fr;
+        width: 100%;
+        justify-content: space-between;
+      }
+
+      .engine-card {
+        flex: 1;
+        justify-content: center;
       }
 
       .video-viewport-matte {
@@ -1345,11 +1600,11 @@
 
 <body data-mode="auto_pilot">
 
-  <!-- ================= TOP HEADER ================= -->
+  <!-- ================= TOP NLE STUDIO TOOLBAR ================= -->
   <header class="app-header">
     <div class="brand-group">
       <div class="brand-icon-box" id="brandIconBox">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.5"
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.5"
           stroke-linecap="round" stroke-linejoin="round">
           <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
         </svg>
@@ -1359,183 +1614,172 @@
           <span>VIDEO AUTOMATION</span>
           <span class="brand-platform-pill" id="brandPlatformPill">YouTube Shorts</span>
         </div>
-        <span class="brand-sub">AI Automated Video Production Studio</span>
+        <span class="brand-sub" id="step2HintText">Pro AI NLE Studio</span>
       </div>
     </div>
 
+    <!-- Center Transport: Mode + Ratio + Quality -->
+    <div class="nle-toolbar-center" title="Choose Platform & Automation Mode"
+      aria-label="Choose Platform & Automation Mode">
+      <div class="engine-modes-grid">
+        <div class="engine-card mode-yt active" id="cardModeAutoPilot" onclick="selectEngineMode('auto_pilot')">
+          <div class="engine-card-header">
+            <div class="engine-icon-pill">▶️</div>
+            <div class="engine-radio-check"></div>
+          </div>
+          <div class="engine-title">YouTube Shorts</div>
+          <div class="engine-desc">Smart Highlight Cuts + xfade Transitions + Voice/Music &amp; Captions</div>
+        </div>
+
+        <div class="engine-card mode-vlog" id="cardModeVlog" onclick="selectEngineMode('vlog_pro')">
+          <div class="engine-card-header">
+            <div class="engine-icon-pill">✂️</div>
+            <div class="engine-radio-check"></div>
+          </div>
+          <div class="engine-title">Self-Vlog</div>
+          <div class="engine-desc">Cuts dead air &amp; highlights, adds flash transitions &amp; 3-step zoom</div>
+        </div>
+
+        <div class="engine-card mode-insta" id="cardModeReel" onclick="selectEngineMode('insta_reel')">
+          <div class="engine-card-header">
+            <div class="engine-icon-pill">📸</div>
+            <div class="engine-radio-check"></div>
+          </div>
+          <div class="engine-title">Insta Reel</div>
+          <div class="engine-desc">Picks best visual highlights synced to music beats + xfade transitions</div>
+        </div>
+      </div>
+
+      <div class="nle-ratio-group" title="Video Aspect Ratio">
+        <button type="button" class="btn btn-sm btn-mode-primary" id="ratioBtn_9_16"
+          onclick="setAspectRatio('9:16')">9:16</button>
+        <button type="button" class="btn btn-sm" id="ratioBtn_1_1" onclick="setAspectRatio('1:1')">1:1</button>
+        <button type="button" class="btn btn-sm" id="ratioBtn_16_9" onclick="setAspectRatio('16:9')">16:9</button>
+      </div>
+
+      <select class="nle-header-select" id="selExportQuality" onchange="saveMetadataChanges()" title="Export Quality">
+        <option value="auto" selected>Auto HD/4K</option>
+        <option value="720p">720p Fast</option>
+        <option value="1080p">1080p HD</option>
+        <option value="4k">4K Ultra</option>
+      </select>
+    </div>
+
+    <!-- Right Header Actions: Refresh + Primary Export -->
     <div class="header-actions">
-      <!-- Hidden technical session & health diagnostics -->
       <span id="headerSessionId" style="display:none;"></span>
       <span id="engineHealthBadge" style="display:none;"><span id="engineHealthText"></span></span>
 
-      <button class="btn btn-sm" onclick="syncAllWorkspaceData()" title="Refresh workspace data">
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2" />
+      <button class="btn btn-sm" style="background:#1e293b; color:#e2e8f0; border-color:#334155;"
+        onclick="syncAllWorkspaceData()" title="Refresh workspace">
+        ↻ Refresh
+      </button>
+
+      <button class="nle-export-btn" id="btnMainGenerate" onclick="startVideoAutomation()">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
+          <polygon points="5 3 19 12 5 21 5 3" />
         </svg>
-        <span>Refresh</span>
+        <span id="btnMainGenerateText">⚡ GENERATE YOUTUBE SHORTS</span>
       </button>
     </div>
   </header>
 
-  <!-- ================= MAIN LAYOUT ================= -->
+  <!-- ================= MAIN NLE WORKSPACE ================= -->
   <main class="app-main">
 
-    <!-- LEFT COLUMN: CREATOR STUDIO -->
+    <!-- LEFT PANE: MEDIA & INSPECTOR TOOLS -->
     <div class="studio-col-left">
-
-      <!-- STEP 1: ENGINE MODE SELECTOR -->
-      <section class="studio-card">
-        <div class="card-title-row">
+      <section class="studio-card" style="padding:16px 18px;">
+        <div class="card-title-row" style="margin-bottom:12px;">
           <div class="card-title">
-            <span class="step-number">1</span>
-            <span>Choose Platform & Automation Mode</span>
+            <span class="step-number">🎛️</span>
+            <span>Studio Inspector — Media, Audio, Style &amp; FX</span>
           </div>
+          <span style="font-size:11.5px; color:var(--text-muted);" id="txtClipCountSummary">0 clips</span>
         </div>
 
-        <div class="engine-modes-grid">
-          <!-- Mode 1: YouTube Shorts Auto-Pilot -->
-          <div class="engine-card mode-yt active" id="cardModeAutoPilot" onclick="selectEngineMode('auto_pilot')">
-            <div class="engine-card-header">
-              <div class="engine-icon-pill">▶️</div>
-              <div class="engine-radio-check"></div>
-            </div>
-            <div class="engine-title">YouTube Shorts</div>
-            <div class="engine-desc">Smart Highlight Cuts + xfade Transitions + Voice/Music &amp; Captions</div>
-          </div>
-
-          <!-- Mode 2: Self-Vlog Jump-Cuts -->
-          <div class="engine-card mode-vlog" id="cardModeVlog" onclick="selectEngineMode('vlog_pro')">
-            <div class="engine-card-header">
-              <div class="engine-icon-pill">✂️</div>
-              <div class="engine-radio-check"></div>
-            </div>
-            <div class="engine-title">Self-Vlog Jump-Cuts</div>
-            <div class="engine-desc">Cuts dead air &amp; highlights, adds flash transitions &amp; 3-step zoom</div>
-            </div>
-
-            <!-- Mode 3: Instagram Reel Beat Sync -->
-            <div class="engine-card mode-insta" id="cardModeReel" onclick="selectEngineMode('insta_reel')">
-              <div class="engine-card-header">
-                <div class="engine-icon-pill">📸</div>
-                <div class="engine-radio-check"></div>
-              </div>
-              <div class="engine-title">Instagram Reel</div>
-              <div class="engine-desc">Picks best visual highlights synced to music beats + xfade transitions</div>
-            </div>
-          </div>
-
-          <!-- 1-Click Pro Presets & Aspect Ratio Strip -->
-          <div style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border-color); display:flex; flex-direction:column; gap:10px;">
-            <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
-              <span style="font-size:12px; font-weight:700; color:var(--text-main);">🎨 1-Click Pro Presets:</span>
-              <div style="display:flex; gap:6px; flex-wrap:wrap;" id="proPresetsBar">
-                <button type="button" class="btn btn-sm" id="presetBtn_hormozi" onclick="applyStudioPreset('hormozi')">🔥 Hormozi Viral</button>
-                <button type="button" class="btn btn-sm" id="presetBtn_cinematic" onclick="applyStudioPreset('cinematic')">🎬 Cinematic</button>
-                <button type="button" class="btn btn-sm" id="presetBtn_dark_motivation" onclick="applyStudioPreset('dark_motivation')">🖤 Dark Motivation</button>
-                <button type="button" class="btn btn-sm" id="presetBtn_tech_clean" onclick="applyStudioPreset('tech_clean')">⚡ Tech Clean</button>
-              </div>
-            </div>
-            <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
-              <span style="font-size:12px; font-weight:700; color:var(--text-main);">📐 Video Aspect Ratio:</span>
-              <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                <button type="button" class="btn btn-sm btn-mode-primary" id="ratioBtn_9_16" onclick="setAspectRatio('9:16')">9:16 Reels / Shorts</button>
-                <button type="button" class="btn btn-sm" id="ratioBtn_1_1" onclick="setAspectRatio('1:1')">1:1 Square</button>
-                <button type="button" class="btn btn-sm" id="ratioBtn_16_9" onclick="setAspectRatio('16:9')">16:9 YouTube</button>
-              </div>
-            </div>
-          </div>
-      </section>
-
-      <!-- STEP 2: MEDIA INPUTS & SCRIPT -->
-      <section class="studio-card">
-        <div class="card-title-row">
-          <div class="card-title">
-            <span class="step-number">2</span>
-            <span>Add Media & Script</span>
-          </div>
-          <span style="font-size:12px; color:var(--text-muted);" id="step2HintText">Simple 1-Click Uploads</span>
-        </div>
-
-        <!-- Sub Tabs -->
-        <div class="sub-tabs-bar">
+        <!-- 4 Focused Editor Tool Tabs -->
+        <div class="sub-tabs-bar" style="margin-bottom:14px;">
           <button class="sub-tab-btn active" id="subTabBtnClips" onclick="switchMediaTab('clips')">
-            <span>📹 Video Clips & Links</span>
+            <span>📹 Media</span>
             <span id="badgeClipCount" style="opacity:0.75;">(0)</span>
           </button>
           <button class="sub-tab-btn" id="subTabBtnVoice" onclick="switchMediaTab('voice')">
-            <span>🎙️ Voice & Script</span>
+            <span>🎙️ Voice &amp; Script</span>
           </button>
           <button class="sub-tab-btn" id="subTabBtnMusic" onclick="switchMediaTab('music')">
-            <span>🎵 Music & Hook Title</span>
+            <span>🎵 Music &amp; Ref</span>
+          </button>
+          <button class="sub-tab-btn" id="subTabBtnFx" onclick="switchMediaTab('fx')">
+            <span>✨ Text &amp; FX</span>
           </button>
         </div>
 
-        <!-- SUB TAB 1: VIDEO CLIPS & LINKS -->
+        <!-- TAB 1: MEDIA & CLIPS -->
         <div class="tab-content-area active" id="tabContentClips">
-          <!-- Dropzone -->
-          <div class="file-dropzone" id="clipsDropzone" onclick="document.getElementById('fileInputClips').click()">
+          <div class="file-dropzone" id="clipsDropzone" onclick="document.getElementById('fileInputClips').click()"
+            style="padding:18px 14px;">
             <div class="dropzone-icon">📁</div>
             <div class="dropzone-title">Drop Raw Video Clips Here or Click to Upload</div>
-            <div class="dropzone-sub">Supports .mp4, .mov, .mkv (Multiple files accepted)</div>
+            <div class="dropzone-sub">Supports .mp4, .mov, .mkv — multiple clips merge smoothly with transitions</div>
             <input type="file" id="fileInputClips" multiple accept="video/*,.mp4,.mov,.mkv" style="display:none;"
               onchange="uploadSelectedFiles(this.files, 'raw')">
           </div>
 
-          <!-- YouTube Link Box -->
           <div class="link-box-row">
             <input type="text" class="input-field" id="inputYtLinks"
-              placeholder="Paste your video link here (or multiple URLs separated by newlines)...">
+              placeholder="Paste YouTube / Reel clip links (one or multiple URLs)...">
             <button class="btn btn-mode-primary" onclick="saveYouTubeLinks()">Save Link</button>
             <button class="btn" onclick="clearSavedLink('yt')" title="Clear saved link">Clear</button>
           </div>
 
-          <!-- Uploaded Videos List -->
           <div class="file-list-wrap">
             <div class="file-list-header">
-              <span>UPLOADED VIDEO CLIPS</span>
-              <span id="txtClipCountSummary">0 clips</span>
+              <span>CLIPS BIN (Trim Start/End &amp; Reorder)</span>
+              <span style="font-size:10.5px; color:var(--text-dim);">Used on Track V1</span>
             </div>
             <div id="fileListClips">
-              <div class="empty-hint">No clips uploaded yet. Upload a clip above or paste a YouTube link.</div>
+              <div class="empty-hint">No clips uploaded yet. Upload a clip above or paste a video link.</div>
             </div>
           </div>
         </div>
 
-        <!-- SUB TAB 2: VOICE & SCRIPT -->
+        <!-- TAB 2: VOICE, MIC & AI SCRIPT -->
         <div class="tab-content-area" id="tabContentVoice">
-          <!-- AI Topic -> Script & Stock B-Roll Generator -->
-          <div style="background:#f8fafc; border:1px solid var(--border-color); border-radius:var(--radius-sm); padding:12px; margin-bottom:12px;">
+          <div
+            style="background:#f8fafc; border:1px solid var(--border-color); border-radius:var(--radius-sm); padding:11px; margin-bottom:12px;">
             <div style="font-size:12px; font-weight:700; color:var(--text-main); margin-bottom:6px;">
               ✨ AI Viral Script &amp; Stock B-Roll Generator
             </div>
             <div class="link-box-row" style="margin-bottom:6px;">
               <input type="text" class="input-field" id="inputAiTopic"
                 placeholder="Enter topic (e.g. Gym discipline, Top 3 AI tools)...">
-              <button type="button" class="btn btn-mode-primary" id="btnGenAiScript" onclick="generateAiTopicScript()">✍️ Write Script</button>
+              <button type="button" class="btn btn-mode-primary" id="btnGenAiScript"
+                onclick="generateAiTopicScript()">✍️ Write Script</button>
             </div>
-            <label style="font-size:11.5px; color:var(--text-muted); display:inline-flex; align-items:center; gap:6px; cursor:pointer;">
+            <label
+              style="font-size:11.5px; color:var(--text-muted); display:inline-flex; align-items:center; gap:6px; cursor:pointer;">
               <input type="checkbox" id="chkFetchStockBroll"> Also auto-fetch free HD stock B-Roll clips for this topic
             </label>
           </div>
 
-          <div style="margin-bottom:14px;">
+          <div style="margin-bottom:12px;">
             <label
-              style="font-size:12.5px; font-weight:700; color:var(--text-main); display:flex; justify-content:space-between; margin-bottom:6px;">
-              <span>📝 AI Hindi Voice Script (Auto-generates speech + subtitles)</span>
+              style="font-size:12px; font-weight:700; color:var(--text-main); display:flex; justify-content:space-between; margin-bottom:5px;">
+              <span>📝 AI Voiceover Script (Hindi / Hinglish / English)</span>
               <span id="txtScriptWordCount"
-                style="color:var(--accent-blue); font-family:var(--font-mono); font-size:11.5px;">0 words (~0s)</span>
+                style="color:var(--accent-blue); font-family:var(--font-mono); font-size:11px;">0 words (~0s)</span>
             </label>
-            <textarea class="input-field" id="inputAiScript"
-              placeholder="Paste your script here (supports Hindi, Hinglish, and English voiceovers)..."
-              oninput="updateScriptCount()" onchange="saveMetadataChanges()"></textarea>
+            <textarea class="input-field" id="inputAiScript" style="min-height:80px;"
+              placeholder="Paste your script here (or record your real voice below)..." oninput="updateScriptCount()"
+              onchange="saveMetadataChanges()"></textarea>
           </div>
 
-          <div style="margin-top:16px; padding-top:16px; border-top:1px solid var(--border-color);">
-            <div style="font-size:12.5px; font-weight:700; color:var(--text-main); margin-bottom:8px;">
-              🎙️ Record Your Own Voiceover OR Upload Audio (Auto-Synced in Video)
+          <div style="padding-top:12px; border-top:1px solid var(--border-color);">
+            <div style="font-size:12px; font-weight:700; color:var(--text-main); margin-bottom:8px;">
+              🎙️ Live Mic Recorder OR Audio Upload (Track A1)
             </div>
 
-            <!-- Live Browser Mic Recorder -->
             <div class="voice-recorder-box" id="voiceRecorderBox">
               <div class="voice-rec-controls">
                 <div class="rec-status-pill">
@@ -1544,10 +1788,12 @@
                   <span class="rec-timer" id="txtRecTimer" style="display:none;">00:00</span>
                 </div>
                 <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                  <button type="button" class="btn btn-mode-primary" id="btnStartVoiceRec" onclick="startVoiceRecording()">
+                  <button type="button" class="btn btn-mode-primary" id="btnStartVoiceRec"
+                    onclick="startVoiceRecording()">
                     🎙️ Start Recording
                   </button>
-                  <button type="button" class="btn btn-danger" id="btnStopVoiceRec" onclick="stopVoiceRecording()" style="display:none; font-weight:700;">
+                  <button type="button" class="btn btn-danger" id="btnStopVoiceRec" onclick="stopVoiceRecording()"
+                    style="display:none; font-weight:700;">
                     ⏹ Stop &amp; Save Voice
                   </button>
                 </div>
@@ -1555,208 +1801,218 @@
               <div class="rec-meter-bar">
                 <div class="rec-meter-fill" id="recMeterFill"></div>
               </div>
-              <div id="recPreviewWrap" style="display:none; margin-top:12px; padding-top:10px; border-top:1px dashed #cbd5e1;">
+              <div id="recPreviewWrap"
+                style="display:none; margin-top:10px; padding-top:8px; border-top:1px dashed #cbd5e1;">
                 <div style="font-size:11.5px; font-weight:700; color:#059669; margin-bottom:6px;" id="txtRecSavedHint">
                   ✅ Voice saved! Sun kar check karein — video generate karne par yahi voice use hogi:
                 </div>
-                <audio id="recPreviewAudio" controls style="width:100%; height:36px;"></audio>
+                <audio id="recPreviewAudio" controls style="width:100%; height:34px;"></audio>
               </div>
             </div>
 
-            <div class="file-dropzone" style="padding:16px;"
+            <div class="file-dropzone" style="padding:12px;"
               onclick="document.getElementById('fileInputVoice').click()">
-              <div style="font-size:12.5px; font-weight:600;">📁 Or Upload Recorded Voice File (.mp3, .wav, .m4a, .webm)</div>
-              <div class="dropzone-sub">Whisper automatically creates word-synced captions from your voice!</div>
+              <div style="font-size:12px; font-weight:600;">📁 Or Upload Recorded Voice File (.mp3, .wav, .m4a, .webm)
+              </div>
+              <div class="dropzone-sub">Whisper auto-syncs word captions from your voice!</div>
               <input type="file" id="fileInputVoice" accept="audio/*,.mp3,.wav,.m4a,.webm,.ogg" style="display:none;"
                 onchange="uploadSelectedFiles(this.files, 'voice')">
             </div>
             <div id="fileListVoice"></div>
-
-            <!-- Interactive Caption Editor (Edit / Fix Hinglish Words) -->
-            <div style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border-color);">
-              <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
-                <span style="font-size:12px; font-weight:700; color:var(--text-main);">✍️ Edit Synced Captions (Fix Spellings)</span>
-                <div style="display:flex; gap:6px;">
-                  <button type="button" class="btn btn-sm" onclick="loadCaptionsEditor()">↻ Load</button>
-                  <button type="button" class="btn btn-sm btn-mode-primary" onclick="saveCaptionsEditor()">💾 Save Captions</button>
-                </div>
-              </div>
-              <div id="captionsEditorList" style="max-height:190px; overflow-y:auto; display:flex; flex-direction:column; gap:6px;">
-                <div class="empty-hint" style="padding:10px;">Click "Load" after generating/transcribing voice to edit caption lines.</div>
-              </div>
-            </div>
           </div>
         </div>
 
-        <!-- SUB TAB 3: MUSIC & HOOK TITLE -->
+        <!-- TAB 3: MUSIC LINK / SONG SEARCH & REFERENCE -->
         <div class="tab-content-area" id="tabContentMusic">
-          <div class="music-meta-grid">
-            <div>
-              <label style="font-size:12px; font-weight:700; color:var(--text-main); display:block; margin-bottom:6px;">
-                🏷️ Video Hook Banner Title
-              </label>
-              <input type="text" class="input-field" id="inputHookTitle"
-                placeholder="Enter your hook banner title here..." onchange="saveMetadataChanges()" style="width:100%;">
-              <span style="font-size:11px; color:var(--text-muted);">Shown in top red banner during the first 4
-                seconds.</span>
-            </div>
+          <div style="font-size:12.5px; font-weight:700; color:var(--text-main); margin-bottom:6px;">
+            🎵 Fetch Song by Link OR Song Name (Track A2 + Reference Style)
+          </div>
+          <div style="font-size:11.5px; color:var(--text-muted); margin-bottom:8px;">
+            Paste Instagram/YouTube link <b>OR directly type a song name</b> (e.g. <code>Kesariya audio</code>,
+            <code>Phonk drift</code>) to auto-download music!
+          </div>
+          <div class="link-box-row">
+            <input type="text" class="input-field" id="inputInstaLink"
+              placeholder="Paste Reel/YT link OR type any song name (e.g. Kesariya)...">
+            <button class="btn btn-mode-primary" id="btnFetchInsta" onclick="saveInstagramLink()">Fetch Music /
+              Style</button>
+            <button class="btn" onclick="clearSavedLink('insta')" title="Clear saved link">Clear</button>
+          </div>
+          <div id="txtInstaFetchStatus"
+            style="font-size:11.5px; color:var(--text-muted); margin-bottom:10px; min-height:16px;"></div>
 
-            <div>
-              <label style="font-size:12px; font-weight:700; color:var(--text-main); display:block; margin-bottom:6px;">
-                🎬 Export Quality
-              </label>
-              <select class="input-field" id="selExportQuality" onchange="saveMetadataChanges()" style="width:100%;">
-                <option value="auto" selected>Auto (4K if Raw is 4K, else 1080p)</option>
-                <option value="720p">720p Turbo Fast (2.5x Faster Render)</option>
-                <option value="1080p">1080p Full HD (1080x1920)</option>
-                <option value="4k">4K Ultra HD (2160x3840)</option>
-              </select>
+          <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+            <div class="file-dropzone" style="padding:13px; flex:1; min-width:170px;"
+              onclick="document.getElementById('fileInputBgm').click()">
+              <div style="font-size:12px; font-weight:600;">🎵 Upload Song (.mp3 / .wav)</div>
+              <input type="file" id="fileInputBgm" accept="audio/*,.mp3,.wav,.m4a" style="display:none;"
+                onchange="uploadSelectedFiles(this.files, 'bgm')">
+            </div>
+            <div class="file-dropzone" style="padding:13px; flex:1; min-width:170px;"
+              onclick="document.getElementById('fileInputRefReel').click()">
+              <div style="font-size:12px; font-weight:600;">📸 Upload Reference Reel (.mp4 Style+Song)</div>
+              <input type="file" id="fileInputRefReel" accept="video/*,.mp4,.mov" style="display:none;"
+                onchange="uploadSelectedFiles(this.files, 'reference')">
+            </div>
+          </div>
+          <div id="fileListBgm"></div>
+
+          <div style="margin-top:12px; padding-top:12px; border-top:1px solid var(--border-color);">
+            <div style="font-size:12px; font-weight:700; color:var(--text-main); margin-bottom:6px;">
+              🎼 Built-In Royalty-Free BGM Library (1-Click Tracks)
+            </div>
+            <div id="bgmLibraryPills" style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-sm" onclick="applyBuiltinBgmTrack('phonk_drift')">🔥 Phonk
+                808</button>
+              <button type="button" class="btn btn-sm" onclick="applyBuiltinBgmTrack('cinematic_tension')">🎬
+                Cinematic</button>
+              <button type="button" class="btn btn-sm" onclick="applyBuiltinBgmTrack('lofi_chill')">☕ Lo-Fi
+                Chill</button>
+              <button type="button" class="btn btn-sm" onclick="applyBuiltinBgmTrack('upbeat_tech')">⚡ Upbeat
+                Tech</button>
+              <button type="button" class="btn btn-sm" onclick="applyBuiltinBgmTrack('sad_emotional')">🎹
+                Emotional</button>
+              <button type="button" class="btn btn-sm" onclick="applyBuiltinBgmTrack('action_riser')">🏎️ Action
+                Trap</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 4: TEXT OVERLAYS, PRESETS, PRO FX & CAPTIONS -->
+        <div class="tab-content-area" id="tabContentFx">
+          <div style="margin-bottom:12px; padding-bottom:12px; border-bottom:1px solid var(--border-color);">
+            <div style="font-size:12px; font-weight:700; color:var(--text-main); margin-bottom:6px;">🎨 1-Click Pro
+              Editing Presets</div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;" id="proPresetsBar">
+              <button type="button" class="btn btn-sm" id="presetBtn_hormozi" onclick="applyStudioPreset('hormozi')">🔥
+                Hormozi Viral</button>
+              <button type="button" class="btn btn-sm" id="presetBtn_cinematic"
+                onclick="applyStudioPreset('cinematic')">🎬 Cinematic</button>
+              <button type="button" class="btn btn-sm" id="presetBtn_dark_motivation"
+                onclick="applyStudioPreset('dark_motivation')">🖤 Dark Motivation</button>
+              <button type="button" class="btn btn-sm" id="presetBtn_tech_clean"
+                onclick="applyStudioPreset('tech_clean')">⚡ Tech Clean</button>
             </div>
           </div>
 
-          <div style="margin-top:16px; padding-top:16px; border-top:1px solid var(--border-color);">
-            <div style="font-size:12.5px; font-weight:700; color:var(--text-main); margin-bottom:6px;">
-              🎵 Background Music (.mp3) or Instagram Reference Reel (Style + Song Auto-Fetch)
+          <div class="music-meta-grid" style="margin-bottom:12px;">
+            <div>
+              <label
+                style="font-size:11.5px; font-weight:700; color:var(--text-main); display:block; margin-bottom:4px;">🏷️
+                Top Hook Banner (First 4s)</label>
+              <input type="text" class="input-field" id="inputHookTitle" placeholder="Enter hook banner title..."
+                onchange="saveMetadataChanges()" style="width:100%;">
             </div>
-            <div class="link-box-row">
-              <input type="text" class="input-field" id="inputInstaLink"
-                placeholder="Paste Instagram Reel link (auto-fetches Song + Video Font/Style)...">
-              <button class="btn btn-mode-primary" id="btnFetchInsta" onclick="saveInstagramLink()">Save &amp; Fetch</button>
-              <button class="btn" onclick="clearSavedLink('insta')" title="Clear saved link">Clear</button>
+            <div>
+              <label
+                style="font-size:11.5px; font-weight:700; color:var(--text-main); display:block; margin-bottom:4px;">💧
+                Watermark / @Handle</label>
+              <input type="text" class="input-field" id="inputWatermarkText" placeholder="@YourChannel (optional)"
+                onchange="saveProPolishConfig()" style="width:100%;">
             </div>
-            <div id="txtInstaFetchStatus" style="font-size:11.5px; color:var(--text-muted); margin-bottom:8px;"></div>
-            <div style="display:flex; gap:10px; flex-wrap:wrap;">
-              <div class="file-dropzone" style="padding:14px; flex:1; min-width:190px;" onclick="document.getElementById('fileInputBgm').click()">
-                <div style="font-size:12.5px; font-weight:600;">🎵 Upload Song (.mp3 / .wav)</div>
-                <input type="file" id="fileInputBgm" accept="audio/*,.mp3,.wav,.m4a" style="display:none;"
-                  onchange="uploadSelectedFiles(this.files, 'bgm')">
-              </div>
-              <div class="file-dropzone" style="padding:14px; flex:1; min-width:190px;" onclick="document.getElementById('fileInputRefReel').click()">
-                <div style="font-size:12.5px; font-weight:600;">📸 Or Upload Reference Reel (.mp4 Style+Song)</div>
-                <input type="file" id="fileInputRefReel" accept="video/*,.mp4,.mov" style="display:none;"
-                  onchange="uploadSelectedFiles(this.files, 'reference')">
-              </div>
-            </div>
-            <div id="fileListBgm"></div>
+          </div>
 
-            <!-- Built-in Royalty-Free BGM Library -->
-            <div style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border-color);">
-              <div style="font-size:12px; font-weight:700; color:var(--text-main); margin-bottom:6px;">
-                🎼 Built-In Royalty-Free BGM Library (1-Click Studio Tracks)
-              </div>
-              <div id="bgmLibraryPills" style="display:flex; gap:6px; flex-wrap:wrap;">
-                <button type="button" class="btn btn-sm" onclick="applyBuiltinBgmTrack('phonk_drift')">🔥 Phonk 808</button>
-                <button type="button" class="btn btn-sm" onclick="applyBuiltinBgmTrack('cinematic_tension')">🎬 Cinematic</button>
-                <button type="button" class="btn btn-sm" onclick="applyBuiltinBgmTrack('lofi_chill')">☕ Lo-Fi Chill</button>
-                <button type="button" class="btn btn-sm" onclick="applyBuiltinBgmTrack('upbeat_tech')">⚡ Upbeat Tech</button>
-                <button type="button" class="btn btn-sm" onclick="applyBuiltinBgmTrack('sad_emotional')">🎹 Emotional</button>
-                <button type="button" class="btn btn-sm" onclick="applyBuiltinBgmTrack('action_riser')">🏎️ Action Trap</button>
+          <div style="margin-bottom:12px;">
+            <label
+              style="font-size:11.5px; font-weight:700; color:var(--text-main); display:block; margin-bottom:4px;">📣
+              End-Screen CTA (Last 1.8s)</label>
+            <input type="text" class="input-field" id="inputCtaText" placeholder="FOLLOW FOR MORE 🔥"
+              onchange="saveProPolishConfig()" style="width:100%;">
+          </div>
+
+          <div
+            style="display:flex; gap:12px; flex-wrap:wrap; font-size:12px; color:var(--text-main); padding:10px; background:#f8fafc; border:1px solid var(--border-color); border-radius:var(--radius-sm); margin-bottom:12px;">
+            <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;"><input type="checkbox"
+                id="chkKaraoke" checked onchange="saveProPolishConfig()"> Word Karaoke Pop</label>
+            <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;"><input type="checkbox"
+                id="chkFaceTrack" checked onchange="saveProPolishConfig()"> Face Auto-Track</label>
+            <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;"><input type="checkbox"
+                id="chkSfx" checked onchange="saveProPolishConfig()"> Whoosh SFX</label>
+            <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;"><input type="checkbox"
+                id="chkSpeedRamp" onchange="saveProPolishConfig()"> Speed Ramp FX</label>
+          </div>
+
+          <div style="padding-top:10px; border-top:1px solid var(--border-color);">
+            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
+              <span style="font-size:12px; font-weight:700; color:var(--text-main);">✍️ Edit Synced Captions (Fix
+                Spellings)</span>
+              <div style="display:flex; gap:6px;">
+                <button type="button" class="btn btn-sm" onclick="loadCaptionsEditor()">↻ Load</button>
+                <button type="button" class="btn btn-sm btn-mode-primary" onclick="saveCaptionsEditor()">💾 Save
+                  Captions</button>
               </div>
             </div>
-
-            <!-- Pro Polish: Watermark, End CTA & FX Toggles -->
-            <div style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border-color);">
-              <div class="music-meta-grid" style="margin-bottom:10px;">
-                <div>
-                  <label style="font-size:11.5px; font-weight:700; color:var(--text-main); display:block; margin-bottom:4px;">💧 Watermark / @Handle</label>
-                  <input type="text" class="input-field" id="inputWatermarkText" placeholder="@YourChannel (optional)" onchange="saveProPolishConfig()" style="width:100%;">
-                </div>
-                <div>
-                  <label style="font-size:11.5px; font-weight:700; color:var(--text-main); display:block; margin-bottom:4px;">📣 End-Screen CTA (Last 1.8s)</label>
-                  <input type="text" class="input-field" id="inputCtaText" placeholder="FOLLOW FOR MORE 🔥" onchange="saveProPolishConfig()" style="width:100%;">
-                </div>
-              </div>
-              <div style="display:flex; gap:14px; flex-wrap:wrap; font-size:12px; color:var(--text-main);">
-                <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;"><input type="checkbox" id="chkKaraoke" checked onchange="saveProPolishConfig()"> Word Karaoke Pop</label>
-                <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;"><input type="checkbox" id="chkFaceTrack" checked onchange="saveProPolishConfig()"> Face Auto-Track</label>
-                <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;"><input type="checkbox" id="chkSfx" checked onchange="saveProPolishConfig()"> Transition Whoosh SFX</label>
-                <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;"><input type="checkbox" id="chkSpeedRamp" onchange="saveProPolishConfig()"> Speed Ramp FX</label>
-              </div>
+            <div id="captionsEditorList"
+              style="max-height:170px; overflow-y:auto; display:flex; flex-direction:column; gap:6px;">
+              <div class="empty-hint" style="padding:10px;">Click "Load" after generating/transcribing voice to edit
+                caption lines.</div>
             </div>
           </div>
         </div>
       </section>
-
-      <!-- STEP 3: GENERATE ACTION & CLEAN STATUS -->
-      <section class="generate-action-card">
-        <!-- 1. Idle State: Big Action Button -->
-        <button class="btn-generate" id="btnMainGenerate" onclick="startVideoAutomation()">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
-            <polygon points="5 3 19 12 5 21 5 3" />
-          </svg>
-          <span id="btnMainGenerateText">⚡ GENERATE YOUTUBE SHORTS</span>
-        </button>
-
-        <!-- 2. Loading State: Clean Animated Spinner & Friendly Progress -->
-        <div class="status-card-box loading-state" id="boxStateLoading" style="display:none;">
-          <div class="loading-spinner-ring"></div>
-          <div class="status-card-title">🎬 Video Editing in Progress...</div>
-          <div class="status-card-desc" id="txtLoadingDesc">
-            AI aapke clips aur music ko process kar raha hai. Kripya thoda intezar karein (usually 30–50 seconds lagte
-            hain)...
-          </div>
-          <div class="progress-bar-bg" style="margin: 16px 0 12px 0;">
-            <div class="progress-bar-fill indeterminate" id="progressBarFill"></div>
-          </div>
-          <div style="display:flex; justify-content:space-between; align-items:center;">
-            <span id="txtCurrentActionText" style="font-size:12px; color:var(--mode-color); font-weight:700;">✨ Starting
-              video engine...</span>
-            <div style="display:flex; align-items:center; gap:10px;">
-              <span id="txtLoadingElapsed"
-                style="font-size:11.5px; color:var(--text-muted); font-family:var(--font-mono);">0s</span>
-              <button class="btn btn-sm btn-danger" onclick="stopActiveJob()">⏹ Cancel</button>
-            </div>
-          </div>
-        </div>
-
-        <!-- 3. Complete State: Celebratory Success Card -->
-        <div class="status-card-box complete-state" id="boxStateComplete" style="display:none;">
-          <div class="complete-icon-badge">✓</div>
-          <div class="status-card-title" style="color:#059669;">🎉 Video Editing Complete!</div>
-          <div class="status-card-desc">
-            Aapka video successfully ban kar ready ho gaya hai. Aap ise seedhe download kar sakte hain ya player me dekh
-            sakte hain!
-          </div>
-          <div style="display:flex; gap:10px; margin-top:16px; width:100%;">
-            <a class="btn btn-success" id="btnCompleteDownload" href="#" download
-              onclick="return handleDownloadClick(event)" style="flex:1; padding:12px; font-weight:700;">
-              ⬇️ Download MP4
-            </a>
-            <button class="btn" onclick="resetToGenerateNew()" style="flex:1; padding:12px;">
-              ⚡ Create Another Video
-            </button>
-          </div>
-        </div>
-
-        <!-- 4. Error State: Helpful Retry Card -->
-        <div class="status-card-box error-state" id="boxStateError" style="display:none;">
-          <div class="error-icon-badge">⚠️</div>
-          <div class="status-card-title" style="color:#dc2626;">Could Not Complete Video</div>
-          <div class="status-card-desc" id="txtErrorMessage">
-            Video edit nahi ho paya. Kripya check karein ki clips aur audio link sahi hai ya nahi.
-          </div>
-          <button class="btn btn-mode-primary" onclick="resetToGenerateNew()" style="margin-top:14px; width:100%;">
-            🔄 Try Again
-          </button>
-        </div>
-
-        <!-- Hidden Debug Log Container -->
-        <div style="display:none;">
-          <div id="liveLogsContainer"></div>
-          <div id="progressBox"></div>
-          <div id="txtProgressStepName"></div>
-        </div>
-      </section>
-
     </div>
 
-    <!-- RIGHT COLUMN: VIDEO PLAYER & EXPORTS -->
+    <!-- RIGHT PANE: CINEMA PREVIEW MONITOR, RENDER STATUS & EXPORTS -->
     <div class="studio-col-right">
 
-      <section class="player-card">
+      <!-- Render Status Cards -->
+      <div class="status-card-box loading-state" id="boxStateLoading" style="display:none; margin-bottom:0;">
+        <div class="loading-spinner-ring"></div>
+        <div class="status-card-title">🎬 Video Editing in Progress...</div>
+        <div class="status-card-desc" id="txtLoadingDesc">
+          AI aapke clips aur music ko process kar raha hai (usually 25–45 seconds)...
+        </div>
+        <div class="progress-bar-bg" style="margin: 12px 0 10px 0;">
+          <div class="progress-bar-fill indeterminate" id="progressBarFill"></div>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span id="txtCurrentActionText" style="font-size:12px; color:var(--mode-color); font-weight:700;">✨ Starting
+            video engine...</span>
+          <div style="display:flex; align-items:center; gap:10px;">
+            <span id="txtLoadingElapsed"
+              style="font-size:11.5px; color:var(--text-muted); font-family:var(--font-mono);">0s</span>
+            <button class="btn btn-sm btn-danger" onclick="stopActiveJob()">⏹ Cancel</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="status-card-box complete-state" id="boxStateComplete" style="display:none; margin-bottom:0;">
+        <div class="complete-icon-badge">✓</div>
+        <div class="status-card-title" style="color:#059669;">🎉 Video Editing Complete!</div>
+        <div class="status-card-desc">Aapka video ready hai — Monitor me dekhein ya seedhe MP4 download karein.</div>
+        <div style="display:flex; gap:10px; margin-top:12px; width:100%;">
+          <a class="btn btn-success" id="btnCompleteDownload" href="#" download
+            onclick="return handleDownloadClick(event)" style="flex:1; padding:10px; font-weight:700;">
+            ⬇️ Download MP4
+          </a>
+          <button class="btn" onclick="resetToGenerateNew()" style="flex:1; padding:10px;">
+            ⚡ Reset Ready
+          </button>
+        </div>
+      </div>
+
+      <div class="status-card-box error-state" id="boxStateError" style="display:none; margin-bottom:0;">
+        <div class="error-icon-badge">⚠️</div>
+        <div class="status-card-title" style="color:#dc2626;">Could Not Complete Video</div>
+        <div class="status-card-desc" id="txtErrorMessage">
+          Video edit nahi ho paya. Kripya check karein ki clips aur audio link sahi hai ya nahi.
+        </div>
+        <button class="btn btn-mode-primary" onclick="resetToGenerateNew()" style="margin-top:12px; width:100%;">
+          🔄 Try Again
+        </button>
+      </div>
+
+      <div style="display:none;">
+        <div id="liveLogsContainer"></div>
+        <div id="progressBox"></div>
+        <div id="txtProgressStepName"></div>
+      </div>
+
+      <!-- Cinema Monitor -->
+      <section class="player-card" style="padding:16px 18px;">
         <div class="player-header">
           <div class="card-title">
-            <span>🎬 Video Player</span>
+            <span>🎬 Program Monitor</span>
           </div>
           <div class="source-pills-row">
             <button class="src-pill-btn active" id="btnSrcOutput" onclick="switchVideoSource('output')">Rendered
@@ -1765,8 +2021,7 @@
           </div>
         </div>
 
-        <!-- 9:16 Cinema Matte Viewport -->
-        <div class="video-viewport-matte" id="videoMatteContainer">
+        <div class="video-viewport-matte" id="videoMatteContainer" style="max-width:300px;">
           <video id="studioMainPlayer" playsinline controls preload="auto">
             Your browser does not support HTML5 video.
           </video>
@@ -1781,17 +2036,15 @@
           </div>
         </div>
 
-        <!-- Player Actions -->
         <div class="player-actions-row">
           <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:4px;">
             <button class="btn btn-sm" onclick="toggleSafeZoneGuide()" title="Toggle Safe-Zone overlay guides">
               🔲 Safe-Zone Guide
             </button>
             <span id="playerActiveLabel"
-              style="font-size:11.5px; color:var(--text-muted); font-family:var(--font-mono);">No video loaded</span>
+              style="font-size:11px; color:var(--text-muted); font-family:var(--font-mono);">No video loaded</span>
           </div>
 
-          <!-- Big Download Button -->
           <a class="btn-download-main disabled" id="btnDownloadMain" href="#" download
             onclick="return handleDownloadClick(event)">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
@@ -1802,44 +2055,78 @@
             <span>⬇️ DOWNLOAD MP4 VIDEO</span>
           </a>
 
-          <!-- Grab Sharpest Cover Thumbnail -->
           <div style="display:flex; gap:8px; align-items:center; margin-top:4px;">
-            <button type="button" class="btn btn-sm" style="flex:1;" onclick="grabCoverThumbnail()">🖼️ Grab Cover Thumbnail PNG</button>
-            <a class="btn btn-sm btn-success" id="btnDownloadThumb" href="#" download="cover_thumbnail.png" style="display:none;">⬇️ Save Cover</a>
+            <button type="button" class="btn btn-sm" style="flex:1;" onclick="grabCoverThumbnail()">🖼️ Grab Cover
+              PNG</button>
+            <a class="btn btn-sm btn-success" id="btnDownloadThumb" href="#" download="cover_thumbnail.png"
+              style="display:none;">⬇️ Save Cover</a>
+            <button type="button" class="btn btn-sm" style="border-color:#ff0033; color:#dc2626;"
+              onclick="openYouTubeModal()">🚀 Publish YT</button>
           </div>
           <div id="thumbPreviewBox" style="display:none; text-align:center; margin-top:6px;">
-            <img id="imgThumbPreview" alt="Video Cover Thumbnail" style="max-height:140px; border-radius:8px; border:1px solid var(--border-color);" />
+            <img id="imgThumbPreview" alt="Video Cover Thumbnail"
+              style="max-height:120px; border-radius:8px; border:1px solid var(--border-color);" />
           </div>
-
-          <!-- Publish to YouTube Modal Trigger -->
-          <button class="btn-youtube-pub" onclick="openYouTubeModal()">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
-              <path
-                d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.5 12 3.5 12 3.5s-7.5 0-9.4.6A3 3 0 0 0 .5 6.2 31.4 31.4 0 0 0 0 12a31.4 31.4 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.6 9.4.6 9.4.6s7.5 0 9.4-.6a3 3 0 0 0 2.1-2.1 31.4 31.4 0 0 0 .5-5.8 31.4 31.4 0 0 0-.5-5.8zM9.5 15.6V8.4l6.3 3.6-6.3 3.6z" />
-            </svg>
-            <span>Publish Directly to YouTube</span>
-          </button>
         </div>
       </section>
 
-      <!-- EXPORT HISTORY -->
-      <section class="studio-card export-history-card">
-        <div class="card-title-row">
+      <!-- Rendered Exports Bin -->
+      <section class="studio-card export-history-card" style="padding:14px 16px;">
+        <div class="card-title-row" style="margin-bottom:8px; padding-bottom:8px;">
           <div class="card-title">
-            <span>📁 Rendered Exports History</span>
+            <span>📁 Rendered Exports</span>
           </div>
           <button class="btn btn-sm" onclick="loadExportHistory()">↻ Refresh</button>
         </div>
-        <div class="file-list-wrap">
+        <div class="file-list-wrap" style="margin-top:0;">
           <div id="exportHistoryList">
             <div class="empty-hint">Loading exported videos...</div>
           </div>
         </div>
       </section>
-
     </div>
 
   </main>
+
+  <!-- ================= BOTTOM MULTI-TRACK VISUAL NLE TIMELINE DOCK ================= -->
+  <section class="nle-timeline-dock" id="studioTimelineDock">
+    <div class="nle-timeline-header">
+      <div class="nle-timeline-title">
+        <span>🎞️ Multi-Track NLE Timeline</span>
+        <span style="font-size:11px; font-weight:500; color:#94a3b8; text-transform:none;">Click any track to inspect
+          &amp; edit</span>
+      </div>
+      <div style="display:flex; align-items:center; gap:8px;">
+        <span class="nle-timecode-pill" id="nleTotalDuration">00:00.0</span>
+        <button type="button" class="btn btn-sm" style="background:#1e293b; color:#cbd5e1; border-color:#334155;"
+          onclick="loadTimelineDock()">↻ Sync Tracks</button>
+      </div>
+    </div>
+
+    <div class="nle-tracks-stack">
+      <div class="nle-track-row" onclick="switchMediaTab('fx')">
+        <div class="nle-track-label"><span class="nle-track-tag" style="background:#92400e;">V2</span> Hook &amp; Text
+        </div>
+        <div class="nle-track-lane" id="tlTrackV2"><span class="nle-clip-empty">No hook or caption lines yet</span>
+        </div>
+      </div>
+      <div class="nle-track-row" onclick="switchMediaTab('clips')">
+        <div class="nle-track-label"><span class="nle-track-tag" style="background:#0369a1;">V1</span> Video Clips</div>
+        <div class="nle-track-lane" id="tlTrackV1"><span class="nle-clip-empty">Drop video clips or add link in Media
+            tab</span></div>
+      </div>
+      <div class="nle-track-row" onclick="switchMediaTab('voice')">
+        <div class="nle-track-label"><span class="nle-track-tag" style="background:#047857;">A1</span> Voice / Mic</div>
+        <div class="nle-track-lane" id="tlTrackA1"><span class="nle-clip-empty">Record mic or enter AI script</span>
+        </div>
+      </div>
+      <div class="nle-track-row" onclick="switchMediaTab('music')">
+        <div class="nle-track-label"><span class="nle-track-tag" style="background:#6d28d9;">A2</span> Music + SFX</div>
+        <div class="nle-track-lane" id="tlTrackA2"><span class="nle-clip-empty">Search song, paste Reel link, or pick
+            BGM</span></div>
+      </div>
+    </div>
+  </section>
 
   <!-- ================= FLOATING AI DIRECTOR & EDIT CHAT ================= -->
   <button class="chat-floating-btn" onclick="toggleChatDrawer()">
@@ -2036,9 +2323,11 @@
 
     // --- 3. Sub Tabs & Media Ingestion ---
     function switchMediaTab(tab) {
-      ["clips", "voice", "music"].forEach(t => {
-        document.getElementById(`subTabBtn${capitalize(t)}`).classList.toggle("active", t === tab);
-        document.getElementById(`tabContent${capitalize(t)}`).classList.toggle("active", t === tab);
+      ["clips", "voice", "music", "fx"].forEach(t => {
+        const btn = document.getElementById(`subTabBtn${capitalize(t)}`);
+        const pane = document.getElementById(`tabContent${capitalize(t)}`);
+        if (btn) btn.classList.toggle("active", t === tab);
+        if (pane) pane.classList.toggle("active", t === tab);
       });
     }
 
@@ -2061,12 +2350,12 @@
             body: fd
           });
           const rawText = await res.text();
-        let data = {};
-        try {
-          data = JSON.parse(rawText);
-        } catch (parseErr) {
-          data = { error: rawText || `Server error (HTTP ${res.status})` };
-        }
+          let data = {};
+          try {
+            data = JSON.parse(rawText);
+          } catch (parseErr) {
+            data = { error: rawText || `Server error (HTTP ${res.status})` };
+          }
           if (res.ok) {
             showToast(`Uploaded: ${data.filename}`);
           } else {
@@ -2117,7 +2406,7 @@
 
           // Clean up mic stream and meter
           if (REC_RAF_ID) cancelAnimationFrame(REC_RAF_ID);
-          if (REC_AUDIO_CTX) { try { REC_AUDIO_CTX.close(); } catch (e) {} REC_AUDIO_CTX = null; }
+          if (REC_AUDIO_CTX) { try { REC_AUDIO_CTX.close(); } catch (e) { } REC_AUDIO_CTX = null; }
           if (REC_STREAM) { REC_STREAM.getTracks().forEach(t => t.stop()); REC_STREAM = null; }
 
           const previewUrl = URL.createObjectURL(blob);
@@ -2182,7 +2471,7 @@
             REC_RAF_ID = requestAnimationFrame(tickMeter);
           };
           tickMeter();
-        } catch (e) {}
+        } catch (e) { }
       } catch (err) {
         showToast(`Mic access denied or unavailable: ${err.message}`);
       }
@@ -2222,36 +2511,48 @@
     }
 
     async function saveInstagramLink() {
-      const link = document.getElementById("inputInstaLink").value.trim();
+      const raw = document.getElementById("inputInstaLink").value.trim();
       const statusEl = document.getElementById("txtInstaFetchStatus");
       const btn = document.getElementById("btnFetchInsta");
-      if (!link) {
-        showToast("Please paste a valid Instagram link.");
+      if (!raw) {
+        showToast("Please paste a Reel/YouTube link OR type a song name.");
         return;
       }
-      if (btn) { btn.disabled = true; btn.innerText = "Fetching..."; }
-      if (statusEl) { statusEl.style.color = "var(--accent-blue)"; statusEl.innerText = "⏳ Fetching song & analyzing reference font/style from link..."; }
-      showToast("Fetching song & font/style from link...");
+      const looksLikeUrl = /^(https?:\/\/|www\.)/i.test(raw) || /(instagram\.com|youtu\.be|youtube\.com|tiktok\.com)/i.test(raw);
+      const normalizedUrl = (looksLikeUrl && !/^https?:\/\//i.test(raw)) ? `https://${raw}` : raw;
+
+      if (btn) { btn.disabled = true; btn.innerText = looksLikeUrl ? "Fetching..." : "Searching..."; }
+      if (statusEl) {
+        statusEl.style.color = "var(--accent-blue)";
+        statusEl.innerText = looksLikeUrl
+          ? "⏳ Fetching song & analyzing reference font/style from link..."
+          : `⏳ Searching & downloading "${raw}"...`;
+      }
+      showToast(looksLikeUrl ? "Fetching song & font/style from link..." : `Searching song "${raw}"...`);
       try {
-        await apiFetch("/api/links", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ insta_link: link, ref_link: link })
-        });
+        if (looksLikeUrl) {
+          await apiFetch("/api/links", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ insta_link: normalizedUrl, ref_link: normalizedUrl })
+          });
+        }
         const res = await apiFetch("/api/fetch-insta", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ url: link })
+          body: JSON.stringify(looksLikeUrl ? { url: normalizedUrl } : { query: raw })
         });
         const data = await res.json();
         if (res.ok && data.status === "success") {
           const ts = (data.style && data.style.text_style) || {};
           const fontMsg = ts.has_text ? ` | Font: ${ts.font_family} (${ts.text_color}, ${ts.box_style})` : "";
-          const songMsg = data.aud_ok ? "✅ Song extracted (insta_bgm.mp3)" : "✅ Reference style loaded";
+          const songMsg = data.aud_ok
+            ? (looksLikeUrl ? "✅ Song extracted (insta_bgm.mp3)" : `✅ Song downloaded for "${raw}" (insta_bgm.mp3)`)
+            : "✅ Reference style loaded";
           if (statusEl) { statusEl.style.color = "#059669"; statusEl.innerText = `${songMsg}${fontMsg}`; }
           showToast(`${songMsg}${fontMsg}`);
         } else {
-          const errMsg = data.error || "Could not fetch song/video from this link.";
+          const errMsg = data.error || "Could not fetch song/video. Try typing the song name above (e.g. Kesariya) or upload an MP3.";
           if (statusEl) { statusEl.style.color = "#dc2626"; statusEl.innerText = `⚠️ ${errMsg}`; }
           showToast(`⚠️ ${errMsg}`);
         }
@@ -2260,7 +2561,7 @@
         if (statusEl) { statusEl.style.color = "#dc2626"; statusEl.innerText = `Error: ${e.message}`; }
         showToast(`Error: ${e.message}`);
       } finally {
-        if (btn) { btn.disabled = false; btn.innerText = "Save & Fetch"; }
+        if (btn) { btn.disabled = false; btn.innerText = "Fetch Music / Style"; }
       }
     }
 
@@ -2321,7 +2622,7 @@
         document.getElementById("modalYtPrivacy").value = meta.privacyStatus || "public";
         if (meta.quality) document.getElementById("selExportQuality").value = meta.quality;
         updateScriptCount();
-      } catch (e) {}
+      } catch (e) { }
     }
 
     async function saveMetadataChanges() {
@@ -2336,7 +2637,7 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload)
         });
-      } catch (e) {}
+      } catch (e) { }
     }
 
     // Load Workspace Files
@@ -2360,7 +2661,7 @@
           const rTl = await apiFetch("/api/timeline/config");
           const dTl = await rTl.json();
           if (dTl && dTl.timeline_config) tlCfg = dTl.timeline_config;
-        } catch (e) {}
+        } catch (e) { }
         window.CURRENT_TL_CFG = tlCfg;
 
         const orderList = tlCfg.order || [];
@@ -2444,7 +2745,7 @@
           }
         });
       } catch (e) {
-        console.error( "Failed to load workspace files", e);
+        console.error("Failed to load workspace files", e);
       }
     }
 
@@ -2461,7 +2762,7 @@
         }
         document.getElementById("inputYtLinks").value = data.yt_links || "";
         document.getElementById("inputInstaLink").value = data.insta_link || "";
-      } catch (e) {}
+      } catch (e) { }
     }
 
     // --- 4. Video Player & Downloads ---
@@ -2540,7 +2841,7 @@
       studioVideo.load();
       if (autoPlay) {
         studioVideo.muted = true;
-        studioVideo.play().catch(() => {});
+        studioVideo.play().catch(() => { });
       }
     }
 
@@ -2648,7 +2949,7 @@
       document.getElementById("boxStateError").style.display = "none";
       document.getElementById("boxStateLoading").style.display = "none";
       const btn = document.getElementById("btnMainGenerate");
-      btn.style.display = "flex";
+      btn.style.display = "inline-flex";
       btn.disabled = false;
     }
 
@@ -2676,7 +2977,7 @@
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(linkPayload)
           });
-        } catch (e) {}
+        } catch (e) { }
       }
 
       // Show Clean Loading State
@@ -2769,7 +3070,7 @@
               handleJobFinished(data.status === "done", data.current_engine, data.error_message || "");
             }
           }
-        } catch (e) {}
+        } catch (e) { }
       };
 
       SSE_EVENT_SOURCE.onerror = () => {
@@ -2793,7 +3094,7 @@
           } else if (!st.is_running && st.status === "idle" && (Date.now() - JOB_START_MS) > 5000) {
             handleJobFinished(false, ACTIVE_ENGINE, "Render interrupted on server (memory limit or server restart). Please try a shorter clip/audio or 1080p quality.");
           }
-        } catch (e) {}
+        } catch (e) { }
       }, 2000);
     }
 
@@ -2803,6 +3104,8 @@
       }
       IS_JOB_RUNNING = false;
       document.getElementById("boxStateLoading").style.display = "none";
+      const mainGenBtn = document.getElementById("btnMainGenerate");
+      if (mainGenBtn) mainGenBtn.style.display = "inline-flex";
 
       if (SSE_EVENT_SOURCE) {
         SSE_EVENT_SOURCE.close();
@@ -2833,7 +3136,7 @@
         document.getElementById("boxStateComplete").style.display = "none";
         const errEl = document.getElementById("txtErrorMessage");
         if (errEl && errorMsg) {
-          errEl.innerText  = errorMsg;
+          errEl.innerText = errorMsg;
         }
         showToast("Generation error. Please check video clips or script.");
       }
@@ -2845,7 +3148,7 @@
         await apiFetch("/api/stop", { method: "POST" });
         showToast("Job stopped.");
         handleJobFinished(false, ACTIVE_ENGINE);
-      } catch (e) {}
+      } catch (e) { }
     }
 
     // --- 6. YouTube Publish Modal ---
@@ -2982,7 +3285,7 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(cfg)
         });
-      } catch (e) {}
+      } catch (e) { }
     }
 
     async function updateClipTrim(clipName, newStart, newEnd) {
@@ -2994,6 +3297,7 @@
       cfg.trims[clipName] = cur;
       window.CURRENT_TL_CFG = cfg;
       await saveTimelineCfgPayload(cfg);
+      loadTimelineDock();
       showToast(`Trim updated for ${clipName}`);
     }
 
@@ -3007,6 +3311,7 @@
       window.CURRENT_TL_CFG = cfg;
       await saveTimelineCfgPayload(cfg);
       await loadWorkspaceFiles();
+      loadTimelineDock();
       showToast("Clip order updated!");
     }
 
@@ -3046,7 +3351,7 @@
         const res = await apiFetch("/api/edit-config");
         const data = await res.json();
         if (data && data.edit_config) _syncRatioAndPresetUI(data.edit_config);
-      } catch (e) {}
+      } catch (e) { }
     }
 
     async function applyStudioPreset(pid) {
@@ -3097,7 +3402,7 @@
         const data = await res.json();
         if (res.ok && data.edit_config) _syncRatioAndPresetUI(data.edit_config);
         showToast("Pro polish settings saved!");
-      } catch (e) {}
+      } catch (e) { }
     }
 
     async function generateAiTopicScript() {
@@ -3215,14 +3520,52 @@
       } catch (e) { showToast(`Error: ${e.message}`); }
     }
 
-    // --- 9. Master Sync ---
+    // --- 9. Multi-Track NLE Timeline & Master Sync ---
+    async function loadTimelineDock() {
+      try {
+        const res = await apiFetch("/api/timeline");
+        const data = await res.json();
+        if (!res.ok || !data.tracks) return;
+        const durEl = document.getElementById("nleTotalDuration");
+        if (durEl) durEl.innerText = `${Number(data.total_duration || 0).toFixed(1)}s`;
+
+        const tr = data.tracks;
+        const renderLane = (elId, items, cls, emptyMsg) => {
+          const el = document.getElementById(elId);
+          if (!el) return;
+          if (!items || items.length === 0) {
+            el.innerHTML = `<span class="nle-clip-empty">${emptyMsg}</span>`;
+            return;
+          }
+          el.innerHTML = items.map(it => {
+            const name = String(it.name || it.text || "Item").replace(/</g, "&lt;");
+            const durTxt = it.duration ? ` (${Number(it.duration).toFixed(1)}s)` : "";
+            return `<span class="nle-clip-block ${cls}">${name}${durTxt}</span>`;
+          }).join("");
+        };
+
+        const v2Items = [];
+        if (tr.v2_captions && tr.v2_captions.hook && tr.v2_captions.hook.text) {
+          v2Items.push({ name: `🏷️ ${tr.v2_captions.hook.text}` });
+        }
+        if (tr.v2_captions && Array.isArray(tr.v2_captions.items) && tr.v2_captions.items.length > 0) {
+          v2Items.push({ name: `💬 ${tr.v2_captions.items.length} Caption Blocks` });
+        }
+        renderLane("tlTrackV2", v2Items, "nle-clip-v2", "No hook banner or caption blocks yet");
+        renderLane("tlTrackV1", tr.v1_video && tr.v1_video.items, "nle-clip-v1", "Upload raw clips or paste video link in Media tab");
+        renderLane("tlTrackA1", tr.a1_voice && tr.a1_voice.items, "nle-clip-a1", "Record voice mic or enter AI script");
+        renderLane("tlTrackA2", tr.a2_bgm && tr.a2_bgm.items, "nle-clip-a2", "Search song name, paste Reel link, or pick BGM");
+      } catch (e) { }
+    }
+
     async function syncAllWorkspaceData() {
       const results = await Promise.all([
         loadWorkspaceFiles(),
         loadSavedLinks(),
         loadMetadata(),
         loadExportHistory(),
-        loadEditConfigToUI()
+        loadEditConfigToUI(),
+        loadTimelineDock()
       ]);
       return results[3] || [];
     }

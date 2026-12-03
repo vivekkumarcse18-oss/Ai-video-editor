@@ -470,7 +470,7 @@ def _normalize_social_url(url):
 
 
 def _fetch_instagram_embed_mp4(url, out_video_path, ua):
-    """Fallback public Instagram embed metadata extractor when yt-dlp API is rate-limited."""
+    """Fallback public Instagram embed/meta MP4 extractor when yt-dlp API is rate-limited."""
     import re, html as html_lib, requests
     m = re.search(r"/(reel|reels|p|tv)/([A-Za-z0-9_-]+)", url)
     if not m:
@@ -480,17 +480,25 @@ def _fetch_instagram_embed_mp4(url, out_video_path, ua):
     embed_urls = [
         f"https://www.instagram.com/{kind}/{code}/embed/captioned/",
         f"https://www.instagram.com/p/{code}/embed/captioned/",
+        f"https://www.instagram.com/{kind}/{code}/",
     ]
-    headers = {"User-Agent": ua, "Accept-Language": "en-US,en;q=0.9", "Referer": "https://www.instagram.com/"}
+    headers = {
+        "User-Agent": ua,
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "en-US,en;q=0.9",
+        "Referer": "https://www.instagram.com/",
+    }
     for eu in embed_urls:
         try:
             resp = requests.get(eu, headers=headers, timeout=15)
             if resp.status_code != 200 or not resp.text:
                 continue
-            body = resp.text.replace("\\u0026", "&").replace("\\/", "/")
-            v_matches = re.findall(r'"video_url"\s*:\s*"([^"]+)"', body)
-            if not v_matches:
-                v_matches = re.findall(r'<video[^>]+src=["\']([^"\']+)["\']', body)
+            body = resp.text.replace("\\u0026", "&").replace("\\/", "/").replace("\\u0025", "%")
+            v_matches = []
+            v_matches.extend(re.findall(r'<meta[^>]+property=["\']og:video(?::secure_url)?["\'][^>]+content=["\']([^"\']+)["\']', body))
+            v_matches.extend(re.findall(r'"video_url"\s*:\s*"([^"]+)"', body))
+            v_matches.extend(re.findall(r'<video[^>]+src=["\']([^"\']+)["\']', body))
+            v_matches.extend(re.findall(r'"url"\s*:\s*"(https://[^"]*(?:scontent|cdninstagram|fbcdn)[^"]*\.mp4[^"]*)"', body))
             for raw_v in v_matches:
                 vid_url = html_lib.unescape(raw_v)
                 if not vid_url.startswith("http"):
@@ -505,19 +513,20 @@ def _fetch_instagram_embed_mp4(url, out_video_path, ua):
                         return True, ""
         except Exception:
             continue
-    return False, "Instagram blocked unauthenticated access (private reel or server IP login wall)"
+    return False, "Instagram login/IP wall on server — upload .mp4/.mp3 or use Built-in BGM / Song Search"
 
 
 def download_instagram_reel(url, out_video_path, out_audio_path=None, base_dir=None):
     """
-    Fetches BOTH the Reference Reel video (for visual cut-rhythm & font/style analysis)
-    AND extracts its song/audio cleanly in one single download.
-    Supports Instagram (reels/share/embed fallback), YouTube Shorts audio/video, and general URLs.
+    Fetches BOTH Reference video (for style/cut/font analysis) AND extracts its song cleanly.
+    Supports Instagram links, YouTube/Shorts links, direct .mp3/.mp4 URLs, and `ytsearch1:` song queries.
     Returns (vid_ok: bool, aud_ok: bool, err_msg: str).
     """
-    if not url or not str(url).strip().startswith("http"):
-        return False, False, "Invalid URL"
-    url = _normalize_social_url(url)
+    raw_in = str(url or "").strip()
+    is_search = raw_in.startswith("ytsearch")
+    if not raw_in or (not raw_in.startswith("http") and not is_search):
+        return False, False, "Invalid URL or search query"
+    url = raw_in if is_search else _normalize_social_url(raw_in)
 
     search_dirs = [d for d in [base_dir, BASE_DIR, SCRIPT_DIR] if d]
     cookies_args = []
@@ -532,53 +541,79 @@ def download_instagram_reel(url, out_video_path, out_audio_path=None, base_dir=N
         os.makedirs(os.path.dirname(os.path.abspath(out_audio_path)), exist_ok=True)
 
     ua = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
-    strategies = [
-        [
-            "yt-dlp", "--no-playlist", "--geo-bypass",
-            "--user-agent", ua,
-            "--add-header", "Referer:https://www.instagram.com/",
-            "-f", "best[ext=mp4]/bestvideo[ext=mp4]+bestaudio[ext=m4a]/best",
-            "--merge-output-format", "mp4",
-            *cookies_args, "-o", out_video_path, url
-        ],
-        [
-            "yt-dlp", "--no-playlist", "--geo-bypass",
-            "--extractor-args", "youtube:player_client=android,tv_embedded,ios",
-            "-f", "best[ext=mp4]/best",
-            "--merge-output-format", "mp4",
-            *cookies_args, "-o", out_video_path, url
-        ]
-    ]
+    lower_u = url.lower()
+    is_yt = is_search or ("youtube.com" in lower_u) or ("youtu.be" in lower_u)
+    is_ig = ("instagram.com" in lower_u) or ("instagr.am" in lower_u)
 
     vid_ok = False
     aud_ok = False
     last_err = ""
-    for cmd in strategies:
-        if os.path.exists(out_video_path):
+
+    if not is_search:
+        if is_yt:
+            strategies = [
+                [
+                    "yt-dlp", "--no-playlist", "--geo-bypass",
+                    "--extractor-args", "youtube:player_client=android,tv_embedded,web",
+                    "-f", "best[ext=mp4]/bestvideo[ext=mp4][height<=1080]+bestaudio[ext=m4a]/best",
+                    "--merge-output-format", "mp4",
+                    *cookies_args, "-o", out_video_path, url
+                ],
+                [
+                    "yt-dlp", "--no-playlist", "--geo-bypass",
+                    "--extractor-args", "youtube:player_client=ios,mweb",
+                    "-f", "best[ext=mp4]/best",
+                    *cookies_args, "-o", out_video_path, url
+                ]
+            ]
+        elif is_ig:
+            strategies = [
+                [
+                    "yt-dlp", "--no-playlist", "--geo-bypass",
+                    "--user-agent", ua,
+                    "--add-header", "Referer:https://www.instagram.com/",
+                    "-f", "best[ext=mp4]/bestvideo[ext=mp4]+bestaudio[ext=m4a]/best",
+                    "--merge-output-format", "mp4",
+                    *cookies_args, "-o", out_video_path, url
+                ],
+                [
+                    "yt-dlp", "--no-playlist", "--geo-bypass",
+                    "--user-agent", "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1",
+                    "-f", "best/mp4",
+                    *cookies_args, "-o", out_video_path, url
+                ]
+            ]
+        else:
+            strategies = [[
+                "yt-dlp", "--no-playlist", "--geo-bypass", "--user-agent", ua,
+                "-f", "best[ext=mp4]/best", "--merge-output-format", "mp4",
+                *cookies_args, "-o", out_video_path, url
+            ]]
+
+        for cmd in strategies:
+            if os.path.exists(out_video_path):
+                try: os.remove(out_video_path)
+                except Exception: pass
             try:
-                os.remove(out_video_path)
-            except Exception:
-                pass
-        try:
-            res = subprocess.run(cmd, capture_output=True, text=True, timeout=75)
-            if res.returncode == 0 and os.path.exists(out_video_path) and os.path.getsize(out_video_path) > 1000:
+                res = subprocess.run(cmd, capture_output=True, text=True, timeout=75)
+                if res.returncode == 0 and os.path.exists(out_video_path) and os.path.getsize(out_video_path) > 1000:
+                    vid_ok = True
+                    break
+                err_lines = [l.strip() for l in (res.stderr or res.stdout or "").splitlines() if l.strip()]
+                if err_lines:
+                    last_err = err_lines[-1]
+            except Exception as e:
+                last_err = str(e)
+
+        # Fallback: public Instagram embed HTML extractor if yt-dlp failed on Instagram
+        if not vid_ok and is_ig:
+            emb_ok, emb_err = _fetch_instagram_embed_mp4(url, out_video_path, ua)
+            if emb_ok:
                 vid_ok = True
-                break
-            err_lines = [l.strip() for l in (res.stderr or res.stdout or "").splitlines() if l.strip()]
-            if err_lines:
-                last_err = err_lines[-1]
-        except Exception as e:
-            last_err = str(e)
+            elif emb_err:
+                last_err = f"{last_err} | {emb_err}".strip(" |")
 
-    # Fallback: public Instagram embed HTML extractor if yt-dlp failed on Instagram
-    if not vid_ok and ("instagram.com" in url or "instagr.am" in url):
-        emb_ok, emb_err = _fetch_instagram_embed_mp4(url, out_video_path, ua)
-        if emb_ok:
-            vid_ok = True
-        elif emb_err:
-            last_err = f"{last_err} | {emb_err}".strip(" |")
-
-    # Extract song cleanly from the downloaded reference video in <0.3s via FFmpeg
+    # Extract song cleanly from downloaded video in <0.3s via FFmpeg
     if vid_ok and out_audio_path:
         try:
             if os.path.exists(out_audio_path):
@@ -593,24 +628,51 @@ def download_instagram_reel(url, out_video_path, out_audio_path=None, base_dir=N
         except Exception as e:
             last_err = last_err or str(e)
 
-    # Fallback: direct audio-only extraction via yt-dlp (e.g. YouTube audio/SoundCloud)
+    # Audio-only / YouTube audio / ytsearch fallback (converts ANY downloaded audio format to MP3)
     if not aud_ok and out_audio_path:
         try:
             stem = os.path.splitext(out_audio_path)[0]
-            res_a = subprocess.run([
+            for old_f in glob.glob(f"{stem}.*"):
+                try: os.remove(old_f)
+                except Exception: pass
+
+            extra_yt = ["--extractor-args", "youtube:player_client=android,tv_embedded,ios"] if is_yt else []
+            cmd_a = [
                 "yt-dlp", "--no-playlist", "--geo-bypass", "--user-agent", ua,
-                "--extractor-args", "youtube:player_client=android,ios",
+                *extra_yt,
+                "-f", "bestaudio[ext=m4a]/bestaudio/best",
                 "-x", "--audio-format", "mp3", *cookies_args,
                 "-o", f"{stem}.%(ext)s", url
-            ], capture_output=True, text=True, timeout=60)
+            ]
+            res_a = subprocess.run(cmd_a, capture_output=True, text=True, timeout=60)
             if os.path.exists(out_audio_path) and os.path.getsize(out_audio_path) > 500:
                 aud_ok = True
-            elif not last_err:
-                err_lines = [l.strip() for l in (res_a.stderr or "").splitlines() if l.strip()]
-                if err_lines:
-                    last_err = err_lines[-1]
+            else:
+                # Convert any non-mp3 downloaded stream (e.g. .m4a, .webm, .opus) cleanly via FFmpeg
+                for cand in glob.glob(f"{stem}.*"):
+                    if cand != out_audio_path and os.path.getsize(cand) > 500:
+                        r_conv = subprocess.run([
+                            "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                            "-i", cand, "-vn", "-ac", "2", "-ar", "44100",
+                            "-c:a", "libmp3lame", "-b:a", "192k", out_audio_path
+                        ], capture_output=True, timeout=30)
+                        if r_conv.returncode == 0 and os.path.exists(out_audio_path) and os.path.getsize(out_audio_path) > 500:
+                            aud_ok = True
+                            break
+                if not aud_ok and not last_err:
+                    err_lines = [l.strip() for l in (res_a.stderr or res_a.stdout or "").splitlines() if l.strip()]
+                    if err_lines:
+                        last_err = err_lines[-1]
         except Exception as e:
             last_err = last_err or str(e)
+
+    if (vid_ok or aud_ok):
+        try:
+            marker = os.path.join(os.path.dirname(os.path.abspath(out_video_path)), ".last_url")
+            with open(marker, "w", encoding="utf-8") as mf:
+                mf.write(url)
+        except Exception:
+            pass
 
     return vid_ok, aud_ok, last_err
 

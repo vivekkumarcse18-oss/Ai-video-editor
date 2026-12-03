@@ -61,7 +61,18 @@ def fetch_reference_style():
     ])
 
     if url:
-        print(f"1. Fetching Instagram Reference Reel (Style + Song) from link: {url}")
+        marker = os.path.join(REF_DIR, ".last_url")
+        cached_url = open(marker, "r", encoding="utf-8").read().strip() if os.path.exists(marker) else ""
+        norm_url = url.strip()
+        if (cached_url == norm_url or norm_url in cached_url) and os.path.exists(insta_mp3) and os.path.getsize(insta_mp3) > 500:
+            if os.path.exists(ref_vid):
+                style_info = analyze_reference_reel_style(ref_vid, max_cuts=8)
+                print("1. Reusing freshly fetched Reference Reel (Style + Song)...")
+                return ref_vid, style_info, True, True, ""
+            print("1. Reusing freshly fetched Song (audio/insta_bgm.mp3)...")
+            return None, None, True, True, ""
+
+        print(f"1. Fetching Reference Reel (Style + Song) from link: {url}")
         vid_ok, aud_ok, err = download_instagram_reel(url, ref_vid, out_audio_path=insta_mp3, base_dir=BASE_DIR)
         if vid_ok and os.path.exists(ref_vid):
             try:

@@ -916,6 +916,17 @@ def test_pro_studio_features_e2e(session_id):
     r_img = client.get("/api/thumbnail/image", headers=headers)
     assert r_img.status_code == 200 and r_img.headers.get("Content-Type") == "image/png"
     print("  1:1 E2E Render (Karaoke + Watermark + CTA + SpeedRamp + SFX) & Cover Thumbnail: SUCCESS")
+
+    # 7. NLE Layout Elements & Music Link Normalization / Query Endpoint Validation
+    with open("index.html", "r", encoding="utf-8") as f:
+        ui_html = f.read()
+    for nle_marker in ["studioTimelineDock", "loadTimelineDock", "subTabBtnClips", "subTabBtnVoice", "subTabBtnMusic", "subTabBtnFx", "tlTrackV1", "tlTrackA2"]:
+        assert nle_marker in ui_html, f"Missing NLE marker: {nle_marker}"
+    norm_share = build_video._normalize_social_url("https://www.instagram.com/share/reel/ABC123/?igsh=xyz")
+    assert norm_share == "https://www.instagram.com/reel/ABC123/"
+    assert client.post("/api/fetch-insta", headers=headers, json={}).status_code == 400
+    assert client.post("/api/fetch-insta", headers=headers, json={"url": "not-a-url"}).status_code == 400
+    print("  NLE Multi-Track Layout & Music Link Normalization: SUCCESS")
     print("✅ All 9 Pro Studio Features Verified Successfully!")
 
 

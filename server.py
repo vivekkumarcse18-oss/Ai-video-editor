@@ -545,6 +545,7 @@ def manage_links():
                 for stale in [
                     os.path.join(paths["ref"], "ref_sample.mp4"),
                     os.path.join(paths["alt_ref"], "ref_sample.mp4"),
+                    os.path.join(paths["ref"], ".last_url"),
                     os.path.join(paths["audio"], "insta_bgm.mp3")
                 ]:
                     if os.path.exists(stale):
@@ -600,7 +601,8 @@ def clear_links():
         for stale in [
             os.path.join(paths["audio"], "insta_bgm.mp3"),
             os.path.join(paths["ref"], "ref_sample.mp4"),
-            os.path.join(paths["alt_ref"], "ref_sample.mp4")
+            os.path.join(paths["alt_ref"], "ref_sample.mp4"),
+            os.path.join(paths["ref"], ".last_url")
         ]:
             if os.path.exists(stale):
                 try:
@@ -718,30 +720,42 @@ def fetch_insta_link():
     paths = get_workspace_paths(ws_dir)
     data = request.get_json(silent=True) or {}
     url = (data.get("url") or "").strip()
+    query = (data.get("query") or "").strip()
 
     insta_links_path = os.path.join(paths["audio"], "insta_link.txt")
     ref_links_path = os.path.join(paths["ref"], "style_link.txt")
     alt_ref_links_path = os.path.join(paths["alt_ref"], "style_link.txt")
 
-    if not url and os.path.exists(insta_links_path):
+    if not url and not query and os.path.exists(insta_links_path):
         url = open(insta_links_path, "r", encoding="utf-8", errors="ignore").read().strip()
 
-    if not url or not url.startswith("http"):
-        return jsonify({"status": "error", "error": "Please paste a valid HTTP/HTTPS link."}), 400
+    target = f"ytsearch1:{query} audio" if query else url
+    if not target or (not query and not target.startswith("http") and not target.startswith("ytsearch")):
+        return jsonify({"status": "error", "error": "Please paste a valid HTTP/HTTPS link or enter a song name."}), 400
 
-    for p in [insta_links_path, ref_links_path, alt_ref_links_path]:
-        try:
-            with open(p, "w", encoding="utf-8") as f:
-                f.write(url + "\n")
-        except Exception:
-            pass
+    if url and url.startswith("http"):
+        for p in [insta_links_path, ref_links_path, alt_ref_links_path]:
+            try:
+                with open(p, "w", encoding="utf-8") as f:
+                    f.write(url + "\n")
+            except Exception:
+                pass
+    elif query:
+        # Clear stale social links so extracted song search track isn't overwritten by old failed URL
+        for p in [insta_links_path, ref_links_path, alt_ref_links_path]:
+            if os.path.exists(p):
+                try:
+                    with open(p, "w", encoding="utf-8") as f:
+                        f.write("")
+                except Exception:
+                    pass
 
     ref_vid = os.path.join(paths["ref"], "ref_sample.mp4")
     insta_mp3 = os.path.join(paths["audio"], "insta_bgm.mp3")
 
     try:
         from build_video import download_instagram_reel, analyze_reference_reel_style, apply_reference_text_style
-        vid_ok, aud_ok, err = download_instagram_reel(url, ref_vid, out_audio_path=insta_mp3, base_dir=ws_dir)
+        vid_ok, aud_ok, err = download_instagram_reel(target, ref_vid, out_audio_path=insta_mp3, base_dir=ws_dir)
         style_info = {}
         if vid_ok and os.path.exists(ref_vid):
             try:
