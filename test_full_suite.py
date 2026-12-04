@@ -922,7 +922,9 @@ def test_pro_studio_features_e2e(session_id):
         ui_html = f.read()
     for nle_marker in [
         "studioTimelineDock", "loadTimelineDock", "subTabBtnClips", "subTabBtnVoice",
-        "subTabBtnMusic", "subTabBtnFx", "tlTrackV1", "tlTrackA2",
+        "subTabBtnMusic", "subTabBtnFx", "subTabBtnInspire", "subTabBtnCreate",
+        "tlTrackV1", "tlTrackA2", "editsDrawerSheet", "editsBottomDock",
+        "magnetic-playhead", "liveLogsDrawer", "gradeBtn_cinematic",
         "uploadProgressBanner", "uploadProgressFill", "globalUploadHud",
         "cancelActiveUpload", "xhr.upload.onprogress", "grid-template-areas",
         "modePickerScreen", "backToModePicker", "modeContextBanner",
