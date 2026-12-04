@@ -1526,8 +1526,278 @@
       font-style: italic;
     }
 
+    /* ================= 8C. EDITS 3-MODE START PICKER & PER-MODE WORKSPACES ================= */
+    body[data-view="picker"] .app-header,
+    body[data-view="picker"] .app-main,
+    body[data-view="picker"] .chat-floating-btn,
+    body[data-view="picker"] .chat-drawer {
+      display: none !important;
+    }
+
+    body[data-view="editor"] .mode-picker-screen {
+      display: none !important;
+    }
+
+    .mode-picker-screen {
+      min-height: 100vh;
+      width: 100%;
+      background:
+        radial-gradient(ellipse 70% 45% at 50% 0%, rgba(225, 48, 108, 0.16) 0%, rgba(131, 58, 180, 0.08) 45%, transparent 75%),
+        #090b10;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 24px 20px 44px 20px;
+    }
+
+    .picker-topbar {
+      width: 100%;
+      max-width: 1160px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 34px;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .picker-hero {
+      text-align: center;
+      max-width: 680px;
+      margin-bottom: 30px;
+    }
+
+    .picker-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.7px;
+      text-transform: uppercase;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid #2b3248;
+      color: #e2e8f0;
+      margin-bottom: 14px;
+    }
+
+    .picker-title {
+      font-size: clamp(24px, 4vw, 36px);
+      font-weight: 800;
+      letter-spacing: -0.8px;
+      color: #ffffff;
+      margin-bottom: 10px;
+      line-height: 1.18;
+    }
+
+    .picker-subtitle {
+      font-size: 14.5px;
+      color: #94a3b8;
+      line-height: 1.55;
+    }
+
+    .picker-cards-grid {
+      width: 100%;
+      max-width: 1160px;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    .picker-card {
+      background: linear-gradient(180deg, #141825 0%, #10131d 100%);
+      border: 1.5px solid #242a3d;
+      border-radius: 20px;
+      padding: 24px 22px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .picker-card:hover {
+      transform: translateY(-4px);
+    }
+
+    .picker-card.card-yt:hover {
+      border-color: #ff2a54;
+      box-shadow: 0 14px 36px rgba(255, 42, 84, 0.22);
+    }
+
+    .picker-card.card-vlog:hover {
+      border-color: #38bdf8;
+      box-shadow: 0 14px 36px rgba(56, 189, 248, 0.22);
+    }
+
+    .picker-card.card-insta:hover {
+      border-color: #e1306c;
+      box-shadow: 0 14px 36px rgba(225, 48, 108, 0.26);
+    }
+
+    .picker-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .picker-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+    }
+
+    .card-yt .picker-icon {
+      background: linear-gradient(135deg, #ff2a54, #b91c1c);
+    }
+
+    .card-vlog .picker-icon {
+      background: linear-gradient(135deg, #0ea5e9, #0369a1);
+    }
+
+    .card-insta .picker-icon {
+      background: linear-gradient(135deg, #f09433 0%, #dc2743 50%, #833ab4 100%);
+    }
+
+    .picker-tag {
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 0.6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      color: #cbd5e1;
+      border: 1px solid #2b3248;
+    }
+
+    .picker-card-title {
+      font-size: 20px;
+      font-weight: 800;
+      color: #ffffff;
+      letter-spacing: -0.3px;
+    }
+
+    .picker-card-desc {
+      font-size: 13px;
+      color: #94a3b8;
+      line-height: 1.5;
+      flex: 1;
+    }
+
+    .picker-feature-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .picker-feat-chip {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 9px;
+      border-radius: 8px;
+      background: #191e2e;
+      color: #e2e8f0;
+      border: 1px solid #2a3148;
+    }
+
+    .picker-cta-btn {
+      width: 100%;
+      padding: 12px 16px;
+      border-radius: 12px;
+      border: none;
+      font-size: 13.5px;
+      font-weight: 800;
+      color: #ffffff;
+      font-family: var(--font-sans);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .card-yt .picker-cta-btn {
+      background: linear-gradient(135deg, #ff2a54, #cc0029);
+    }
+
+    .card-vlog .picker-cta-btn {
+      background: linear-gradient(135deg, #0ea5e9, #0284c7);
+    }
+
+    .card-insta .picker-cta-btn {
+      background: linear-gradient(135deg, #f09433 0%, #dc2743 50%, #833ab4 100%);
+    }
+
+    /* Mode-specific contextual toolbar visibility inside Editor */
+    .mode-context-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 12px;
+      border-radius: 10px;
+      background: var(--mode-bg-subtle);
+      border: 1px solid var(--mode-border);
+      color: #f8fafc;
+      font-size: 12px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+
+    body[data-mode="auto_pilot"] .only-vlog,
+    body[data-mode="auto_pilot"] .only-insta {
+      display: none !important;
+    }
+
+    body[data-mode="vlog_pro"] .only-yt,
+    body[data-mode="vlog_pro"] .only-insta {
+      display: none !important;
+    }
+
+    body[data-mode="insta_reel"] .only-yt,
+    body[data-mode="insta_reel"] .only-vlog {
+      display: none !important;
+    }
+
+    .btn-back-modes {
+      background: #1a2030;
+      color: #e2e8f0;
+      border: 1px solid #2e3650;
+      border-radius: 9px;
+      padding: 6px 11px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-family: var(--font-sans);
+    }
+
+    .btn-back-modes:hover {
+      background: #252d44;
+      color: #ffffff;
+    }
+
     /* ================= 9. INSTAGRAM EDITS PHONE / MOBILE APP RESPONSIVE ================= */
     @media (max-width: 900px) {
+      .picker-cards-grid {
+        grid-template-columns: 1fr;
+        gap: 14px;
+      }
+
+      .picker-card {
+        padding: 18px 16px;
+      }
+
       .app-main {
         grid-template-columns: 1fr;
         grid-template-areas:
@@ -1631,6 +1901,7 @@
     }
 
     @media (max-width: 640px) {
+
       .studio-card,
       .player-card {
         padding: 13px 12px;
@@ -1658,11 +1929,121 @@
   </style>
 </head>
 
-<body data-mode="auto_pilot">
+<body data-mode="auto_pilot" data-view="picker">
 
-  <!-- ================= TOP NLE STUDIO TOOLBAR ================= -->
+  <!-- ================= SCREEN 1: INSTAGRAM EDITS-STYLE 3-MODE START HUB ================= -->
+  <section class="mode-picker-screen" id="modePickerScreen">
+    <div class="picker-topbar">
+      <div class="brand-group">
+        <div class="brand-icon-box">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.5"
+            stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">
+            <span>VIDEO AUTOMATION</span>
+            <span class="brand-platform-pill" style="background:rgba(255,255,255,0.08); color:#f8fafc;">Edits AI
+              Studio</span>
+          </div>
+          <span class="brand-sub">Phone &amp; Desktop Pro Reel / Shorts Studio</span>
+        </div>
+      </div>
+
+      <button type="button" class="btn btn-sm" style="background:#171c2b; color:#f8fafc; border-color:#2c3349;"
+        onclick="resumeLastWorkspace()">
+        🎬 Open Studio Editor →
+      </button>
+    </div>
+
+    <div class="picker-hero">
+      <div class="picker-badge">✨ Instagram Edits Inspired Workspace</div>
+      <h1 class="picker-title">Choose Platform & Automation Mode</h1>
+      <p class="picker-subtitle">
+        Jis type ki video banani hai wo mode select karein — andar jaate hi uske hisab se exact Pro Editor features,
+        timeline aur tools khul jayenge.
+      </p>
+    </div>
+
+    <div class="picker-cards-grid">
+      <!-- Card 1: YouTube Shorts -->
+      <div class="picker-card card-yt" id="hubCardAutoPilot" onclick="selectEngineMode('auto_pilot', true)">
+        <div class="picker-card-top">
+          <div class="picker-icon">▶️</div>
+          <span class="picker-tag">SHORTS ENGINE</span>
+        </div>
+        <div class="picker-card-title">YouTube Shorts</div>
+        <div class="picker-card-desc">
+          AI Viral Script likhe ya Stock B-Roll laye, Top Hook Banner lagaye, smart highlight cuts + karaoke captions
+          banaye aur seedha YouTube par publish kare.
+        </div>
+        <div class="picker-feature-pills">
+          <span class="picker-feat-chip">✍️ AI Topic Script</span>
+          <span class="picker-feat-chip">🎞️ Stock B-Roll</span>
+          <span class="picker-feat-chip">🏷️ Hook Banner</span>
+          <span class="picker-feat-chip">🚀 Direct YT Upload</span>
+        </div>
+        <button type="button" class="picker-cta-btn">
+          <span>Open YouTube Shorts Editor</span>
+          <span>→</span>
+        </button>
+      </div>
+
+      <!-- Card 2: Self-Vlog Jump-Cuts -->
+      <div class="picker-card card-vlog" id="hubCardVlog" onclick="selectEngineMode('vlog_pro', true)">
+        <div class="picker-card-top">
+          <div class="picker-icon">✂️</div>
+          <span class="picker-tag">VLOG CLEANER</span>
+        </div>
+        <div class="picker-card-title">Self-Vlog Jump-Cuts</div>
+        <div class="picker-card-desc">
+          Talking-head clips me se bekar pauses, camera hilne wale (shaky) aur ulte/dark shots automatically kaat kar
+          3-Step Zoom Punch + subtle BGM add kare.
+        </div>
+        <div class="picker-feature-pills">
+          <span class="picker-feat-chip">✂️ Silence Jump-Cuts</span>
+          <span class="picker-feat-chip">🛡️ Bad Shot Filter</span>
+          <span class="picker-feat-chip">🎙️ Live Mic Voice</span>
+          <span class="picker-feat-chip">🔍 3-Step Zoom</span>
+        </div>
+        <button type="button" class="picker-cta-btn">
+          <span>Open Self-Vlog Studio</span>
+          <span>→</span>
+        </button>
+      </div>
+
+      <!-- Card 3: Instagram Reel -->
+      <div class="picker-card card-insta" id="hubCardReel" onclick="selectEngineMode('insta_reel', true)">
+        <div class="picker-card-top">
+          <div class="picker-icon">📸</div>
+          <span class="picker-tag">REEL BEAT SYNC</span>
+        </div>
+        <div class="picker-card-title">Instagram Reel</div>
+        <div class="picker-card-desc">
+          Kisi bhi Instagram Reel link ya gaane ke naam se song + font/cut style fetch kare, music beats par video cuts
+          sync kare aur 9:16 Safe-Zone me export kare.
+        </div>
+        <div class="picker-feature-pills">
+          <span class="picker-feat-chip">🎵 Link / Song Fetch</span>
+          <span class="picker-feat-chip">✍️ Font &amp; Cut Clone</span>
+          <span class="picker-feat-chip">🔥 Viral Presets</span>
+          <span class="picker-feat-chip">📐 9:16 Safe-Zone</span>
+        </div>
+        <button type="button" class="picker-cta-btn">
+          <span>Open Instagram Reel Studio</span>
+          <span>→</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= SCREEN 2: TOP NLE STUDIO TOOLBAR ================= -->
   <header class="app-header">
     <div class="brand-group">
+      <button type="button" class="btn-back-modes" onclick="backToModePicker()" title="Back to 3 Mode Cards">
+        ← Modes
+      </button>
       <div class="brand-icon-box" id="brandIconBox">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.5"
           stroke-linecap="round" stroke-linejoin="round">
@@ -1674,15 +2055,14 @@
           <span>VIDEO AUTOMATION</span>
           <span class="brand-platform-pill" id="brandPlatformPill">YouTube Shorts</span>
         </div>
-        <span class="brand-sub" id="step2HintText">Pro AI NLE Studio</span>
+        <span class="brand-sub" id="step2HintText">Edits Pro Workspace</span>
       </div>
     </div>
 
     <!-- Center Transport: Mode + Ratio + Quality -->
-    <div class="nle-toolbar-center" title="Choose Platform & Automation Mode"
-      aria-label="Choose Platform & Automation Mode">
+    <div class="nle-toolbar-center">
       <div class="engine-modes-grid">
-        <div class="engine-card mode-yt active" id="cardModeAutoPilot" onclick="selectEngineMode('auto_pilot')">
+        <div class="engine-card mode-yt active" id="cardModeAutoPilot" onclick="selectEngineMode('auto_pilot', true)">
           <div class="engine-card-header">
             <div class="engine-icon-pill">▶️</div>
             <div class="engine-radio-check"></div>
@@ -1691,7 +2071,7 @@
           <div class="engine-desc">Smart Highlight Cuts + xfade Transitions + Voice/Music &amp; Captions</div>
         </div>
 
-        <div class="engine-card mode-vlog" id="cardModeVlog" onclick="selectEngineMode('vlog_pro')">
+        <div class="engine-card mode-vlog" id="cardModeVlog" onclick="selectEngineMode('vlog_pro', true)">
           <div class="engine-card-header">
             <div class="engine-icon-pill">✂️</div>
             <div class="engine-radio-check"></div>
@@ -1700,7 +2080,7 @@
           <div class="engine-desc">Cuts dead air &amp; highlights, adds flash transitions &amp; 3-step zoom</div>
         </div>
 
-        <div class="engine-card mode-insta" id="cardModeReel" onclick="selectEngineMode('insta_reel')">
+        <div class="engine-card mode-insta" id="cardModeReel" onclick="selectEngineMode('insta_reel', true)">
           <div class="engine-card-header">
             <div class="engine-icon-pill">📸</div>
             <div class="engine-radio-check"></div>
@@ -1763,13 +2143,22 @@
           <span style="font-size:11.5px; color:var(--text-muted);" id="txtClipCountSummary">0 clips</span>
         </div>
 
+        <div class="mode-context-banner" id="modeContextBanner">
+          <span id="modeContextText">▶️ <b>YouTube Shorts Tools:</b> AI Script, Stock B-Roll, Hook Banner &amp; 1-Click
+            Publish ready.</span>
+          <button type="button" class="btn-back-modes" style="padding:3px 9px; font-size:11px;"
+            onclick="backToModePicker()">Switch Mode</button>
+        </div>
+
         <!-- Live Upload Progress HUD (Always Visible During File Uploads) -->
         <div class="upload-progress-banner" id="uploadProgressBanner">
           <div class="upload-prog-top">
             <span id="uploadProgFilename">⏳ Uploading file...</span>
             <div style="display:flex; align-items:center; gap:8px;">
               <span id="uploadProgPercent" style="color:#38bdf8; font-family:var(--font-mono);">0%</span>
-              <button type="button" class="btn btn-sm btn-danger" style="min-height:24px; padding:2px 8px; font-size:11px;" onclick="cancelActiveUpload()">✕ Cancel</button>
+              <button type="button" class="btn btn-sm btn-danger"
+                style="min-height:24px; padding:2px 8px; font-size:11px;" onclick="cancelActiveUpload()">✕
+                Cancel</button>
             </div>
           </div>
           <div class="upload-prog-bar-bg">
@@ -1832,7 +2221,13 @@
 
         <!-- TAB 2: VOICE, MIC & AI SCRIPT -->
         <div class="tab-content-area" id="tabContentVoice">
-          <div
+          <div class="only-vlog"
+            style="background:rgba(56,189,248,0.1); border:1px solid rgba(56,189,248,0.35); border-radius:var(--radius-sm); padding:10px 12px; margin-bottom:12px; font-size:12px; color:#bae6fd;">
+            ✂️ <b>Vlog Auto-Cleaner Active:</b> Bolte waqt ke dead pauses + camera hilne/ulte hone wale bekar parts
+            automatically cut ho jayenge.
+          </div>
+
+          <div class="only-yt"
             style="background:var(--bg-subtle); border:1px solid var(--border-color); border-radius:var(--radius-sm); padding:11px; margin-bottom:12px;">
             <div style="font-size:12px; font-weight:700; color:var(--text-main); margin-bottom:6px;">
               ✨ AI Viral Script &amp; Stock B-Roll Generator
@@ -1935,7 +2330,7 @@
               <input type="file" id="fileInputBgm" accept="audio/*,.mp3,.wav,.m4a" style="display:none;"
                 onchange="uploadSelectedFiles(this.files, 'bgm')">
             </div>
-            <div class="file-dropzone" style="padding:13px; flex:1; min-width:170px;"
+            <div class="file-dropzone only-insta" style="padding:13px; flex:1; min-width:170px;"
               onclick="document.getElementById('fileInputRefReel').click()">
               <div style="font-size:12px; font-weight:600;">📸 Upload Reference Reel (.mp4 Style+Song)</div>
               <input type="file" id="fileInputRefReel" accept="video/*,.mp4,.mov" style="display:none;"
@@ -2104,7 +2499,8 @@
           <div class="source-pills-row">
             <button class="src-pill-btn active" id="btnSrcOutput" onclick="switchVideoSource('output')">Rendered
               Video</button>
-            <button class="src-pill-btn" id="btnSrcRef" onclick="switchVideoSource('reference')">Ref Style Reel</button>
+            <button class="src-pill-btn only-insta" id="btnSrcRef" onclick="switchVideoSource('reference')">Ref Style
+              Reel</button>
           </div>
         </div>
 
@@ -2147,7 +2543,7 @@
               PNG</button>
             <a class="btn btn-sm btn-success" id="btnDownloadThumb" href="#" download="cover_thumbnail.png"
               style="display:none;">⬇️ Save Cover</a>
-            <button type="button" class="btn btn-sm" style="border-color:#ff0033; color:#dc2626;"
+            <button type="button" class="btn btn-sm only-yt" style="border-color:#ff0033; color:#ff6b86;"
               onclick="openYouTubeModal()">🚀 Publish YT</button>
           </div>
           <div id="thumbPreviewBox" style="display:none; text-align:center; margin-top:6px;">
@@ -2196,17 +2592,20 @@
           </div>
         </div>
         <div class="nle-track-row" onclick="switchMediaTab('clips')">
-          <div class="nle-track-label"><span class="nle-track-tag" style="background:#0369a1;">V1</span> Video Clips</div>
+          <div class="nle-track-label"><span class="nle-track-tag" style="background:#0369a1;">V1</span> Video Clips
+          </div>
           <div class="nle-track-lane" id="tlTrackV1"><span class="nle-clip-empty">Drop video clips or add link in Media
               tab</span></div>
         </div>
         <div class="nle-track-row" onclick="switchMediaTab('voice')">
-          <div class="nle-track-label"><span class="nle-track-tag" style="background:#047857;">A1</span> Voice / Mic</div>
+          <div class="nle-track-label"><span class="nle-track-tag" style="background:#047857;">A1</span> Voice / Mic
+          </div>
           <div class="nle-track-lane" id="tlTrackA1"><span class="nle-clip-empty">Record mic or enter AI script</span>
           </div>
         </div>
         <div class="nle-track-row" onclick="switchMediaTab('music')">
-          <div class="nle-track-label"><span class="nle-track-tag" style="background:#6d28d9;">A2</span> Music + SFX</div>
+          <div class="nle-track-label"><span class="nle-track-tag" style="background:#6d28d9;">A2</span> Music + SFX
+          </div>
           <div class="nle-track-lane" id="tlTrackA2"><span class="nle-clip-empty">Search song, paste Reel link, or pick
               BGM</span></div>
         </div>
@@ -2382,10 +2781,25 @@
       setTimeout(() => toast.classList.remove("show"), 3200);
     }
 
-    // --- 2. Dynamic Platform Mode Theming ---
-    function selectEngineMode(mode) {
+    // --- 2. Dynamic Platform Mode Theming & Hub Screen Flow ---
+    function backToModePicker() {
+      document.body.setAttribute("data-view", "picker");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function resumeLastWorkspace() {
+      const savedMode = localStorage.getItem("studio_last_mode") || ACTIVE_ENGINE || "auto_pilot";
+      selectEngineMode(savedMode, true);
+    }
+
+    function selectEngineMode(mode, enterWorkspace = false) {
       ACTIVE_ENGINE = mode;
+      localStorage.setItem("studio_last_mode", mode);
       document.body.setAttribute("data-mode", mode);
+      if (enterWorkspace) {
+        document.body.setAttribute("data-view", "editor");
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
 
       document.getElementById("cardModeAutoPilot").classList.toggle("active", mode === "auto_pilot");
       document.getElementById("cardModeVlog").classList.toggle("active", mode === "vlog_pro");
@@ -2393,19 +2807,24 @@
 
       const pill = document.getElementById("brandPlatformPill");
       const genBtnText = document.getElementById("btnMainGenerateText");
+      const ctxEl = document.getElementById("modeContextText");
 
       if (mode === "auto_pilot") {
         pill.innerText = "YouTube Shorts";
         genBtnText.innerText = "⚡ GENERATE YOUTUBE SHORTS";
+        if (ctxEl) ctxEl.innerHTML = "▶️ <b>YouTube Shorts Tools:</b> AI Viral Script, Stock B-Roll, Hook Banner &amp; Direct YT Upload.";
       } else if (mode === "vlog_pro") {
         pill.innerText = "Self-Vlog Studio";
         genBtnText.innerText = "✂️ EDIT SELF-VLOG (JUMP-CUTS)";
+        if (ctxEl) ctxEl.innerHTML = "✂️ <b>Self-Vlog Tools:</b> Silence &amp; Shaky/Ulta Shot Filter, Live Mic, 3-Step Zoom &amp; Soft BGM.";
       } else if (mode === "insta_reel") {
         pill.innerText = "Instagram Reel";
         genBtnText.innerText = "📸 EDIT INSTAGRAM REEL";
+        if (ctxEl) ctxEl.innerHTML = "📸 <b>Instagram Reel Tools:</b> Reel Link Song+Font Clone, Song Search, Beat Sync &amp; Viral Presets.";
+        if (enterWorkspace) switchMediaTab("music");
       }
 
-      showToast(`Mode switched: ${pill.innerText}`);
+      if (enterWorkspace) showToast(`Opened ${pill.innerText}`);
     }
 
     // --- 3. Sub Tabs & Media Ingestion ---
@@ -2452,7 +2871,7 @@
 
     function cancelActiveUpload() {
       if (ACTIVE_UPLOAD_XHR) {
-        try { ACTIVE_UPLOAD_XHR.abort(); } catch (e) {}
+        try { ACTIVE_UPLOAD_XHR.abort(); } catch (e) { }
         ACTIVE_UPLOAD_XHR = null;
         _setUploadHud(false);
         showToast("Upload cancelled.");
@@ -3738,7 +4157,8 @@
     // Initialization
     window.addEventListener("DOMContentLoaded", async () => {
       await initSession();
-      selectEngineMode("auto_pilot");
+      const savedMode = localStorage.getItem("studio_last_mode") || "auto_pilot";
+      selectEngineMode(savedMode, false);
       const exportsList = await syncAllWorkspaceData();
       if (exportsList && exportsList.length > 0) {
         loadVideoPlayer(exportsList[0].name, false);
