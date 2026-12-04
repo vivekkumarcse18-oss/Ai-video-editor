@@ -789,49 +789,64 @@ def download_instagram_reel(url, out_video_path, out_audio_path=None, base_dir=N
         except Exception as e:
             last_err = last_err or str(e)
 
-    # Audio-only / YouTube audio / ytsearch fallback (also uses IG discovered `song_hint` if IG CDN blocked video)
+    # Audio-only / YouTube audio / SoundCloud / ytsearch fallback
     if not aud_ok and out_audio_path:
-        audio_target = url
-        extra_yt = ["--extractor-args", "youtube:player_client=android,tv_embedded,ios"] if is_yt else []
-        if is_ig and song_hint:
-            audio_target = f"ytsearch1:{song_hint} audio"
-            extra_yt = ["--extractor-args", "youtube:player_client=android,tv_embedded,ios"]
+        audio_candidates = []
+        if is_search:
+            q_clean = raw_in.replace("ytsearch1:", "").replace("ytsearch:", "").strip()
+            audio_candidates.append((url, ["--extractor-args", "youtube:player_client=tv_embedded,android,ios"]))
+            if q_clean:
+                audio_candidates.append((f"scsearch1:{q_clean}", []))
+        elif is_ig and song_hint:
             print(f"🎵 Extracted Reel track hint '{song_hint}' -> fetching audio match...")
+            audio_candidates.append((f"ytsearch1:{song_hint} audio", ["--extractor-args", "youtube:player_client=tv_embedded,android,ios"]))
+            audio_candidates.append((f"scsearch1:{song_hint}", []))
+        elif not (is_ig and ("login" in last_err.lower() or "rate" in last_err.lower())):
+            extra = ["--extractor-args", "youtube:player_client=tv_embedded,android,ios"] if is_yt else []
+            audio_candidates.append((url, extra))
 
-        if not (is_ig and not song_hint and ("login" in last_err.lower() or "rate" in last_err.lower())):
+        stem = os.path.splitext(out_audio_path)[0]
+        for cand_target, cand_extra in audio_candidates:
+            if aud_ok:
+                break
             try:
-                stem = os.path.splitext(out_audio_path)[0]
                 for old_f in glob.glob(f"{stem}.*"):
                     try: os.remove(old_f)
                     except Exception: pass
 
                 cmd_a = [
                     "yt-dlp", "--no-playlist", "--geo-bypass", "--user-agent", ua,
-                    *extra_yt,
+                    *cand_extra,
                     "-f", "bestaudio[ext=m4a]/bestaudio/best",
                     "-x", "--audio-format", "mp3", *cookies_args,
-                    "-o", f"{stem}.%(ext)s", audio_target
+                    "-o", f"{stem}.%(ext)s", cand_target
                 ]
-                res_a = subprocess.run(cmd_a, capture_output=True, text=True, timeout=50)
+                res_a = subprocess.run(cmd_a, capture_output=True, text=True, timeout=45)
                 if os.path.exists(out_audio_path) and os.path.getsize(out_audio_path) > 500:
                     aud_ok = True
-                else:
-                    for cand in glob.glob(f"{stem}.*"):
-                        if cand != out_audio_path and os.path.getsize(cand) > 500:
-                            r_conv = subprocess.run([
-                                "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
-                                "-i", cand, "-vn", "-ac", "2", "-ar", "44100",
-                                "-c:a", "libmp3lame", "-b:a", "192k", out_audio_path
-                            ], capture_output=True, timeout=30)
-                            if r_conv.returncode == 0 and os.path.exists(out_audio_path) and os.path.getsize(out_audio_path) > 500:
-                                aud_ok = True
-                                break
-                    if not aud_ok and not last_err:
-                        err_lines = [l.strip() for l in (res_a.stderr or res_a.stdout or "").splitlines() if l.strip()]
-                        if err_lines:
-                            last_err = err_lines[-1]
+                    break
+                for cand in glob.glob(f"{stem}.*"):
+                    if cand != out_audio_path and os.path.getsize(cand) > 500:
+                        r_conv = subprocess.run([
+                            "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                            "-i", cand, "-vn", "-ac", "2", "-ar", "44100",
+                            "-c:a", "libmp3lame", "-b:a", "192k", out_audio_path
+                        ], capture_output=True, timeout=30)
+                        if r_conv.returncode == 0 and os.path.exists(out_audio_path) and os.path.getsize(out_audio_path) > 500:
+                            aud_ok = True
+                            break
+                if not aud_ok and not last_err:
+                    err_lines = [l.strip() for l in (res_a.stderr or res_a.stdout or "").splitlines() if l.strip()]
+                    if err_lines:
+                        last_err = err_lines[-1]
             except Exception as e:
                 last_err = last_err or str(e)
+
+    # Human-friendly error cleanup (never show raw CLI flags or github wiki links to creators)
+    if not (vid_ok or aud_ok) and last_err:
+        low_e = last_err.lower()
+        if any(k in low_e for k in ["sign in", "cookies", "bot", "login", "rate-limit", "401", "403"]):
+            last_err = "Platform security wall on cloud server — try Built-in Music below or upload your .mp3 / .mp4"
 
     if (vid_ok or aud_ok):
         try:

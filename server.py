@@ -783,7 +783,7 @@ def fetch_insta_link():
                 "status": "error",
                 "vid_ok": False,
                 "aud_ok": False,
-                "error": f"Link se song/video fetch nahi ho paya ({err or 'blocked or private'}). Kripya Reference Reel (.mp4) ya Song (.mp3) upload karein.",
+                "error": f"Song ya link abhi fetch nahi ho paya ({err or 'private/blocked'}). Kripya apni Music file upload karein ya Built-in Music chunein.",
                 "session_id": session_id
             }), 422
 
