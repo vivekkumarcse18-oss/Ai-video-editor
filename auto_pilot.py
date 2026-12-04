@@ -44,15 +44,77 @@ async def generate_ai_voice(text, audio_out, subs_out, rate="+12%"):
         grouped = sentences
     json.dump(grouped, open(subs_out, "w", encoding="utf-8"), ensure_ascii=False)
 
+_DEV_CONSONANTS = {
+    "क": "k", "ख": "kh", "ग": "g", "घ": "gh", "ङ": "n",
+    "च": "ch", "छ": "chh", "ज": "j", "झ": "jh", "ञ": "n",
+    "ट": "t", "ठ": "th", "ड": "d", "ढ": "dh", "ण": "n",
+    "त": "t", "थ": "th", "द": "d", "ध": "dh", "न": "n",
+    "प": "p", "फ": "ph", "ब": "b", "भ": "bh", "म": "m",
+    "य": "y", "र": "r", "ल": "l", "व": "v", "श": "sh",
+    "ष": "sh", "स": "s", "ह": "h",
+    "क़": "q", "ख़": "kh", "ग़": "g", "ज़": "z", "फ़": "f", "ड़": "r", "ढ़": "rh",
+}
+_DEV_VOWELS = {
+    "अ": "a", "आ": "aa", "इ": "i", "ई": "ee", "उ": "u", "ऊ": "oo",
+    "ए": "e", "ऐ": "ai", "ओ": "o", "औ": "au", "ऋ": "ri",
+}
+_DEV_MATRAS = {
+    "ा": "aa", "ि": "i", "ी": "ee", "ु": "u", "ू": "oo",
+    "े": "e", "ै": "ai", "ो": "o", "ौ": "au", "ृ": "ri",
+    "ं": "n", "ँ": "n", "ः": "h", "्": "",
+}
+
+
+def devanagari_to_hinglish(text):
+    """Converts any Devanagari Hindi words output by Whisper into readable Roman Hinglish."""
+    if not text or not any("\u0900" <= c <= "\u097F" for c in text):
+        return text
+    out = []
+    n = len(text)
+    i = 0
+    while i < n:
+        ch = text[i]
+        if ch in _DEV_VOWELS:
+            out.append(_DEV_VOWELS[ch])
+        elif ch in _DEV_CONSONANTS:
+            base = _DEV_CONSONANTS[ch]
+            nxt = text[i + 1] if (i + 1) < n else ""
+            if nxt == "्":
+                out.append(base)
+                i += 1
+            elif nxt in _DEV_MATRAS:
+                out.append(base + _DEV_MATRAS[nxt])
+                i += 1
+            else:
+                nxt_ch = nxt
+                is_word_end = (i + 1 >= n) or nxt_ch.isspace() or nxt_ch in ".,!?;:-"
+                out.append(base if is_word_end else (base + "a"))
+        elif ch in _DEV_MATRAS:
+            out.append(_DEV_MATRAS[ch])
+        elif ch == "।":
+            out.append(".")
+        else:
+            out.append(ch)
+        i += 1
+    return "".join(out)
+
+
 def transcribe_my_voice(audio_out, subs_out):
     from faster_whisper import WhisperModel
     model = WhisperModel("tiny", device="cpu", compute_type="int8")
-    segments, _ = model.transcribe(audio_out, word_timestamps=True, beam_size=1, vad_filter=True)
+    segments, _ = model.transcribe(
+        audio_out,
+        word_timestamps=True,
+        beam_size=1,
+        vad_filter=True,
+        initial_prompt="Casual Hinglish Romanized Hindi speech: Aaj hum baat karne wale hain, yeh dekho bhai sabse best trick, video end tak dekhna."
+    )
     words = []
     for seg in segments:
         for w in (seg.words or []):
-            if (w.word or "").strip():
-                words.append({"word": w.word.strip(), "start": w.start, "end": w.end})
+            clean_w = devanagari_to_hinglish((w.word or "").strip())
+            if clean_w:
+                words.append({"word": clean_w, "start": w.start, "end": w.end})
     grouped = [
         {
             "text": " ".join(x["word"] for x in words[i:i+3]),

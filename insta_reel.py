@@ -18,7 +18,8 @@ from build_video import (
     probe_video_duration, download_clip_from_url,
     download_instagram_reel, analyze_reference_reel_style,
     apply_reference_text_style, analyze_music_beats, select_smart_highlights,
-    apply_timeline_overrides, mix_with_transition_sfx
+    apply_timeline_overrides, mix_with_transition_sfx,
+    find_viral_music_offset, _clip_has_audio
 )
 import json
 from edit_config import load_edit_config
@@ -257,22 +258,39 @@ def build_insta_reel():
     try:
         mixed_audio_path = os.path.join(tmp_aud_dir, "reel_audio.m4a")
         sfx_audio_path = os.path.join(tmp_aud_dir, "reel_sfx.m4a")
+        music_start = find_viral_music_offset(music_path, total_dur) if cfg.get("viral_drop_sync", True) else 0.0
+        music_ss_args = ["-ss", f"{music_start:.3f}"] if music_start > 0.2 else []
         if voiceover_path and os.path.exists(voiceover_path):
             bgm_duck_vol = 0.0 if not cfg.get("bgm_enabled", True) else float(cfg.get("bgm_volume", 0.12))
             subprocess.run([
                 "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
-                "-i", voiceover_path, "-stream_loop", "-1", "-i", music_path,
+                "-i", voiceover_path, "-stream_loop", "-1", *music_ss_args, "-i", music_path,
                 "-filter_complex", f"[1:a]volume={bgm_duck_vol:.3f}[b];[0:a][b]amix=inputs=2:duration=first:dropout_transition=1[outa]",
                 "-map", "[outa]", "-t", f"{total_dur:.3f}",
                 "-c:a", "aac", "-b:a", "192k", mixed_audio_path
             ], check=True)
         else:
-            subprocess.run([
-                "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
-                "-i", music_path, "-t", f"{total_dur:.3f}",
-                "-af", f"volume={aud_vol:.3f},dynaudnorm=f=150:g=15",
-                "-c:a", "aac", "-b:a", "192k", mixed_audio_path
-            ], check=True)
+            orig_mix = float(cfg.get("original_audio_mix", 0.20) or 0.0) if cfg.get("bgm_enabled", True) else 0.0
+            amb_clip = cut_specs[0][0] if cut_specs else None
+            amb_st = max(0.0, float(cut_specs[0][1])) if cut_specs else 0.0
+            res_amb = None
+            if orig_mix > 0.02 and amb_clip and _clip_has_audio(amb_clip):
+                res_amb = subprocess.run([
+                    "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                    "-stream_loop", "-1", *music_ss_args, "-i", music_path,
+                    "-stream_loop", "-1", "-ss", f"{amb_st:.3f}", "-i", amb_clip,
+                    "-filter_complex",
+                    f"[0:a]volume={aud_vol:.3f}[m];[1:a]volume={min(0.6, orig_mix):.3f}[a];[m][a]amix=inputs=2:duration=first:dropout_transition=1,dynaudnorm=f=150:g=15[outa]",
+                    "-map", "[outa]", "-t", f"{total_dur:.3f}",
+                    "-c:a", "aac", "-b:a", "192k", mixed_audio_path
+                ], capture_output=True, text=True)
+            if res_amb is None or res_amb.returncode != 0 or not os.path.exists(mixed_audio_path):
+                subprocess.run([
+                    "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                    "-stream_loop", "-1", *music_ss_args, "-i", music_path, "-t", f"{total_dur:.3f}",
+                    "-af", f"volume={aud_vol:.3f},dynaudnorm=f=150:g=15",
+                    "-c:a", "aac", "-b:a", "192k", mixed_audio_path
+                ], check=True)
         final_aud = mixed_audio_path
         if cfg.get("sfx_enabled", True) and len(cut_specs) > 1:
             final_aud = mix_with_transition_sfx(mixed_audio_path, cut_specs, total_dur, sfx_audio_path)

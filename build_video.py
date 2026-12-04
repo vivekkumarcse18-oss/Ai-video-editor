@@ -1188,7 +1188,10 @@ def write_ass_subtitles(subs, ass_path, target_w, target_h, cfg):
         if karaoke_on and len(words) > 1:
             total_cs = max(15, int(round((en - st) * 100)))
             per_cs = max(5, total_cs // len(words))
-            k_txt = " ".join(f"{{\\kf{per_cs}}}{w}" for w in words)
+            pop_fx = r"{\t(0,80,\fscx110\fscy110)\t(80,160,\fscx100\fscy100)}"
+            k_txt = pop_fx + " ".join(f"{{\\kf{per_cs}}}{w}" for w in words)
+        elif karaoke_on:
+            k_txt = r"{\t(0,80,\fscx110\fscy110)\t(80,160,\fscx100\fscy100)}" + txt
         else:
             k_txt = txt
         lines.append(f"Dialogue: 0,{_format_ass_time(st)},{_format_ass_time(en)},Default,,0,0,0,,{k_txt}")
@@ -1421,6 +1424,65 @@ def extract_best_thumbnail(video_path, out_png_path):
         return {"timestamp": round(float(best_t), 2), "score": round(float(best_score), 2), "path": out_png_path}
     finally:
         cap.release()
+
+def _clip_has_audio(video_path):
+    """Returns True if video_path contains at least one audio stream."""
+    if not video_path or not os.path.exists(video_path):
+        return False
+    try:
+        res = subprocess.run([
+            "ffprobe", "-v", "error", "-select_streams", "a:0",
+            "-show_entries", "stream=codec_type", "-of", "csv=p=0", video_path
+        ], capture_output=True, text=True, timeout=6)
+        return "audio" in (res.stdout or "").lower()
+    except Exception:
+        return False
+
+
+def find_viral_music_offset(audio_path, clip_dur=15.0):
+    """
+    Finds the highest-energy chorus / beat-drop segment in a music file in <0.15s
+    so short reels start on the hook drop instead of a quiet 0.0s intro.
+    """
+    if not audio_path or not os.path.exists(audio_path):
+        return 0.0
+    clip_dur = max(2.0, float(clip_dur or 15.0))
+    try:
+        sr = 2000
+        hop = 1000  # 0.5s bins
+        res = subprocess.run([
+            "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+            "-i", audio_path, "-ac", "1", "-ar", str(sr), "-f", "s16le", "-"
+        ], capture_output=True, timeout=15)
+        pcm = np.frombuffer(res.stdout, dtype=np.int16).astype(np.float32)
+        dur = len(pcm) / float(sr)
+        if dur <= clip_dur + 4.0 or len(pcm) < sr * 6:
+            return 0.0
+
+        n_bins = len(pcm) // hop
+        frames = pcm[:n_bins * hop].reshape(n_bins, hop)
+        rms = np.sqrt(np.mean(frames ** 2, axis=1))
+        if np.std(rms) < 1e-3 * max(1.0, float(np.mean(rms))):
+            return 0.0
+
+        win_bins = max(2, min(len(rms) - 1, int(round(clip_dur * 2.0))))
+        if win_bins >= len(rms):
+            return 0.0
+        win_energy = np.convolve(rms, np.ones(win_bins, dtype=np.float32) / win_bins, mode="valid")
+        min_start_bin = 8 if len(win_energy) > 12 else 0  # skip first 4s intro
+        search_slice = win_energy[min_start_bin:]
+        if len(search_slice) == 0:
+            return 0.0
+        best_bin = min_start_bin + int(np.argmax(search_slice))
+        offset = round(best_bin * 0.5, 2)
+        max_safe = max(0.0, dur - clip_dur - 0.4)
+        offset = min(offset, max_safe)
+        if offset >= 1.5:
+            print(f"🎵 Viral Drop Sync: jumping into music hook at {offset:.1f}s (track {dur:.1f}s)")
+        return float(max(0.0, offset))
+    except Exception:
+        return 0.0
+
 
 def _fallback_beat_durs(total_dur, min_cut, max_cut, max_cuts):
     """Natural human-like rhythmic cut durations (avoids robotic uniform slices)."""
@@ -1937,12 +1999,13 @@ def render_cuts_with_ffmpeg(cut_specs, audio_path, out_path, total_dur, target_w
         concat_labels = []
 
         grade_mode = cfg.get("color_grade", "cinematic")
+        fit_mode = (cfg.get("fit_mode") or "crop").strip().lower()
         zoom_punch = cfg.get("zoom_punch", True)
         face_track = bool(cfg.get("face_track_crop", True))
         speed_ramp = bool(cfg.get("speed_ramp", False)) and len(cut_specs) > 1
         min_cut_d = min(max(0.15, float(cs[2])) for cs in cut_specs) if cut_specs else 1.0
-        xf_dur = round(min(0.20, min_cut_d * 0.35), 3)
-        use_xfade = bool(cfg.get("transitions_enabled", True)) and len(cut_specs) > 1 and xf_dur >= 0.08
+        xf_dur = round(min(0.14, min_cut_d * 0.25), 3)
+        use_xfade = bool(cfg.get("transitions_enabled", True)) and len(cut_specs) > 1 and xf_dur >= 0.06
 
         grade_filter = ""
         if grade_mode == "cinematic":
@@ -1958,6 +2021,22 @@ def render_cuts_with_ffmpeg(cut_specs, audio_path, out_path, total_dur, target_w
         def _crop_expr(clip_path):
             cx = detect_subject_center_x(clip_path) if face_track else 0.5
             return f"crop={target_w}:{target_h}:x='max(0,min(iw-ow,(iw-ow)*{cx:.3f}))':y='(ih-oh)/2'"
+
+        def _build_fit_chain(in_lbl, clip_path, out_lbl, tail_filters=""):
+            rot = _rot_expr(clip_path)
+            if fit_mode == "blur_fit":
+                uid = out_lbl.replace("[", "").replace("]", "")
+                return (
+                    f"[{in_lbl}]{rot}split=2[bgr_{uid}][fgr_{uid}];"
+                    f"[bgr_{uid}]scale={target_w}:{target_h}:force_original_aspect_ratio=increase,"
+                    f"crop={target_w}:{target_h},boxblur=22:3,eq=brightness=-0.12[bg_{uid}];"
+                    f"[fgr_{uid}]scale={target_w}:{target_h}:force_original_aspect_ratio=decrease[fg_{uid}];"
+                    f"[bg_{uid}][fg_{uid}]overlay=(W-w)/2:(H-h)/2,setsar=1{tail_filters}[{out_lbl}]"
+                )
+            return (
+                f"[{in_lbl}]{rot}scale={target_w}:{target_h}:force_original_aspect_ratio=increase,"
+                f"{_crop_expr(clip_path)},setsar=1{tail_filters}[{out_lbl}]"
+            )
 
         def _zoom_filter(idx):
             if not zoom_punch:
@@ -1987,8 +2066,7 @@ def render_cuts_with_ffmpeg(cut_specs, audio_path, out_path, total_dur, target_w
             )
             inputs.extend(["-stream_loop", "-1", "-t", f"{max_end + 0.35:.3f}", "-i", single_path])
             fc_parts.append(
-                f"[0:v]{_rot_expr(single_path)}scale={target_w}:{target_h}:force_original_aspect_ratio=increase,"
-                f"{_crop_expr(single_path)},setsar=1,fps=30,format=yuv420p{grade_filter}[src_v]"
+                _build_fit_chain("0:v", single_path, "src_v", tail_filters=f",fps=30,format=yuv420p{grade_filter}")
             )
             split_outs = "".join(f"[sp{i}]" for i in range(len(cut_specs)))
             fc_parts.append(f"[src_v]split={len(cut_specs)}{split_outs}")
@@ -2017,8 +2095,7 @@ def render_cuts_with_ffmpeg(cut_specs, audio_path, out_path, total_dur, target_w
 
                 zoom_f = _zoom_filter(i)
                 fc_parts.append(
-                    f"[{in_idx}:v]{_rot_expr(clip_path)}scale={target_w}:{target_h}:force_original_aspect_ratio=increase,"
-                    f"{_crop_expr(clip_path)},setsar=1{zoom_f},{pts_f},fps=30,format=yuv420p{grade_filter}[v{i}]"
+                    _build_fit_chain(f"{in_idx}:v", clip_path, f"v{i}", tail_filters=f"{zoom_f},{pts_f},fps=30,format=yuv420p{grade_filter}")
                 )
                 concat_labels.append(f"[v{i}]")
                 in_idx += 1
@@ -2026,7 +2103,7 @@ def render_cuts_with_ffmpeg(cut_specs, audio_path, out_path, total_dur, target_w
         if len(concat_labels) == 1:
             cur_v = "v0"
         elif use_xfade:
-            trans_pool = ["fadewhite", "zoomin", "smoothleft", "wipeup", "smoothright", "dissolve"]
+            trans_pool = ["fadewhite", "dissolve", "zoomin", "dissolve", "fadewhite", "smoothleft"]
             cur_v = "v0"
             cum_offset = 0.0
             for i in range(len(concat_labels) - 1):
@@ -2128,7 +2205,7 @@ def render_cuts_with_ffmpeg(cut_specs, audio_path, out_path, total_dur, target_w
         max_rate = "25000k" if target_w >= 2160 else ("5000k" if target_w <= 720 else "8000k")
         buf_sz = "50000k" if target_w >= 2160 else ("10000k" if target_w <= 720 else "16000k")
         cmd = [
-            "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+            "ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-nostats", "-progress", "pipe:1",
             *inputs,
             "-filter_complex", fc_str,
             "-map", f"[{cur_v}]",
@@ -2142,10 +2219,35 @@ def render_cuts_with_ffmpeg(cut_specs, audio_path, out_path, total_dur, target_w
             "-movflags", "+faststart",
             abs_out
         ]
-        res = subprocess.run(cmd, cwd=temp_dir, capture_output=True, text=True)
-        if res.returncode != 0:
-            err_tail = "\n".join((res.stderr or "").splitlines()[-15:])
-            raise RuntimeError(f"FFmpeg render failed (code {res.returncode}): {err_tail}")
+        proc = subprocess.Popen(cmd, cwd=temp_dir, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, bufsize=1)
+        last_pct = -5
+        if proc.stdout:
+            for line in proc.stdout:
+                line = line.strip()
+                sec_done = None
+                if line.startswith("out_time="):
+                    hms = line.split("=", 1)[1].strip().split(":")
+                    if len(hms) == 3:
+                        try:
+                            sec_done = float(hms[0]) * 3600 + float(hms[1]) * 60 + float(hms[2])
+                        except Exception:
+                            sec_done = None
+                elif line.startswith("out_time_us="):
+                    try:
+                        sec_done = float(line.split("=", 1)[1]) / 1_000_000.0
+                    except Exception:
+                        sec_done = None
+                if sec_done is not None and total_dur > 0:
+                    pct = max(0, min(98, int((sec_done / total_dur) * 100)))
+                    if pct >= last_pct + 8:
+                        last_pct = pct
+                        print(f"[PROGRESS] {pct}%", flush=True)
+        stderr_txt = proc.stderr.read() if proc.stderr else ""
+        rc = proc.wait()
+        if rc != 0:
+            err_tail = "\n".join((stderr_txt or "").splitlines()[-15:])
+            raise RuntimeError(f"FFmpeg render failed (code {rc}): {err_tail}")
+        print("[PROGRESS] 100%", flush=True)
     finally:
         shutil.rmtree(temp_dir, ignore_errors=True)
 
@@ -2237,12 +2339,29 @@ def build_video(music_only=False):
     try:
         if music_only:
             vol_val = 0.0 if not cfg.get("bgm_enabled", True) else min(1.5, max(0.4, float(cfg.get("bgm_volume", 0.12)) / 0.12 * 0.90))
-            res_mix = subprocess.run([
-                "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
-                "-stream_loop", "-1", "-i", resolved_music, "-t", f"{total_dur:.3f}",
-                "-af", f"volume={vol_val:.3f},dynaudnorm=f=150:g=15",
-                "-c:a", "aac", "-b:a", "192k", mixed_audio_path
-            ], capture_output=True, text=True)
+            music_start = find_viral_music_offset(resolved_music, total_dur) if cfg.get("viral_drop_sync", True) else 0.0
+            music_ss_args = ["-ss", f"{music_start:.3f}"] if music_start > 0.2 else []
+            orig_mix = float(cfg.get("original_audio_mix", 0.20) or 0.0) if cfg.get("bgm_enabled", True) else 0.0
+            amb_clip = cut_specs[0][0] if cut_specs else None
+            amb_st = max(0.0, float(cut_specs[0][1])) if cut_specs else 0.0
+            res_mix = None
+            if orig_mix > 0.02 and amb_clip and _clip_has_audio(amb_clip):
+                res_mix = subprocess.run([
+                    "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                    "-stream_loop", "-1", *music_ss_args, "-i", resolved_music,
+                    "-stream_loop", "-1", "-ss", f"{amb_st:.3f}", "-i", amb_clip,
+                    "-filter_complex",
+                    f"[0:a]volume={vol_val:.3f}[m];[1:a]volume={min(0.6, orig_mix):.3f}[a];[m][a]amix=inputs=2:duration=first:dropout_transition=1,dynaudnorm=f=150:g=15[outa]",
+                    "-map", "[outa]", "-t", f"{total_dur:.3f}",
+                    "-c:a", "aac", "-b:a", "192k", mixed_audio_path
+                ], capture_output=True, text=True)
+            if res_mix is None or res_mix.returncode != 0 or not os.path.exists(mixed_audio_path):
+                res_mix = subprocess.run([
+                    "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                    "-stream_loop", "-1", *music_ss_args, "-i", resolved_music, "-t", f"{total_dur:.3f}",
+                    "-af", f"volume={vol_val:.3f},dynaudnorm=f=150:g=15",
+                    "-c:a", "aac", "-b:a", "192k", mixed_audio_path
+                ], capture_output=True, text=True)
             if res_mix.returncode == 0 and os.path.exists(mixed_audio_path):
                 render_audio_path = mixed_audio_path
         elif cfg.get("bgm_enabled", True):

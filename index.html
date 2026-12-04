@@ -510,6 +510,63 @@
     }
     .btn-play-orb:active { transform: scale(0.9); }
 
+    .btn-seek-pill {
+      padding: 5px 10px;
+      border-radius: var(--radius-pill);
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #FFFFFF;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      transition: transform 0.12s var(--spring), background 0.15s;
+    }
+    .btn-seek-pill:hover { background: rgba(255, 255, 255, 0.16); }
+    .btn-seek-pill:active { transform: scale(0.92); }
+
+    .seek-scrub-wrap {
+      width: 100%;
+      max-width: 420px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 6px;
+    }
+    .seek-scrub-slider {
+      width: 100%;
+      accent-color: #FF3040;
+      cursor: pointer;
+      height: 4px;
+    }
+    .live-preview-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding-top: 14%;
+      z-index: 3;
+    }
+    .live-hook-pill {
+      background: rgba(0, 0, 0, 0.72);
+      color: #FFD60A;
+      border: 1px solid rgba(255, 214, 10, 0.5);
+      border-radius: 10px;
+      padding: 4px 10px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.3px;
+      max-width: 84%;
+      text-align: center;
+      text-transform: uppercase;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.45);
+    }
+
     .timecode-txt {
       font-family: var(--font-mono);
       font-size: 11.5px;
@@ -1088,8 +1145,10 @@
         </div>
       </div>
 
-      <!-- Right: Live Upload HUD + Activity Logs + Gradient Export -->
+      <!-- Right: Undo/Redo + Live Upload HUD + Activity Logs + Gradient Export -->
       <div class="row-flex">
+        <button type="button" class="glass-pill header-hide-sm" id="btnUndoEdit" style="padding:5px 9px; font-size:12px;" onclick="undoEdit()" title="Undo last change">↶</button>
+        <button type="button" class="glass-pill header-hide-sm" id="btnRedoEdit" style="padding:5px 9px; font-size:12px;" onclick="redoEdit()" title="Redo change">↷</button>
         <span class="global-upload-hud" id="globalUploadHud">
           <span>⏳</span><span id="globalUploadTxt">0%</span>
         </span>
@@ -1114,6 +1173,9 @@
           <video id="studioMainPlayer" playsinline preload="auto">
             Your browser does not support HTML5 video.
           </video>
+          <div class="live-preview-overlay" id="livePreviewOverlay">
+            <div class="live-hook-pill" id="liveHookBadge" style="display:none;"></div>
+          </div>
           <div class="player-empty-overlay" id="playerEmptyOverlay">
             <div style="font-size:32px; margin-bottom:8px;">🎬</div>
             <div style="font-size:13px; font-weight:700;">Edits Canvas</div>
@@ -1126,9 +1188,16 @@
           </div>
         </div>
 
-        <!-- Sleek Transport Controls + Source Switcher -->
+        <!-- Interactive Seek Scrub Slider -->
+        <div class="seek-scrub-wrap">
+          <input type="range" class="seek-scrub-slider" id="playerSeekSlider" min="0" max="30" step="0.1" value="0" oninput="scrubPlayer(this.value)" title="Scrub timeline forward / backward">
+        </div>
+
+        <!-- Sleek Transport Controls + Forward/Backward + Source Switcher -->
         <div class="transport-bar">
-          <button type="button" class="btn-play-orb" id="btnPlayerPlayPause" onclick="togglePlayerPlayPause()" title="Play / Pause">▶</button>
+          <button type="button" class="btn-seek-pill" id="btnSeekBack" onclick="seekPlayer(-5)" title="Rewind 5 seconds (Left Arrow)">⏪ -5s</button>
+          <button type="button" class="btn-play-orb" id="btnPlayerPlayPause" onclick="togglePlayerPlayPause()" title="Play / Pause (Space)">▶</button>
+          <button type="button" class="btn-seek-pill" id="btnSeekFwd" onclick="seekPlayer(5)" title="Forward 5 seconds (Right Arrow)">+5s ⏩</button>
           <span class="timecode-txt" id="txtPlayerTimecode">00:00 / 00:30</span>
           <button type="button" class="glass-pill" style="padding:4px 10px; font-size:11px;" onclick="toggleSafeZoneGuide()">
             🔲 Safe-Zone
@@ -1389,6 +1458,14 @@
             </div>
           </div>
 
+          <div>
+            <div style="font-size:12px; font-weight:700; color:var(--text-muted); margin-bottom:6px;">📐 Video Screen Fit</div>
+            <div class="row-flex" id="fitModeSelect">
+              <button type="button" class="glass-pill active" id="fitModeBtn_crop" onclick="setFitMode('crop')">📱 Full Screen Fill (9:16)</button>
+              <button type="button" class="glass-pill" id="fitModeBtn_blur_fit" onclick="setFitMode('blur_fit')">🖼️ Fit Wide Video (Blur Sides)</button>
+            </div>
+          </div>
+
           <div class="grid-2col" style="background:rgba(255,255,255,0.03); border:1px solid var(--border-hairline); border-radius:14px; padding:12px; font-size:12px;">
             <label class="row-flex" style="cursor:pointer;"><input type="checkbox" id="chkAutoSilence" checked onchange="saveProPolishConfig()"> ✂️ Cut Long Pauses</label>
             <label class="row-flex" style="cursor:pointer;"><input type="checkbox" id="chkZoomPunch" checked onchange="saveProPolishConfig()"> 🔍 Smooth Zoom Cuts</label>
@@ -1398,6 +1475,11 @@
             <label class="row-flex" style="cursor:pointer;"><input type="checkbox" id="chkFaceTrack" checked onchange="saveProPolishConfig()"> 🧑 Keep Face Centered</label>
             <label class="row-flex" style="cursor:pointer;"><input type="checkbox" id="chkSfx" checked onchange="saveProPolishConfig()"> 🔊 Transition Sounds</label>
             <label class="row-flex" style="cursor:pointer;"><input type="checkbox" id="chkSpeedRamp" onchange="saveProPolishConfig()"> 🏎️ Speed Ramp Cuts</label>
+            <label class="row-flex" style="cursor:pointer;"><input type="checkbox" id="chkViralDropSync" checked onchange="saveProPolishConfig()"> 🎵 Song Beat-Drop Auto Start</label>
+            <div class="row-flex" style="justify-content:space-between;">
+              <span>🎙️ Clip Ambient Sound: <strong id="txtOriginalAudioMixPct">20%</strong></span>
+              <input type="range" id="rngOriginalAudioMix" min="0" max="50" step="5" value="20" style="width:90px; accent-color:#FF3040;" oninput="document.getElementById('txtOriginalAudioMixPct').innerText=this.value+'%'" onchange="saveProPolishConfig()">
+            </div>
           </div>
 
           <div class="grid-2col">
@@ -1565,7 +1647,12 @@
 
   <!-- ================= JAVASCRIPT ================= -->
   <script>
-    let CURRENT_SESSION = localStorage.getItem("studio_session_id") || "";
+    let _cachedSid = (localStorage.getItem("studio_session_id") || "").trim();
+    if (!_cachedSid || _cachedSid === "default" || _cachedSid === "null" || _cachedSid === "undefined") {
+      _cachedSid = "";
+      localStorage.removeItem("studio_session_id");
+    }
+    let CURRENT_SESSION = _cachedSid;
     let ACTIVE_ENGINE = "auto_pilot";
     let ACTIVE_VIDEO = "";
     let HAS_RENDERED_VIDEO = false;
@@ -1577,6 +1664,9 @@
     let JOB_START_MS = 0;
     let ACTIVE_DRAWER_TAB = null;
     let ACTIVE_UPLOAD_XHR = null;
+    let UNDO_STACK = [];
+    let REDO_STACK = [];
+    let LAST_CONFIG_SNAPSHOT = null;
 
     function getSessionHeaders() { return { "X-Session-ID": CURRENT_SESSION }; }
 
@@ -1596,12 +1686,14 @@
 
     async function initSession() {
       try {
-        const res = await apiFetch(`/api/session/init?session_id=${CURRENT_SESSION}`);
+        const res = await apiFetch(`/api/session/init?session_id=${encodeURIComponent(CURRENT_SESSION || "")}`);
         const data = await res.json();
-        CURRENT_SESSION = data.session_id || "default";
-        localStorage.setItem("studio_session_id", CURRENT_SESSION);
+        if (data && data.session_id) {
+          CURRENT_SESSION = data.session_id;
+          localStorage.setItem("studio_session_id", CURRENT_SESSION);
+        }
         const hEl = document.getElementById("headerSessionId");
-        if (hEl) hEl.innerText = "New Project";
+        if (hEl) hEl.innerText = CURRENT_SESSION ? `Private #${CURRENT_SESSION.slice(-4).toUpperCase()}` : "New Project";
       } catch (e) {}
       try {
         await apiFetch("/api/status");
@@ -1986,6 +2078,7 @@
         document.getElementById("modalYtPrivacy").value = meta.privacyStatus || "public";
         if (meta.quality) setQualityPillUI(meta.quality);
         updateScriptCount();
+        _applyLivePreviewLook((LAST_CONFIG_SNAPSHOT && LAST_CONFIG_SNAPSHOT.color_grade) || "cinematic", meta.title || "");
       } catch (e) {}
     }
 
@@ -2000,6 +2093,7 @@
       };
       try {
         await apiFetch("/api/metadata", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+        _applyLivePreviewLook((LAST_CONFIG_SNAPSHOT && LAST_CONFIG_SNAPSHOT.color_grade) || "cinematic", payload.title || "");
       } catch (e) {}
     }
 
@@ -2098,15 +2192,22 @@
 
     studioVideo.addEventListener("timeupdate", () => {
       const tc = document.getElementById("txtPlayerTimecode");
-      if (tc) tc.innerText = `${_fmtTc(studioVideo.currentTime)} / ${_fmtTc(studioVideo.duration || 30)}`;
+      const dur = Number.isFinite(studioVideo.duration) && studioVideo.duration > 0 ? studioVideo.duration : 30;
+      const cur = studioVideo.currentTime || 0;
+      if (tc) tc.innerText = `${_fmtTc(cur)} / ${_fmtTc(dur)}`;
+      const sl = document.getElementById("playerSeekSlider");
+      if (sl) { sl.max = dur; sl.value = cur; }
     });
 
     studioVideo.addEventListener("play", () => { const b = document.getElementById("btnPlayerPlayPause"); if (b) b.innerText = "⏸"; });
     studioVideo.addEventListener("pause", () => { const b = document.getElementById("btnPlayerPlayPause"); if (b) b.innerText = "▶"; });
     studioVideo.addEventListener("loadeddata", () => {
       playerEmptyOverlay?.classList.add("hidden");
+      const dur = Number.isFinite(studioVideo.duration) && studioVideo.duration > 0 ? studioVideo.duration : 30;
       const tc = document.getElementById("txtPlayerTimecode");
-      if (tc) tc.innerText = `${_fmtTc(0)} / ${_fmtTc(studioVideo.duration || 30)}`;
+      if (tc) tc.innerText = `${_fmtTc(0)} / ${_fmtTc(dur)}`;
+      const sl = document.getElementById("playerSeekSlider");
+      if (sl) { sl.max = dur; sl.value = 0; }
     });
     studioVideo.addEventListener("error", () => {
       if (ACTIVE_SOURCE === "reference") {
@@ -2114,6 +2215,36 @@
         if (playerEmptySub) playerEmptySub.innerText = "No Reference Reel uploaded or fetched yet.";
       } else if (!HAS_RENDERED_VIDEO) {
         clearVideoPlayer("Upload clips or export to preview your 9:16 Reel here.");
+      }
+    });
+
+    function seekPlayer(deltaSec) {
+      if (!studioVideo.src) return showToast("Export or select a video first.");
+      const dur = Number.isFinite(studioVideo.duration) && studioVideo.duration > 0 ? studioVideo.duration : 300;
+      const target = Math.max(0, Math.min(dur, (studioVideo.currentTime || 0) + Number(deltaSec || 0)));
+      studioVideo.currentTime = target;
+      const tc = document.getElementById("txtPlayerTimecode");
+      if (tc) tc.innerText = `${_fmtTc(target)} / ${_fmtTc(dur)}`;
+      const sl = document.getElementById("playerSeekSlider");
+      if (sl) sl.value = target;
+    }
+
+    function scrubPlayer(val) {
+      if (!studioVideo.src) return;
+      const target = Math.max(0, parseFloat(val || "0"));
+      studioVideo.currentTime = target;
+      const dur = Number.isFinite(studioVideo.duration) && studioVideo.duration > 0 ? studioVideo.duration : 30;
+      const tc = document.getElementById("txtPlayerTimecode");
+      if (tc) tc.innerText = `${_fmtTc(target)} / ${_fmtTc(dur)}`;
+    }
+
+    window.addEventListener("keydown", (e) => {
+      const tag = (e.target && e.target.tagName || "").toLowerCase();
+      if (tag === "input" || tag === "textarea" || tag === "select") return;
+      if (e.code === "ArrowLeft") { e.preventDefault(); seekPlayer(-5); }
+      else if (e.code === "ArrowRight") { e.preventDefault(); seekPlayer(5); }
+      else if (e.code === "Space" && document.body.getAttribute("data-view") === "editor") {
+        e.preventDefault(); togglePlayerPlayPause();
       }
     });
 
@@ -2245,6 +2376,8 @@
       document.getElementById("boxStateLoading").style.display = "block";
       document.getElementById("boxStateComplete").style.display = "none";
       document.getElementById("boxStateError").style.display = "none";
+      const pFill = document.getElementById("progressBarFill");
+      if (pFill) { pFill.classList.add("indeterminate"); pFill.style.width = ""; }
       document.getElementById("txtCurrentActionText").innerText = "✨ Starting Edits Studio engine...";
       const logs = document.getElementById("liveLogsContainer");
       if (logs) logs.innerText = `[Edits Studio] Executing ${ACTIVE_ENGINE}...\n`;
@@ -2281,9 +2414,16 @@
             if (logs) { logs.innerText += d.line + "\n"; logs.scrollTop = logs.scrollHeight; }
             const l = d.line.toLowerCase();
             const act = document.getElementById("txtCurrentActionText");
-            if (act) {
+            const pm = d.line.match(/\[PROGRESS\]\s*(\d+)%/i);
+            if (pm) {
+              const pct = Math.max(0, Math.min(100, parseInt(pm[1], 10)));
+              const pFill = document.getElementById("progressBarFill");
+              if (pFill) { pFill.classList.remove("indeterminate"); pFill.style.width = `${pct}%`; }
+              if (act) act.innerText = `🎬 Rendering final video... ${pct}%`;
+            } else if (act) {
               if (l.includes("screen")) act.innerText = "✂️ Filtering shaky / bad shots like a Pro Editor...";
               else if (l.includes("whisper")) act.innerText = "✍️ Transcribing word-synced captions...";
+              else if (l.includes("viral drop")) act.innerText = "🎵 Syncing music beat-drop...";
               else if (l.includes("ffmpeg") || l.includes("render")) act.innerText = "🎬 Rendering 9:16 master export...";
             }
           } else if (d.type === "complete" || d.type === "end") {
@@ -2411,7 +2551,27 @@
       loadTimelineDock();
     }
 
+    function _applyLivePreviewLook(grade, hookText) {
+      const vid = document.getElementById("studioMainPlayer");
+      if (vid) {
+        const filters = {
+          cinematic: "contrast(1.08) saturate(1.18) sepia(0.06)",
+          vivid: "contrast(1.14) saturate(1.30)",
+          dark: "contrast(1.12) brightness(0.92) saturate(0.88)",
+          natural: "none"
+        };
+        vid.style.filter = filters[grade] || "none";
+      }
+      const hb = document.getElementById("liveHookBadge");
+      const ht = (hookText !== undefined ? hookText : (document.getElementById("inputHookTitle")?.value || "")).trim();
+      if (hb) {
+        hb.innerText = ht;
+        hb.style.display = ht ? "block" : "none";
+      }
+    }
+
     function _syncRatioAndPresetUI(cfg) {
+      if (cfg) LAST_CONFIG_SNAPSHOT = JSON.parse(JSON.stringify(cfg));
       const ar = (cfg && cfg.aspect_ratio) || "9:16";
       [["9:16", "ratioBtn_9_16"], ["1:1", "ratioBtn_1_1"], ["16:9", "ratioBtn_16_9"]].forEach(([r, id]) => {
         document.getElementById(id)?.classList.toggle("active", ar === r);
@@ -2422,6 +2582,11 @@
       const grade = (cfg && cfg.color_grade) || "cinematic";
       ["cinematic", "vivid", "dark", "natural"].forEach(g => {
         document.getElementById(`gradeBtn_${g}`)?.classList.toggle("active", grade === g);
+      });
+
+      const fm = (cfg && cfg.fit_mode) || "crop";
+      ["crop", "blur_fit"].forEach(m => {
+        document.getElementById(`fitModeBtn_${m}`)?.classList.toggle("active", fm === m);
       });
 
       const preset = (cfg && cfg.preset) || "custom";
@@ -2443,10 +2608,43 @@
           chkZoomPunch: cfg.zoom_punch !== false,
           chkTransitions: cfg.transitions_enabled !== false,
           chkCaptionsOn: cfg.captions_enabled !== false,
-          chkAutoSilence: String(cfg.silence_threshold || "-30dB") !== "-90dB"
+          chkAutoSilence: String(cfg.silence_threshold || "-30dB") !== "-90dB",
+          chkViralDropSync: cfg.viral_drop_sync !== false
         };
         Object.entries(mapChk).forEach(([id, v]) => { const el = document.getElementById(id); if (el) el.checked = v; });
+        const mixPct = Math.round((Number(cfg.original_audio_mix !== undefined ? cfg.original_audio_mix : 0.20)) * 100);
+        const rng = document.getElementById("rngOriginalAudioMix");
+        const pctTxt = document.getElementById("txtOriginalAudioMixPct");
+        if (rng) rng.value = mixPct;
+        if (pctTxt) pctTxt.innerText = `${mixPct}%`;
       }
+      _applyLivePreviewLook(grade);
+    }
+
+    function _pushUndoState() {
+      if (LAST_CONFIG_SNAPSHOT) {
+        UNDO_STACK.push(JSON.parse(JSON.stringify(LAST_CONFIG_SNAPSHOT)));
+        if (UNDO_STACK.length > 25) UNDO_STACK.shift();
+        REDO_STACK = [];
+      }
+    }
+
+    async function undoEdit() {
+      if (!UNDO_STACK.length) return showToast("Nothing to undo.");
+      const prev = UNDO_STACK.pop();
+      if (LAST_CONFIG_SNAPSHOT) REDO_STACK.push(JSON.parse(JSON.stringify(LAST_CONFIG_SNAPSHOT)));
+      const res = await apiFetch("/api/edit-config", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(prev) });
+      const d = await res.json().catch(() => ({}));
+      if (res.ok && d.edit_config) { _syncRatioAndPresetUI(d.edit_config); showToast("↶ Undo applied"); }
+    }
+
+    async function redoEdit() {
+      if (!REDO_STACK.length) return showToast("Nothing to redo.");
+      const nxt = REDO_STACK.pop();
+      if (LAST_CONFIG_SNAPSHOT) UNDO_STACK.push(JSON.parse(JSON.stringify(LAST_CONFIG_SNAPSHOT)));
+      const res = await apiFetch("/api/edit-config", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(nxt) });
+      const d = await res.json().catch(() => ({}));
+      if (res.ok && d.edit_config) { _syncRatioAndPresetUI(d.edit_config); showToast("↷ Redo applied"); }
     }
 
     async function loadEditConfigToUI() {
@@ -2457,24 +2655,36 @@
     }
 
     async function setColorGrade(g) {
+      _pushUndoState();
       const res = await apiFetch("/api/edit-config", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ color_grade: g }) });
       const d = await res.json();
       if (res.ok && d.edit_config) { _syncRatioAndPresetUI(d.edit_config); showToast(`Color Grade: ${g}`); }
     }
 
+    async function setFitMode(m) {
+      _pushUndoState();
+      const res = await apiFetch("/api/edit-config", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fit_mode: m }) });
+      const d = await res.json();
+      if (res.ok && d.edit_config) { _syncRatioAndPresetUI(d.edit_config); showToast(`Screen Fit: ${m === "blur_fit" ? "Blur Fit" : "Full 9:16"}`); }
+    }
+
     async function applyStudioPreset(pid) {
+      _pushUndoState();
       const res = await apiFetch("/api/presets/apply", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ preset: pid }) });
       const d = await res.json();
       if (res.ok && d.edit_config) { _syncRatioAndPresetUI(d.edit_config); showToast(`Preset: ${pid}`); }
     }
 
     async function setAspectRatio(ratio) {
+      _pushUndoState();
       const res = await apiFetch("/api/edit-config", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ aspect_ratio: ratio }) });
       const d = await res.json();
       if (res.ok && d.edit_config) { _syncRatioAndPresetUI(d.edit_config); showToast(`Ratio: ${ratio}`); }
     }
 
     async function saveProPolishConfig() {
+      _pushUndoState();
+      const mixVal = parseFloat(document.getElementById("rngOriginalAudioMix")?.value || "20") / 100.0;
       const payload = {
         watermark_text: (document.getElementById("inputWatermarkText")?.value || "").trim(),
         cta_text: (document.getElementById("inputCtaText")?.value || "").trim(),
@@ -2485,7 +2695,9 @@
         zoom_punch: Boolean(document.getElementById("chkZoomPunch")?.checked),
         transitions_enabled: Boolean(document.getElementById("chkTransitions")?.checked),
         captions_enabled: Boolean(document.getElementById("chkCaptionsOn")?.checked),
-        silence_threshold: document.getElementById("chkAutoSilence")?.checked ? "-30dB" : "-90dB"
+        silence_threshold: document.getElementById("chkAutoSilence")?.checked ? "-30dB" : "-90dB",
+        viral_drop_sync: document.getElementById("chkViralDropSync")?.checked !== false,
+        original_audio_mix: mixVal
       };
       const res = await apiFetch("/api/edit-config", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
       const d = await res.json();

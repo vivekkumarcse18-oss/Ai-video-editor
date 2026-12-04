@@ -1,12 +1,14 @@
 # Hugging Face Spaces & Cloud-Ready Multi-User Video Studio Dockerfile
 FROM python:3.11-slim
 
-# Install system dependencies: FFmpeg, DejaVu fonts, OpenCV & Media libraries
+# Install system dependencies: FFmpeg, Noto Unicode/Emoji/Devanagari + DejaVu fonts, OpenCV & Media libraries
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ffmpeg \
     fonts-dejavu-core \
     fonts-liberation \
     fonts-freefont-ttf \
+    fonts-noto-core \
+    fonts-noto-color-emoji \
     libgl1 \
     libglib2.0-0 \
     curl \

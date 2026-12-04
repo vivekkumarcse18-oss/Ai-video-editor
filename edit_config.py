@@ -30,6 +30,9 @@ DEFAULT_EDIT_CONFIG = {
     "face_track_crop": True,         # OpenCV active face/subject auto-center crop
     "sfx_enabled": True,             # whoosh/beat SFX on cut transitions
     "speed_ramp": False,             # subtle tempo variation across highlight cuts
+    "fit_mode": "crop",              # crop (Full 9:16 Fill) or blur_fit (Full Horizontal + Blur Bg)
+    "original_audio_mix": 0.20,      # 0.0 to 0.50 ambient clip audio blended under BGM
+    "viral_drop_sync": True,         # auto-seek song's highest-energy drop/chorus instead of 0.0s intro
     "preset": "custom",
     "quality": "auto"                # auto, 720p, 1080p, 4k
 }
@@ -131,29 +134,56 @@ def apply_pro_preset(base_dir, preset_id):
 
 
 def generate_topic_script(topic, lang="hinglish"):
-    """Generates a punchy 18-25s high-retention hook title, script, tags & B-roll search prompts."""
+    """Generates varied high-retention Indian Hinglish/English hook titles, scripts, tags & B-roll prompts."""
     t = re.sub(r"\s+", " ", str(topic or "").strip()) or "Success Mindset"
     short_t = t[:34].upper()
+    low = t.lower()
+    words = [w for w in re.sub(r"[^a-zA-Z0-9 ]", "", t).split() if len(w) > 2][:3]
+    base_tag = " ".join(words) or "cinematic city"
+
     if lang == "english":
         hook = f"THE TRUTH ABOUT {short_t}"
         script = (
-            f"Stop scrolling! Almost everyone gets {t} completely wrong. "
-            f"Here are three game-changing secrets about {t} nobody talks about. "
-            f"First, focus on consistency over intensity every single day. "
-            f"Second, remove distractions before you start. "
-            f"Save this video right now and follow for part two!"
+            f"Wait 5 seconds! Most people get {t} completely wrong. "
+            f"Number one: focus on consistent daily execution before chasing shortcuts. "
+            f"Number two: eliminate noisy distractions while building momentum. "
+            f"Save this reel right now so you never forget!"
         )
+        prompts = [f"{base_tag} aesthetic", "cinematic city night lights", "minimalist workspace dark"]
+    elif any(k in low for k in ["gym", "fit", "workout", "body", "diet", "run", "health"]):
+        hook = f"{short_t} REALITY"
+        script = (
+            f"Bhai sach suno! {t} me log ek hi galti baar-baar karte hain. "
+            f"Bina proper recovery aur daily discipline ke koi result tikta nahi hai. "
+            f"Kal se nahi, aaj ke session se form par focus shuru karo — farq 21 din me dikhega!"
+        )
+        prompts = [f"gym workout dark lighting {base_tag}", "athlete running sunrise", "fitness dumbbell cinematic"]
+    elif any(k in low for k in ["ai", "tech", "code", "coding", "app", "phone", "laptop", "tool"]):
+        hook = f"{short_t} HACK"
+        script = (
+            f"Yeh trick aapke ghanton bachayegi! {t} ka smart tareeka 90% log use hi nahi karte. "
+            f"Sahi workflow set kar lo to wahi kaam 5 minute me pro level par ho jata hai. "
+            f"Is video ko abhi save karo aur dost ko zaroor bhejo!"
+        )
+        prompts = [f"futuristic neon tech {base_tag}", "coding laptop dark aesthetic", "digital hologram screen"]
+    elif any(k in low for k in ["money", "paisa", "business", "finance", "stock", "earn", "rich"]):
+        hook = f"{short_t} RULE"
+        script = (
+            f"Dhyan se suno! {t} sirf luck ka game nahi, smart system ka game hai. "
+            f"Pehle ek high-value skill strong karo, phir uska compounding effect dekho. "
+            f"Aisi hi real growth tips ke liye abhi follow karo!"
+        )
+        prompts = [f"luxury modern skyline {base_tag}", "minimalist dark office", "city traffic timelapse night"]
     else:
         hook = f"{short_t} KA SECRET"
         script = (
-            f"Ek second ruko! {t} ke baare me yeh 3 baatein aapko koi nahi batayega. "
-            f"Pehli baat, daily chhote steps lena perfection se zyada zaroori hai. "
-            f"Doosri baat, sahi strategy bina time aur energy dono waste hote hain. "
-            f"Abhi is reel ko save kar lo aur aise hi pro tips ke liye follow zaroor karein!"
+            f"Ek second ruko! {t} ke baare me yeh baat aapko shayad kisi ne nahi batayi. "
+            f"Chhote daily steps aur sahi direction mil jaye to result double speed se aata hai. "
+            f"Abhi is reel ko save kar lo aur comment me apna goal zaroor likho!"
         )
-    words = [w for w in re.sub(r"[^a-zA-Z0-9 ]", "", t).split() if len(w) > 2][:3]
-    prompts = [" ".join(words) or "cinematic city night", "modern lifestyle action", "aesthetic motion lights"]
-    tags = [w.lower() for w in words] + ["shorts", "reels", "viral"]
+        prompts = [f"{base_tag} motion", "aesthetic golden hour city", "dramatic clouds nature"]
+
+    tags = [w.lower() for w in words] + ["shorts", "reels", "viral", "hindi"]
     return {"title": hook, "script": script, "tags": tags, "prompts": prompts}
 
 COLOR_RGB_MAP = {

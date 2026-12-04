@@ -1,6 +1,7 @@
 import os
 import sys
 import json
+import uuid
 import time
 import glob
 import re
@@ -27,43 +28,47 @@ for f in ["Raw video", "References", "Refrences", "audio", "Export", "videos"]:
 app = Flask(__name__, static_folder=BASE_DIR, static_url_path="")
 
 # --- Multi-Session Workspace Resolver ---
+def _ensure_isolated_workspace(clean_id):
+    ws_dir = os.path.join(WORKSPACES_ROOT, clean_id)
+    for sub in ["Raw video", "References", "Refrences", "audio", "Export", "videos"]:
+        os.makedirs(os.path.join(ws_dir, sub), exist_ok=True)
+    meta_path = os.path.join(ws_dir, "metadata.json")
+    if not os.path.exists(meta_path):
+        with open(meta_path, "w", encoding="utf-8") as mf:
+            json.dump({
+                "title": "",
+                "description": "",
+                "tags": [],
+                "categoryId": "22",
+                "privacyStatus": "public",
+                "script": "",
+                "prompts": []
+            }, mf, indent=2)
+    try:
+        os.utime(ws_dir, None)
+    except Exception:
+        pass
+    return ws_dir
+
+
 def get_session_info():
     """
-    Resolves session_id from Header 'X-Session-ID', Query 'session_id', or JSON body.
-    Returns (clean_session_id, workspace_directory_path).
-    If no session_id is provided, returns ('default', BASE_DIR) for local compatibility.
+    Resolves isolated session_id from Header 'X-Session-ID', Query 'session_id',
+    JSON body, or Browser Cookie 'studio_sid'. Never falls back to shared 'default'
+    when any isolated token is present.
     """
-    session_id = request.headers.get("X-Session-ID") or request.args.get("session_id")
+    session_id = (
+        request.headers.get("X-Session-ID")
+        or request.args.get("session_id")
+        or request.cookies.get("studio_sid")
+    )
     if not session_id and request.is_json:
         session_id = (request.get_json(silent=True) or {}).get("session_id")
 
     if session_id:
         clean_id = re.sub(r'[^a-zA-Z0-9_\-]', '', str(session_id))[:64]
-        if clean_id and clean_id != "default":
-            ws_dir = os.path.join(WORKSPACES_ROOT, clean_id)
-            for sub in ["Raw video", "References", "Refrences", "audio", "Export", "videos"]:
-                os.makedirs(os.path.join(ws_dir, sub), exist_ok=True)
-
-            meta_path = os.path.join(ws_dir, "metadata.json")
-            if not os.path.exists(meta_path):
-                with open(meta_path, "w", encoding="utf-8") as mf:
-                    json.dump({
-                        "title": "",
-                        "description": "",
-                        "tags": [],
-                        "categoryId": "22",
-                        "privacyStatus": "public",
-                        "script": "",
-                        "prompts": []
-                    }, mf, indent=2)
-
-            # Touch workspace to keep mtime fresh
-            try:
-                os.utime(ws_dir, None)
-            except Exception:
-                pass
-
-            return clean_id, ws_dir
+        if clean_id and clean_id not in ("default", "null", "undefined"):
+            return clean_id, _ensure_isolated_workspace(clean_id)
 
     return "default", BASE_DIR
 
@@ -436,12 +441,20 @@ def serve_index():
 @app.route("/api/session/init", methods=["GET"])
 def session_init():
     session_id, ws_dir = get_session_info()
-    return jsonify({
+    # Critical Multi-User Isolation: every browser/client without an explicit isolated ID
+    # gets its own unique private workspace so two users NEVER mix or overwrite files/videos!
+    if session_id == "default":
+        session_id = f"u_{uuid.uuid4().hex[:16]}"
+        ws_dir = _ensure_isolated_workspace(session_id)
+
+    resp = jsonify({
         "status": "success",
         "session_id": session_id,
         "workspace": ws_dir,
-        "is_isolated": session_id != "default"
+        "is_isolated": True
     })
+    resp.set_cookie("studio_sid", session_id, max_age=86400 * 30, samesite="Lax", path="/")
+    return resp
 
 @app.route("/api/setup", methods=["GET"])
 def check_setup():

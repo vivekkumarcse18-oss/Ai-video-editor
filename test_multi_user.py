@@ -69,6 +69,28 @@ def test_metadata_isolation():
     assert meta_b.get("title") == "Bob Video Title"
     print("✅ Metadata isolation verified!")
 
+def test_anonymous_auto_session_isolation():
+    print("\n--- 2b. Testing Anonymous Auto-Minted Session Isolation ---")
+    c1 = app.test_client()
+    c2 = app.test_client()
+    r1 = json.loads(c1.get("/api/session/init?session_id=").data)
+    r2 = json.loads(c2.get("/api/session/init?session_id=default").data)
+    sid1 = r1.get("session_id", "")
+    sid2 = r2.get("session_id", "")
+    assert sid1.startswith("u_") and sid2.startswith("u_"), f"Expected u_ isolated IDs, got {sid1}, {sid2}"
+    assert sid1 != sid2, f"Two anonymous users collided onto same session_id: {sid1}"
+    # Verify default/blank request inside c1 uses cookie workspace cleanly without leaking to c2
+    c1.post("/api/metadata", json={"title": "CookieUser1"})
+    c2.post("/api/metadata", json={"title": "CookieUser2"})
+    m1 = json.loads(c1.get("/api/metadata").data)
+    m2 = json.loads(c2.get("/api/metadata").data)
+    assert m1.get("title") == "CookieUser1" and m2.get("title") == "CookieUser2", f"Cookie isolation leaked: {m1} vs {m2}"
+    for s in (sid1, sid2):
+        p = os.path.join(WORKSPACES_ROOT, s)
+        if os.path.exists(p):
+            shutil.rmtree(p, ignore_errors=True)
+    print(f"✅ Anonymous multi-user cookie isolation verified ({sid1} vs {sid2})!")
+
 def test_workspace_disk_structure():
     print("\n--- 3. Testing Workspace Folders on Disk ---")
     alice_dir = os.path.join(WORKSPACES_ROOT, "sess_alice_test")
@@ -108,6 +130,7 @@ if __name__ == "__main__":
     try:
         test_session_isolation()
         test_metadata_isolation()
+        test_anonymous_auto_session_isolation()
         test_workspace_disk_structure()
         test_queue_and_status()
         test_index_serving()

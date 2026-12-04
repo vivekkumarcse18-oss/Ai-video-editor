@@ -1014,6 +1014,64 @@ def test_pro_human_shot_screening_and_ig_helpers(session_id):
     print("✅ Pro Human Editor Screening & IG Helpers Verified!")
 
 
+def test_pro_editor_upgrades_and_ui_controls(session_id):
+    print("\n--- Testing Pro Editor Upgrades (Hinglish, Viral Drop, Blur-Fit, Seek & Undo UI) ---")
+    import auto_pilot
+    import wave
+
+    # 1. Devanagari -> Hinglish Roman transliteration
+    hing = auto_pilot.devanagari_to_hinglish("ये ट्रिक किसी को मत बताना!")
+    assert "ye" in hing.lower() and "bataana" in hing.lower() or "mat" in hing.lower(), f"Hinglish failed: {hing}"
+    assert not any("\u0900" <= ch <= "\u097F" for ch in hing), f"Devanagari leaked: {hing}"
+
+    # 2. Viral Drop Sync offset finder (quiet 6s intro followed by loud 10s chorus)
+    tmp_dir = tempfile.mkdtemp(prefix="test_proup_")
+    try:
+        sr = 8000
+        wav_p = os.path.join(tmp_dir, "song.wav")
+        t_intro = np.zeros(sr * 6, dtype=np.int16)
+        t_hi = (np.sin(2 * np.pi * 440 * np.linspace(0, 14, sr * 14, endpoint=False)) * 22000).astype(np.int16)
+        pcm = np.concatenate([t_intro, t_hi])
+        with wave.open(wav_p, "wb") as wf:
+            wf.setnchannels(1); wf.setsampwidth(2); wf.setframerate(sr); wf.writeframes(pcm.tobytes())
+        off = build_video.find_viral_music_offset(wav_p, clip_dur=6.0)
+        assert off >= 4.0, f"Expected viral drop offset >= 4.0s skipping quiet intro, got {off}"
+
+        # 3. Blur-Fit Horizontal Video render + Progress output
+        horiz_mp4 = os.path.join(tmp_dir, "wide.mp4")
+        out_mp4 = os.path.join(tmp_dir, "blur_out.mp4")
+        subprocess.run([
+            "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+            "-f", "lavfi", "-i", "testsrc=size=640x360:rate=15:duration=2.5",
+            "-f", "lavfi", "-i", "sine=frequency=220:duration=2.5",
+            "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac", horiz_mp4
+        ], check=True)
+        cfg = {"fit_mode": "blur_fit", "color_grade": "cinematic", "zoom_punch": True, "karaoke_highlight": True}
+        subs = [{"text": "Hinglish Pop Test", "start": 0.1, "end": 1.6}]
+        build_video.render_cuts_with_ffmpeg(
+            cut_specs=[(horiz_mp4, 0.0, 2.0)],
+            audio_path=wav_p,
+            out_path=out_mp4,
+            total_dur=2.0,
+            target_w=360,
+            target_h=640,
+            bitrate="2000k",
+            cfg=cfg,
+            subs=subs,
+            hook_title="PRO UPGRADE"
+        )
+        assert os.path.exists(out_mp4) and os.path.getsize(out_mp4) > 5000, "Blur-fit render failed"
+
+        # 4. UI markers for Backward/Forward seek, Scrub Slider, Undo/Redo, Video Fit
+        client = app.test_client()
+        html = client.get("/").data.decode("utf-8", errors="ignore")
+        for m in ["seekPlayer", "playerSeekSlider", "btnSeekBack", "btnSeekFwd", "undoEdit", "redoEdit", "fitModeSelect", "fitModeBtn_blur_fit", "chkViralDropSync", "rngOriginalAudioMix"]:
+            assert m in html, f"Missing UI marker in index.html: {m}"
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+    print("✅ Pro Editor Upgrades & Seek/Undo/Fit UI Verified!")
+
+
 if __name__ == "__main__":
     test_session = "suite_test_session"
     try:
@@ -1037,6 +1095,7 @@ if __name__ == "__main__":
         test_exports_preview_and_download(test_session)
         test_pro_studio_features_e2e("pro_studio_test_session")
         test_pro_human_shot_screening_and_ig_helpers(test_session)
+        test_pro_editor_upgrades_and_ui_controls(test_session)
         test_index_js_syntax()
         print("\n" + "="*60)
         print("🎉 ALL PROJECT INTEGRATION & UNIT TESTS PASSED SUCCESSFULLY! 100% OPERATIONAL!")
