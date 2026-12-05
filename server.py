@@ -11,7 +11,7 @@ import threading
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
 from importlib.metadata import version, PackageNotFoundError
-from flask import Flask, request, jsonify, Response, send_file
+from flask import Flask, request, jsonify, Response, send_file, g
 from edit_config import (
     load_edit_config, save_edit_config, apply_chat_command, DEFAULT_EDIT_CONFIG,
     PRO_PRESETS, apply_pro_preset, generate_topic_script
@@ -25,9 +25,9 @@ os.makedirs(WORKSPACES_ROOT, exist_ok=True)
 for f in ["Raw video", "References", "Refrences", "audio", "Export", "videos"]:
     os.makedirs(os.path.join(BASE_DIR, f), exist_ok=True)
 
-app = Flask(__name__, static_folder=BASE_DIR, static_url_path="")
+app = Flask(__name__, static_folder=None)
 
-# --- Multi-Session Workspace Resolver ---
+# --- Multi-Session Workspace Resolver (Zero Shared Default Fallback) ---
 def _ensure_isolated_workspace(clean_id):
     ws_dir = os.path.join(WORKSPACES_ROOT, clean_id)
     for sub in ["Raw video", "References", "Refrences", "audio", "Export", "videos"]:
@@ -51,26 +51,65 @@ def _ensure_isolated_workspace(clean_id):
     return ws_dir
 
 
-def get_session_info():
+def get_session_info(force_new=False):
     """
-    Resolves isolated session_id from Header 'X-Session-ID', Query 'session_id',
-    JSON body, or Browser Cookie 'studio_sid'. Never falls back to shared 'default'
-    when any isolated token is present.
+    Strictly resolves an isolated per-user workspace from Header 'X-Session-ID',
+    Query 'session_id', Cookie 'studio_sid', or JSON body.
+    NEVER falls back to shared BASE_DIR: anonymous or missing-token requests
+    receive a freshly minted cryptographic workspace (`u_<16hex>`) inside workspaces/.
     """
-    session_id = (
-        request.headers.get("X-Session-ID")
-        or request.args.get("session_id")
-        or request.cookies.get("studio_sid")
-    )
-    if not session_id and request.is_json:
-        session_id = (request.get_json(silent=True) or {}).get("session_id")
+    if not force_new:
+        cached = getattr(g, "_resolved_session", None)
+        if cached:
+            return cached
 
-    if session_id:
-        clean_id = re.sub(r'[^a-zA-Z0-9_\-]', '', str(session_id))[:64]
-        if clean_id and clean_id not in ("default", "null", "undefined"):
-            return clean_id, _ensure_isolated_workspace(clean_id)
+    session_id = ""
+    if not force_new:
+        session_id = (
+            request.headers.get("X-Session-ID")
+            or request.args.get("session_id")
+            or request.cookies.get("studio_sid")
+            or ""
+        )
+        if not session_id and request.is_json:
+            session_id = (request.get_json(silent=True) or {}).get("session_id") or ""
 
-    return "default", BASE_DIR
+    clean_id = re.sub(r'[^a-zA-Z0-9_\-]', '', str(session_id or ""))[:64]
+    if not clean_id or clean_id in ("default", "null", "undefined"):
+        clean_id = f"u_{uuid.uuid4().hex[:16]}"
+        g._minted_sid = clean_id
+
+    ws_dir = _ensure_isolated_workspace(clean_id)
+    g._resolved_session = (clean_id, ws_dir)
+    return clean_id, ws_dir
+
+
+@app.before_request
+def _handle_cors_preflight():
+    if request.method == "OPTIONS":
+        resp = Response("", status=204)
+        return resp
+
+
+@app.after_request
+def _apply_security_cors_and_session_cookie(resp):
+    origin = request.headers.get("Origin")
+    if origin:
+        resp.headers["Access-Control-Allow-Origin"] = origin
+        resp.headers["Access-Control-Allow-Credentials"] = "true"
+        resp.headers["Vary"] = "Origin"
+    else:
+        resp.headers["Access-Control-Allow-Origin"] = "*"
+    resp.headers["Access-Control-Allow-Headers"] = "Content-Type, X-Session-ID"
+    resp.headers["Access-Control-Allow-Methods"] = "GET, POST, DELETE, OPTIONS"
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    resp.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+
+    minted = getattr(g, "_minted_sid", None)
+    if minted and "/api/session/" not in request.path:
+        is_https = request.is_secure or request.headers.get("X-Forwarded-Proto", "") == "https"
+        resp.set_cookie("studio_sid", minted, max_age=86400 * 30, samesite="Lax", secure=is_https, path="/")
+    return resp
 
 def get_workspace_paths(ws_dir):
     return {
@@ -345,7 +384,7 @@ class MultiSessionQueueManager:
                 "error_message": state.get("error_message", "")
             }
 
-queue_manager = MultiSessionQueueManager(max_workers=3)
+queue_manager = MultiSessionQueueManager(max_workers=int(os.environ.get("RENDER_WORKERS", 4)))
 
 # --- Background Cleanup Thread (Workspaces older than 2 hours) ---
 def cleanup_workspaces_worker():
@@ -363,6 +402,8 @@ def cleanup_workspaces_worker():
                             mtime = os.path.getmtime(entry_path)
                             if (now - mtime) > 7200:  # 2 hours
                                 shutil.rmtree(entry_path, ignore_errors=True)
+                                with queue_manager.lock:
+                                    queue_manager.sessions.pop(entry, None)
                                 print(f"[Cleanup] Deleted expired workspace: {entry}")
                         except Exception as e:
                             print(f"[Cleanup] Error processing {entry}: {e}")
@@ -438,22 +479,86 @@ def serve_index():
             }
     return "<h1>Local Video Studio</h1><p>index.html not found</p>", 404
 
+
+@app.route("/manifest.json")
+def serve_manifest():
+    p = os.path.join(BASE_DIR, "manifest.json")
+    if os.path.exists(p):
+        return send_file(p, mimetype="application/manifest+json")
+    return jsonify({"error": "manifest missing"}), 404
+
+
+@app.route("/sw.js")
+def serve_sw():
+    p = os.path.join(BASE_DIR, "sw.js")
+    if os.path.exists(p):
+        resp = send_file(p, mimetype="application/javascript")
+        resp.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+        return resp
+    return "// sw missing", 404
+
+
+@app.route("/icon-192.png")
+@app.route("/icon-512.png")
+def serve_pwa_icon():
+    name = "icon-512.png" if "512" in request.path else "icon-192.png"
+    p = os.path.join(BASE_DIR, name)
+    if os.path.exists(p):
+        return send_file(p, mimetype="image/png")
+    return "", 404
+
+
+@app.route("/.well-known/assetlinks.json")
+def serve_android_assetlinks():
+    pkg = os.environ.get("ANDROID_PACKAGE_NAME", "com.editsstudio.aivideoeditor")
+    fp = os.environ.get("ANDROID_SHA256_FINGERPRINT", "")
+    fps = [x.strip() for x in fp.split(",") if x.strip()] if fp else []
+    payload = [{
+        "relation": ["delegate_permission/common.handle_all_urls"],
+        "target": {
+            "namespace": "android_app",
+            "package_name": pkg,
+            "sha256_cert_fingerprints": fps
+        }
+    }]
+    return jsonify(payload)
+
+
+@app.route("/health")
+def health_check():
+    return jsonify({
+        "status": "healthy",
+        "active_workers": queue_manager.active_workers_count,
+        "max_workers": queue_manager.max_workers
+    })
+
+
 @app.route("/api/session/init", methods=["GET"])
 def session_init():
-    session_id, ws_dir = get_session_info()
-    # Critical Multi-User Isolation: every browser/client without an explicit isolated ID
-    # gets its own unique private workspace so two users NEVER mix or overwrite files/videos!
-    if session_id == "default":
-        session_id = f"u_{uuid.uuid4().hex[:16]}"
-        ws_dir = _ensure_isolated_workspace(session_id)
-
+    force_new = request.args.get("new") == "1"
+    session_id, ws_dir = get_session_info(force_new=force_new)
     resp = jsonify({
         "status": "success",
         "session_id": session_id,
         "workspace": ws_dir,
         "is_isolated": True
     })
-    resp.set_cookie("studio_sid", session_id, max_age=86400 * 30, samesite="Lax", path="/")
+    is_https = request.is_secure or request.headers.get("X-Forwarded-Proto", "") == "https"
+    resp.set_cookie("studio_sid", session_id, max_age=86400 * 30, samesite="Lax", secure=is_https, path="/")
+    return resp
+
+
+@app.route("/api/session/reset", methods=["POST"])
+def session_reset():
+    session_id, ws_dir = get_session_info(force_new=True)
+    resp = jsonify({
+        "status": "success",
+        "session_id": session_id,
+        "workspace": ws_dir,
+        "is_isolated": True
+    })
+    is_https = request.is_secure or request.headers.get("X-Forwarded-Proto", "") == "https"
+    resp.set_cookie("studio_sid", session_id, max_age=86400 * 30, samesite="Lax", secure=is_https, path="/")
     return resp
 
 @app.route("/api/setup", methods=["GET"])

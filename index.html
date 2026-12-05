@@ -8,6 +8,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="manifest" href="/manifest.json">
+  <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
+  <link rel="apple-touch-icon" href="/icon-192.png">
   <title>VIDEO AUTOMATION — Edits Studio</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1722,8 +1724,18 @@
       } catch (e) {}
     }
 
-    function resetStudioSession() {
+    async function resetStudioSession() {
       if (!confirm("Start a clean isolated session? Fresh 4-folder workspace.")) return;
+      try {
+        const res = await fetch("/api/session/reset", { method: "POST" });
+        const d = await res.json();
+        if (res.ok && d.session_id) {
+          localStorage.setItem("studio_session_id", d.session_id);
+          CURRENT_SESSION = d.session_id;
+          location.reload();
+          return;
+        }
+      } catch (e) {}
       localStorage.removeItem("studio_session_id");
       CURRENT_SESSION = "";
       location.reload();
@@ -2854,6 +2866,9 @@
     }
 
     window.addEventListener("DOMContentLoaded", async () => {
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.register("/sw.js").catch(() => {});
+      }
       await initSession();
       selectEngineMode(localStorage.getItem("studio_last_mode") || "auto_pilot", false);
       const exportsList = await syncAllWorkspaceData();
