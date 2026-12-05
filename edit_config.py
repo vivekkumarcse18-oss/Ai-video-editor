@@ -142,44 +142,43 @@ def generate_topic_script(topic, lang="hinglish"):
     base_tag = " ".join(words) or "cinematic city"
 
     if lang == "english":
-        hook = f"THE TRUTH ABOUT {short_t}"
+        hook = f"{short_t}"
         script = (
-            f"Wait 5 seconds! Most people get {t} completely wrong. "
-            f"Number one: focus on consistent daily execution before chasing shortcuts. "
-            f"Number two: eliminate noisy distractions while building momentum. "
-            f"Save this reel right now so you never forget!"
+            f"Most people overthink {t} when starting out. "
+            f"Keep the setup simple, focus on clean daily reps, and cut out the noise. "
+            f"Small improvements every day beat waiting for the perfect moment."
         )
         prompts = [f"{base_tag} aesthetic", "cinematic city night lights", "minimalist workspace dark"]
     elif any(k in low for k in ["gym", "fit", "workout", "body", "diet", "run", "health"]):
-        hook = f"{short_t} REALITY"
+        hook = f"{short_t}"
         script = (
-            f"Bhai sach suno! {t} me log ek hi galti baar-baar karte hain. "
-            f"Bina proper recovery aur daily discipline ke koi result tikta nahi hai. "
-            f"Kal se nahi, aaj ke session se form par focus shuru karo — farq 21 din me dikhega!"
+            f"{t} me sabse badi cheez consistency aur sahi form hai. "
+            f"Heavy weight ke peeche bhagne se pehle har rep control me rakho aur sleep proper lo. "
+            f"Bas teen hafte regular raho, farq khud nazar aayega."
         )
         prompts = [f"gym workout dark lighting {base_tag}", "athlete running sunrise", "fitness dumbbell cinematic"]
     elif any(k in low for k in ["ai", "tech", "code", "coding", "app", "phone", "laptop", "tool"]):
-        hook = f"{short_t} HACK"
+        hook = f"{short_t}"
         script = (
-            f"Yeh trick aapke ghanton bachayegi! {t} ka smart tareeka 90% log use hi nahi karte. "
-            f"Sahi workflow set kar lo to wahi kaam 5 minute me pro level par ho jata hai. "
-            f"Is video ko abhi save karo aur dost ko zaroor bhejo!"
+            f"Agar aap {t} daily use karte hain, to ek simple workflow aapka kaafi time bacha sakta hai. "
+            f"Repetitive kaam automate karo aur main kaam par focus rakho. "
+            f"Ek baar try karke dekho, speed kaafi fast ho jaati hai."
         )
         prompts = [f"futuristic neon tech {base_tag}", "coding laptop dark aesthetic", "digital hologram screen"]
     elif any(k in low for k in ["money", "paisa", "business", "finance", "stock", "earn", "rich"]):
-        hook = f"{short_t} RULE"
+        hook = f"{short_t}"
         script = (
-            f"Dhyan se suno! {t} sirf luck ka game nahi, smart system ka game hai. "
-            f"Pehle ek high-value skill strong karo, phir uska compounding effect dekho. "
-            f"Aisi hi real growth tips ke liye abhi follow karo!"
+            f"{t} me jaldi shortcuts aksar backfire karte hain. "
+            f"Pehle ek solid skill par kaam karo aur apne numbers track rakhna seekho. "
+            f"Slow aur steady compounding hi long term me asli result deti hai."
         )
         prompts = [f"luxury modern skyline {base_tag}", "minimalist dark office", "city traffic timelapse night"]
     else:
-        hook = f"{short_t} KA SECRET"
+        hook = f"{short_t}"
         script = (
-            f"Ek second ruko! {t} ke baare me yeh baat aapko shayad kisi ne nahi batayi. "
-            f"Chhote daily steps aur sahi direction mil jaye to result double speed se aata hai. "
-            f"Abhi is reel ko save kar lo aur comment me apna goal zaroor likho!"
+            f"{t} shuru karne ka best tareeka hai chhote aur practical steps lena. "
+            f"Perfection ka wait karne se behtar hai aaj pehla rough version banana. "
+            f"Har try ke saath cheezein apne aap better hoti jaati hain."
         )
         prompts = [f"{base_tag} motion", "aesthetic golden hour city", "dramatic clouds nature"]
 

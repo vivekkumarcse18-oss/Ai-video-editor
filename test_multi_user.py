@@ -120,8 +120,8 @@ def test_index_serving():
     res = client.get("/")
     assert res.status_code == 200
     html = res.data.decode("utf-8")
-    assert "VIDEO AUTOMATION" in html or "AI Video Studio" in html
-    assert "Choose Platform & Automation Mode" in html
+    assert "Edits" in html or "VIDEO AUTOMATION" in html
+    assert "Start a new video" in html or "Choose Platform & Automation Mode" in html
     assert "CURRENT_SESSION" in html
     assert "switchMediaTab" in html
     print("✅ index.html serves cleanly with modern studio UI!")

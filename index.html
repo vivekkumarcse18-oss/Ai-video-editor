@@ -10,7 +10,7 @@
   <link rel="manifest" href="/manifest.json">
   <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
   <link rel="apple-touch-icon" href="/icon-192.png">
-  <title>VIDEO AUTOMATION — Edits Studio</title>
+  <title>Edits Studio</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
@@ -119,10 +119,10 @@
     .glass-pill:hover { background: rgba(255, 255, 255, 0.14); border-color: var(--border-strong); }
     .glass-pill:active { transform: scale(0.96); }
     .glass-pill.active {
-      background: var(--mode-gradient);
+      background: #FFFFFF;
       border-color: transparent;
-      color: #fff;
-      box-shadow: 0 4px 16px var(--mode-glow);
+      color: #000000;
+      font-weight: 700;
     }
 
     .glass-pill.btn-danger {
@@ -151,8 +151,7 @@
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      box-shadow: 0 4px 20px var(--mode-glow);
-      transition: transform 0.18s var(--spring), opacity 0.18s ease;
+      transition: transform 0.16s var(--spring), opacity 0.16s ease;
     }
 
     .btn-gradient-export:hover { transform: translateY(-1px) scale(1.02); }
@@ -1166,70 +1165,76 @@
           </svg>
         </div>
         <div class="brand-title-txt">
-          <span>VIDEO AUTOMATION</span>
-          <span class="edits-studio-badge">Edits Studio</span>
+          <span>Edits</span>
+          <span class="edits-studio-badge">Studio</span>
         </div>
       </div>
 
       <button type="button" class="glass-pill" onclick="resumeLastWorkspace()">
-        🎬 Open Studio Workspace →
+        Continue editing →
       </button>
     </div>
 
     <div class="picker-hero">
-      <div class="edits-studio-badge" style="margin-bottom:12px;">✨ Creator Video Editor • Phone &amp; Desktop</div>
-      <h1 class="picker-title">Choose Platform & Automation Mode</h1>
+      <div class="edits-studio-badge" style="margin-bottom:12px;">Phone &amp; Desktop</div>
+      <h1 class="picker-title">Start a new video</h1>
       <p class="picker-subtitle">
-        Jis type ki video banani hai wo option chunein — andar usi ke simple aur pro editing tools khulenge.
+        Pick a format — your workspace opens with the tools built for it.
       </p>
     </div>
 
     <div class="picker-cards-grid">
       <div class="picker-card card-yt" id="hubCardAutoPilot" onclick="selectEngineMode('auto_pilot', true)">
-        <div class="picker-card-icon">▶️</div>
-        <div style="font-size:19px; font-weight:800;">YouTube Shorts</div>
+        <div class="picker-card-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="#fff"><polygon points="6,4 20,12 6,20"/></svg>
+        </div>
+        <div style="font-size:18px; font-weight:700; letter-spacing:-0.2px;">YouTube Short</div>
         <div style="font-size:13px; color:var(--text-muted); flex:1;">
-          AI Hindi script ya khud ki voice se viral short video banaye — top headline, synced captions aur direct YouTube upload ke saath.
+          Combine clips, your voiceover, or a typed script into a clean vertical short with captions and headlines.
         </div>
         <div class="picker-feat-list">
-          <span class="picker-feat-tag">AI Script &amp; Clips</span>
-          <span class="picker-feat-tag">Top Headline</span>
-          <span class="picker-feat-tag">YouTube Upload</span>
+          <span class="picker-feat-tag">Voice &amp; Script</span>
+          <span class="picker-feat-tag">Captions</span>
+          <span class="picker-feat-tag">YouTube Export</span>
         </div>
-        <button type="button" class="btn-gradient-export" style="width:100%; justify-content:space-between; background:linear-gradient(135deg,#FF3040,#B80020);">
-          <span>Start YouTube Short</span><span>→</span>
+        <button type="button" class="glass-pill active" style="width:100%; justify-content:space-between; padding:10px 16px;">
+          <span>Create Short</span><span>→</span>
         </button>
       </div>
 
       <div class="picker-card card-vlog" id="hubCardVlog" onclick="selectEngineMode('vlog_pro', true)">
-        <div class="picker-card-icon">✂️</div>
-        <div style="font-size:19px; font-weight:800;">Self-Vlog</div>
+        <div class="picker-card-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
+        </div>
+        <div style="font-size:18px; font-weight:700; letter-spacing:-0.2px;">Talking Vlog</div>
         <div style="font-size:13px; color:var(--text-muted); flex:1;">
-          Bolne ke beech ke bekar pauses aur hilte/ulte/dark shots apne aap hata kar smooth zoom aur soft background music lagaye.
+          Trims dead pauses, skips shaky or upside-down footage, frames your face, and ducks background music.
         </div>
         <div class="picker-feat-list">
-          <span class="picker-feat-tag">Cut Dead Pauses</span>
-          <span class="picker-feat-tag">Shake &amp; Ulta Filter</span>
-          <span class="picker-feat-tag">Live Voice</span>
+          <span class="picker-feat-tag">Trim Pauses</span>
+          <span class="picker-feat-tag">Face Framing</span>
+          <span class="picker-feat-tag">Auto Captions</span>
         </div>
-        <button type="button" class="btn-gradient-export" style="width:100%; justify-content:space-between; background:linear-gradient(135deg,#0095F6,#005BB5);">
-          <span>Start Self-Vlog</span><span>→</span>
+        <button type="button" class="glass-pill active" style="width:100%; justify-content:space-between; padding:10px 16px;">
+          <span>Create Vlog</span><span>→</span>
         </button>
       </div>
 
       <div class="picker-card card-insta" id="hubCardReel" onclick="selectEngineMode('insta_reel', true)">
-        <div class="picker-card-icon">📸</div>
-        <div style="font-size:19px; font-weight:800;">Instagram Reel</div>
+        <div class="picker-card-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="#fff"/></svg>
+        </div>
+        <div style="font-size:18px; font-weight:700; letter-spacing:-0.2px;">Instagram Reel</div>
         <div style="font-size:13px; color:var(--text-muted); flex:1;">
-          Kisi bhi Reel ka song aur editing vibe copy kare, music beat par highlights cut kare aur 9:16 me export kare.
+          Match the cut rhythm, font look, and music of any reference reel onto your own clips.
         </div>
         <div class="picker-feat-list">
-          <span class="picker-feat-tag">Copy Reel Style</span>
-          <span class="picker-feat-tag">Song Search</span>
-          <span class="picker-feat-tag">Color Looks</span>
+          <span class="picker-feat-tag">Style Match</span>
+          <span class="picker-feat-tag">Beat Cuts</span>
+          <span class="picker-feat-tag">Color Grade</span>
         </div>
-        <button type="button" class="btn-gradient-export" style="width:100%; justify-content:space-between;">
-          <span>Start Instagram Reel</span><span>→</span>
+        <button type="button" class="glass-pill active" style="width:100%; justify-content:space-between; padding:10px 16px;">
+          <span>Create Reel</span><span>→</span>
         </button>
       </div>
     </div>
@@ -1241,37 +1246,35 @@
     <!-- ZONE 1: TOP MINIMAL BAR -->
     <header class="app-header">
       <div class="brand-cluster">
-        <button type="button" class="glass-pill" style="padding:5px 11px; font-size:11.5px;" onclick="backToModePicker()">
-          ← Modes
+        <button type="button" class="glass-pill" style="padding:5px 10px; font-size:11.5px;" onclick="backToModePicker()">
+          ← Projects
         </button>
         <div class="edits-logo-orb" id="brandIconBox">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
-          </svg>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6,4 20,12 6,20" fill="#fff" stroke="none"/></svg>
         </div>
         <div class="brand-title-txt">
-          <span class="header-hide-sm">VIDEO AUTOMATION</span>
-          <span class="edits-studio-badge" id="brandPlatformPill">Edits Studio</span>
+          <span class="header-hide-sm">Edits</span>
+          <span class="edits-studio-badge" id="brandPlatformPill">Short</span>
         </div>
-        <span class="status-dot-pill" id="engineHealthBadge" title="Studio Status">
+        <span class="status-dot-pill" id="engineHealthBadge" title="Server status">
           <span class="live-dot" id="serverStatusDot"></span>
-          <span id="engineHealthText">Ready</span>
+          <span id="engineHealthText">Online</span>
         </span>
-        <span class="status-dot-pill header-hide-sm" id="headerSessionId" onclick="resetStudioSession()" style="cursor:pointer;" title="Tap for a fresh empty project">
+        <span class="status-dot-pill header-hide-sm" id="headerSessionId" onclick="resetStudioSession()" style="cursor:pointer;" title="Start a fresh project">
           New Project
         </span>
       </div>
 
-      <!-- Center: Mode Switcher + Quality Pill Toggle + Ratio -->
+      <!-- Center: Format Switcher + Quality Pill Toggle + Ratio -->
       <div class="header-center-strip">
         <div class="segmented-pills">
-          <button type="button" class="seg-btn mode-active" id="cardModeAutoPilot" onclick="selectEngineMode('auto_pilot', true)">▶️ YT</button>
-          <button type="button" class="seg-btn" id="cardModeVlog" onclick="selectEngineMode('vlog_pro', true)">✂️ Vlog</button>
-          <button type="button" class="seg-btn" id="cardModeReel" onclick="selectEngineMode('insta_reel', true)">📸 Reel</button>
+          <button type="button" class="seg-btn mode-active" id="cardModeAutoPilot" onclick="selectEngineMode('auto_pilot', true)">Short</button>
+          <button type="button" class="seg-btn" id="cardModeVlog" onclick="selectEngineMode('vlog_pro', true)">Vlog</button>
+          <button type="button" class="seg-btn" id="cardModeReel" onclick="selectEngineMode('insta_reel', true)">Reel</button>
         </div>
 
         <div class="segmented-pills" title="Video Quality">
-          <button type="button" class="seg-btn active" id="qBtn_auto" onclick="setQualityPill('auto')">Auto HD</button>
+          <button type="button" class="seg-btn active" id="qBtn_auto" onclick="setQualityPill('auto')">Auto</button>
           <button type="button" class="seg-btn" id="qBtn_720p" onclick="setQualityPill('720p')">720p</button>
           <button type="button" class="seg-btn" id="qBtn_1080p" onclick="setQualityPill('1080p')">1080p</button>
           <button type="button" class="seg-btn" id="qBtn_4k" onclick="setQualityPill('4k')">4K</button>
@@ -1283,7 +1286,7 @@
           </select>
         </div>
 
-        <div class="segmented-pills" title="Video Shape">
+        <div class="segmented-pills" title="Aspect Ratio">
           <button type="button" class="seg-btn active" id="ratioBtn_9_16" onclick="setAspectRatio('9:16')">9:16</button>
           <button type="button" class="seg-btn" id="ratioBtn_1_1" onclick="setAspectRatio('1:1')">1:1</button>
           <button type="button" class="seg-btn" id="ratioBtn_16_9" onclick="setAspectRatio('16:9')">16:9</button>
@@ -1292,16 +1295,18 @@
 
       <!-- Right: Undo/Redo + Live Upload HUD + Activity Logs + Gradient Export -->
       <div class="row-flex" style="flex-wrap:nowrap; gap:5px;">
-        <button type="button" class="glass-pill" id="btnUndoEdit" style="padding:5px 8px; font-size:12px;" onclick="undoEdit()" title="Undo last change">↶</button>
-        <button type="button" class="glass-pill" id="btnRedoEdit" style="padding:5px 8px; font-size:12px;" onclick="redoEdit()" title="Redo change">↷</button>
+        <button type="button" class="glass-pill" id="btnUndoEdit" style="padding:5px 8px; font-size:12px;" onclick="undoEdit()" title="Undo">↶</button>
+        <button type="button" class="glass-pill" id="btnRedoEdit" style="padding:5px 8px; font-size:12px;" onclick="redoEdit()" title="Redo">↷</button>
         <span class="global-upload-hud" id="globalUploadHud">
-          <span>⏳</span><span id="globalUploadTxt">0%</span>
+          <span id="globalUploadTxt">0%</span>
         </span>
-        <button type="button" class="glass-pill" id="btnToggleLiveActivity" style="padding:5px 9px; font-size:11.5px;" onclick="toggleLiveLogsDrawer()" title="Live Progress">
-          ⏳<span class="header-hide-sm"> Progress</span>
+        <button type="button" class="glass-pill" id="btnToggleLiveActivity" style="padding:5px 9px; font-size:11.5px;" onclick="toggleLiveLogsDrawer()" title="Render Progress">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>
+          <span class="header-hide-sm">Status</span>
         </button>
-        <button type="button" class="glass-pill" style="padding:5px 9px; font-size:11.5px;" onclick="toggleChatDrawer()" title="Ask AI Director">
-          🤖<span class="header-hide-sm"> Ask AI</span>
+        <button type="button" class="glass-pill" style="padding:5px 9px; font-size:11.5px;" onclick="toggleChatDrawer()" title="Edit Assistant">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <span class="header-hide-sm">Assistant</span>
         </button>
         <button type="button" class="btn-gradient-export" id="btnMainGenerate" style="padding:6px 14px;" onclick="startVideoAutomation()">
           <span id="btnMainGenerateText">Export</span>
@@ -1322,10 +1327,10 @@
             <div class="live-hook-pill" id="liveHookBadge" style="display:none;"></div>
           </div>
           <div class="player-empty-overlay" id="playerEmptyOverlay">
-            <div style="font-size:32px; margin-bottom:8px;">🎬</div>
-            <div style="font-size:13px; font-weight:700;">Edits Canvas</div>
+            <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.55)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom:8px;"><rect x="2" y="3" width="20" height="18" rx="3"/><polygon points="10 8 16 12 10 16 10 8" fill="rgba(255,255,255,0.45)" stroke="none"/></svg>
+            <div style="font-size:13px; font-weight:600; color:#fff;">Preview</div>
             <div style="font-size:11px; color:var(--text-muted); margin-top:4px;" id="playerEmptySub">
-              Upload clips or export to preview your 9:16 Reel here.
+              Add clips below or export to preview.
             </div>
           </div>
           <div class="safe-zone-overlay" id="safeZoneOverlay">
@@ -1335,53 +1340,53 @@
 
         <!-- Interactive Seek Scrub Slider -->
         <div class="seek-scrub-wrap">
-          <input type="range" class="seek-scrub-slider" id="playerSeekSlider" min="0" max="30" step="0.1" value="0" oninput="scrubPlayer(this.value)" title="Scrub timeline forward / backward">
+          <input type="range" class="seek-scrub-slider" id="playerSeekSlider" min="0" max="30" step="0.1" value="0" oninput="scrubPlayer(this.value)" title="Scrub timeline">
         </div>
 
         <!-- Sleek Transport Controls + Forward/Backward + Source Switcher -->
         <div class="transport-bar">
-          <button type="button" class="btn-seek-pill" id="btnSeekBack" onclick="seekPlayer(-5)" title="Rewind 5 seconds (Left Arrow)">⏪ -5s</button>
-          <button type="button" class="btn-play-orb" id="btnPlayerPlayPause" onclick="togglePlayerPlayPause()" title="Play / Pause (Space)">▶</button>
-          <button type="button" class="btn-seek-pill" id="btnSeekFwd" onclick="seekPlayer(5)" title="Forward 5 seconds (Right Arrow)">+5s ⏩</button>
+          <button type="button" class="btn-seek-pill" id="btnSeekBack" onclick="seekPlayer(-5)" title="Back 5s">-5s</button>
+          <button type="button" class="btn-play-orb" id="btnPlayerPlayPause" onclick="togglePlayerPlayPause()" title="Play / Pause">▶</button>
+          <button type="button" class="btn-seek-pill" id="btnSeekFwd" onclick="seekPlayer(5)" title="Forward 5s">+5s</button>
           <span class="timecode-txt" id="txtPlayerTimecode">00:00 / 00:30</span>
           <button type="button" class="glass-pill" style="padding:4px 10px; font-size:11px;" onclick="toggleSafeZoneGuide()">
-            🔲 Safe-Zone
+            Guides
           </button>
           <div class="segmented-pills" style="padding:2px;">
-            <button type="button" class="seg-btn active" id="btnSrcOutput" onclick="switchVideoSource('output')">Export Preview</button>
-            <button type="button" class="seg-btn" id="btnSrcRef" onclick="switchVideoSource('reference')">Reference Reel</button>
+            <button type="button" class="seg-btn active" id="btnSrcOutput" onclick="switchVideoSource('output')">Output</button>
+            <button type="button" class="seg-btn" id="btnSrcRef" onclick="switchVideoSource('reference')">Sample</button>
           </div>
           <span id="playerActiveLabel" class="header-hide-sm" style="font-size:11px; color:var(--text-muted); font-family:var(--font-mono);">Ready</span>
         </div>
 
         <!-- Live Render State Strip -->
         <div class="render-status-pill-card" id="boxStateLoading" style="display:none;">
-          <div style="display:flex; justify-content:space-between; align-items:center; font-size:12px; font-weight:700;">
-            <span id="txtCurrentActionText">✨ Rendering video in background...</span>
+          <div style="display:flex; justify-content:space-between; align-items:center; font-size:12px; font-weight:600;">
+            <span id="txtCurrentActionText">Preparing export...</span>
             <span id="txtLoadingElapsed" style="font-family:var(--font-mono); color:var(--text-muted);">0s</span>
           </div>
           <div class="progress-bar-bg"><div class="progress-bar-fill indeterminate" id="progressBarFill"></div></div>
           <div style="display:flex; justify-content:space-between; align-items:center;">
-            <span id="txtLoadingDesc" style="font-size:11px; color:var(--text-muted);">AI pipeline active...</span>
-            <button type="button" class="glass-pill btn-danger" style="padding:3px 10px; font-size:11px;" onclick="stopActiveJob()">⏹ Cancel</button>
+            <span id="txtLoadingDesc" style="font-size:11px; color:var(--text-muted);">Rendering in background</span>
+            <button type="button" class="glass-pill btn-danger" style="padding:3px 10px; font-size:11px;" onclick="stopActiveJob()">Cancel</button>
           </div>
         </div>
 
         <div class="render-status-pill-card" id="boxStateComplete" style="display:none; border-color:rgba(48,209,88,0.45);">
           <div class="row-flex" style="justify-content:space-between;">
-            <span style="font-size:12.5px; font-weight:700; color:var(--accent-green);">✓ Render Complete!</span>
+            <span style="font-size:12.5px; font-weight:600; color:var(--accent-green);">Export Ready</span>
             <div class="row-flex">
-              <a class="glass-pill btn-success" id="btnCompleteDownload" href="#" download onclick="return handleDownloadClick(event)">⬇️ Download MP4</a>
-              <button type="button" class="glass-pill" onclick="grabCoverThumbnail()">🖼️ Cover PNG</button>
+              <a class="glass-pill btn-success" id="btnCompleteDownload" href="#" download onclick="return handleDownloadClick(event)">Download MP4</a>
+              <button type="button" class="glass-pill" onclick="grabCoverThumbnail()">Cover Image</button>
               <button type="button" class="glass-pill" onclick="resetToGenerateNew()">Done</button>
             </div>
           </div>
         </div>
 
         <div class="render-status-pill-card" id="boxStateError" style="display:none; border-color:rgba(255,48,64,0.45);">
-          <div style="font-size:12.5px; font-weight:700; color:#FF6B78; margin-bottom:4px;">⚠️ Render Failed</div>
-          <div id="txtErrorMessage" style="font-size:11.5px; color:var(--text-muted); margin-bottom:8px;">Check inputs and retry.</div>
-          <button type="button" class="glass-pill active" onclick="resetToGenerateNew()">Try Again</button>
+          <div style="font-size:12.5px; font-weight:600; color:#FF6B78; margin-bottom:4px;">Export didn't complete</div>
+          <div id="txtErrorMessage" style="font-size:11.5px; color:var(--text-muted); margin-bottom:8px;">Check your clips and try again.</div>
+          <button type="button" class="glass-pill active" onclick="resetToGenerateNew()">Retry</button>
         </div>
 
         <div style="display:none;">
@@ -1394,28 +1399,28 @@
       <section class="nle-timeline-dock" id="studioTimelineDock">
         <div class="magnetic-playhead"></div>
         <div class="timeline-head-row">
-          <span>🎞️ Video Timeline</span>
+          <span>Timeline</span>
           <div class="row-flex">
             <span id="nleTotalDuration" style="font-family:var(--font-mono); color:#fff;">00:00.0</span>
-            <button type="button" class="glass-pill" style="padding:2px 9px; font-size:10.5px;" onclick="loadTimelineDock()">↻ Refresh</button>
+            <button type="button" class="glass-pill" style="padding:2px 8px; font-size:10.5px;" onclick="loadTimelineDock()" title="Refresh">↻</button>
           </div>
         </div>
         <div class="timeline-tracks-wrap">
           <div class="timeline-track" onclick="switchMediaTab('clips')">
-            <div class="track-name">📹 Clips</div>
-            <div class="track-lane" id="tlTrackV1"><span class="blk-empty">Tap Clips below to add videos</span></div>
+            <div class="track-name"><span style="width:6px;height:6px;border-radius:50%;background:#0095F6;"></span>Clips</div>
+            <div class="track-lane" id="tlTrackV1"><span class="blk-empty">Tap Media to add clips</span></div>
           </div>
           <div class="timeline-track" onclick="switchMediaTab('fx')">
-            <div class="track-name">💬 Text</div>
+            <div class="track-name"><span style="width:6px;height:6px;border-radius:50%;background:#FFD60A;"></span>Captions</div>
             <div class="track-lane" id="tlTrackV2"><span class="blk-empty">Headline &amp; captions</span></div>
           </div>
           <div class="timeline-track" onclick="switchMediaTab('voice')">
-            <div class="track-name">🎙️ Voice</div>
-            <div class="track-lane" id="tlTrackA1"><span class="blk-empty">Your voice or AI voice</span></div>
+            <div class="track-name"><span style="width:6px;height:6px;border-radius:50%;background:#30D158;"></span>Voice</div>
+            <div class="track-lane" id="tlTrackA1"><span class="blk-empty">Voiceover track</span></div>
           </div>
           <div class="timeline-track" onclick="switchMediaTab('music')">
-            <div class="track-name">🎵 Music</div>
-            <div class="track-lane" id="tlTrackA2"><span class="blk-empty">Background song &amp; sounds</span></div>
+            <div class="track-name"><span style="width:6px;height:6px;border-radius:50%;background:#BF5AF2;"></span>Music</div>
+            <div class="track-lane" id="tlTrackA2"><span class="blk-empty">Background track</span></div>
           </div>
         </div>
       </section>
@@ -1427,84 +1432,84 @@
       <div class="sheet-drag-handle" onclick="closeEditsDrawer()" title="Close panel"></div>
       <div class="drawer-sheet-head">
         <div class="row-flex">
-          <span id="drawerSheetTitle" style="font-size:14px; font-weight:700;">📹 Media (Raw video)</span>
+          <span id="drawerSheetTitle" style="font-size:14px; font-weight:700;">Media</span>
           <span class="edits-studio-badge" id="modeContextBanner">
-            <span id="modeContextText">YT Shorts Tools</span>
+            <span id="modeContextText">Short</span>
           </span>
         </div>
-        <button type="button" class="glass-pill" style="padding:4px 12px; font-size:11.5px;" onclick="closeEditsDrawer()">✕ Done</button>
+        <button type="button" class="glass-pill" style="padding:4px 12px; font-size:11.5px;" onclick="closeEditsDrawer()">Done</button>
       </div>
 
       <div class="drawer-sheet-body">
-        <!-- 1. YOUR CLIPS DRAWER -->
+        <!-- 1. MEDIA DRAWER -->
         <div class="tab-content-area active" id="tabContentClips">
           <div class="file-dropzone" id="clipsDropzone" onclick="document.getElementById('fileInputClips').click()"
             ondragover="event.preventDefault(); this.classList.add('drag-over')"
             ondragleave="this.classList.remove('drag-over')"
             ondrop="event.preventDefault(); this.classList.remove('drag-over'); if(event.dataTransfer && event.dataTransfer.files) uploadSelectedFiles(event.dataTransfer.files, 'raw')">
-            <div style="font-size:24px; margin-bottom:4px;">📁</div>
-            <div style="font-size:13px; font-weight:700;">Tap or Drop Your Videos Here</div>
-            <div style="font-size:11px; color:var(--text-muted); margin-top:2px;">MP4, MOV supported — shaky/ulte parts apne aap filter ho jayenge</div>
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.75)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom:4px;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            <div style="font-size:13px; font-weight:600;">Add video clips</div>
+            <div style="font-size:11px; color:var(--text-muted); margin-top:2px;">MP4 or MOV — shaky and upside-down shots are cleaned automatically</div>
             <input type="file" id="fileInputClips" multiple accept="video/*,.mp4,.mov,.mkv" style="display:none;" onchange="uploadSelectedFiles(this.files, 'raw')">
           </div>
 
           <div class="row-flex">
-            <input type="text" class="edits-input" style="flex:1;" id="inputYtLinks" placeholder="Or paste a YouTube / Reel video link...">
-            <button type="button" class="glass-pill active" onclick="saveYouTubeLinks()">Save Link</button>
+            <input type="text" class="edits-input" style="flex:1;" id="inputYtLinks" placeholder="Paste a YouTube or Reel link...">
+            <button type="button" class="glass-pill active" onclick="saveYouTubeLinks()">Save</button>
             <button type="button" class="glass-pill" onclick="clearSavedLink('yt')">Clear</button>
           </div>
 
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; background:rgba(0,149,246,0.09); border:1px solid rgba(0,149,246,0.28); border-radius:14px; padding:10px 12px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; background:rgba(255,255,255,0.04); border:1px solid var(--border-hairline); border-radius:14px; padding:10px 12px;">
             <div style="flex:1; min-width:190px;">
-              <div style="font-size:12px; font-weight:700;">🧠 AI Video-Type Auto Director</div>
-              <div id="txtAutoDirectorResult" style="font-size:11px; color:var(--text-muted); margin-top:2px;">Video ko dekh kar khud best cuts, color look &amp; music set karein.</div>
+              <div style="font-size:12px; font-weight:600;">Smart Match</div>
+              <div id="txtAutoDirectorResult" style="font-size:11px; color:var(--text-muted); margin-top:2px;">Scans your clips and picks matching cut pace, color, and music.</div>
             </div>
-            <button type="button" class="glass-pill active" id="btnAutoDirectorPlan" onclick="runAutoDirectorPlan()">✨ Auto-Plan Edit</button>
+            <button type="button" class="glass-pill active" id="btnAutoDirectorPlan" onclick="runAutoDirectorPlan()">Auto-Pick Style</button>
           </div>
 
           <div class="file-list-wrap">
-            <div style="padding:8px 12px; font-size:11px; font-weight:700; color:var(--text-muted); border-bottom:1px solid var(--border-hairline); display:flex; justify-content:space-between;">
-              <span>YOUR VIDEOS (Set Start/End &amp; Order)</span>
+            <div style="padding:8px 12px; font-size:11px; font-weight:600; color:var(--text-muted); border-bottom:1px solid var(--border-hairline); display:flex; justify-content:space-between;">
+              <span>Clips (Start / End &amp; Order)</span>
               <span id="txtClipCountSummary">0 clips</span>
             </div>
-            <div id="fileListClips"><div class="empty-hint">No videos added yet.</div></div>
+            <div id="fileListClips"><div class="empty-hint">No clips added yet.</div></div>
           </div>
         </div>
 
-        <!-- 2. COPY STYLE DRAWER -->
+        <!-- 2. INSPIRE DRAWER -->
         <div class="tab-content-area" id="tabContentInspire">
           <div style="font-size:12.5px; color:var(--text-muted);">
-            Kisi bhi pasand ki Reel ka style, cut speed, font aur song apni video par lagayein.
+            Match cut pacing, typography, and audio from any sample reel.
           </div>
           <div class="row-flex">
             <input type="text" class="edits-input" style="flex:1;" id="inputRefStyleLink" placeholder="Paste Instagram Reel link...">
-            <button type="button" class="glass-pill active" onclick="fetchReferenceFromInspire()">Copy Style</button>
+            <button type="button" class="glass-pill active" onclick="fetchReferenceFromInspire()">Match</button>
           </div>
           <div class="file-dropzone" onclick="document.getElementById('fileInputRefReel').click()">
-            <div style="font-size:12.5px; font-weight:700;">📸 Upload Sample Reel Video (.mp4)</div>
-            <div style="font-size:11px; color:var(--text-muted); margin-top:3px;">Is video ka song, font aur editing pace automatic copy hoga</div>
+            <div style="font-size:12.5px; font-weight:600;">Upload sample reel (.mp4)</div>
+            <div style="font-size:11px; color:var(--text-muted); margin-top:3px;">Uses its song, caption style, and rhythm</div>
             <input type="file" id="fileInputRefReel" accept="video/*,.mp4,.mov" style="display:none;" onchange="uploadSelectedFiles(this.files, 'reference')">
           </div>
           <div id="txtRefStyleSummary" style="font-size:12px; color:#7DD3FC;"></div>
           <div class="row-flex">
-            <button type="button" class="glass-pill" onclick="switchVideoSource('reference'); closeEditsDrawer();">👁️ Watch Sample Reel</button>
+            <button type="button" class="glass-pill" onclick="switchVideoSource('reference'); closeEditsDrawer();">Preview Sample</button>
           </div>
         </div>
 
-        <!-- 3. VOICE & MUSIC DRAWER -->
+        <!-- 3. AUDIO DRAWER -->
         <div class="tab-content-area" id="tabContentVoice">
           <div class="row-flex" style="justify-content:space-between;">
             <div class="segmented-pills">
-              <button type="button" class="seg-btn active" id="vModeMyBtn" onclick="toggleVoiceSubMode('my')">🎙️ Record / Upload Voice</button>
-              <button type="button" class="seg-btn" id="vModeAiBtn" onclick="toggleVoiceSubMode('ai')">🤖 AI Voice Script</button>
+              <button type="button" class="seg-btn active" id="vModeMyBtn" onclick="toggleVoiceSubMode('my')">My Voice</button>
+              <button type="button" class="seg-btn" id="vModeAiBtn" onclick="toggleVoiceSubMode('ai')">Script Voice</button>
             </div>
             <button type="button" class="glass-pill" id="subTabBtnMusic" style="padding:4px 10px; font-size:11px;" onclick="document.getElementById('audioBgmSection').scrollIntoView({behavior:'smooth'})">
-              🎵 Go to Music
+              Music
             </button>
           </div>
 
-          <div style="font-size:11.5px; color:#A7F3D0; background:rgba(48,209,88,0.1); border:1px solid rgba(48,209,88,0.28); border-radius:12px; padding:7px 11px;">
-            ✨ <b>Auto Sound Polish ON:</b> Awaaz saaf hogi aur bolte waqt background music apne aap halka ho jayega.
+          <div style="font-size:11.5px; color:var(--text-muted); background:rgba(255,255,255,0.04); border:1px solid var(--border-hairline); border-radius:12px; padding:7px 11px;">
+            Voice clarity and automatic music ducking are enabled.
           </div>
 
           <!-- My Voiceover Panel -->
@@ -1513,77 +1518,77 @@
               <div class="row-flex" style="justify-content:space-between;">
                 <div class="row-flex">
                   <span class="rec-dot"></span>
-                  <span id="txtRecStatus" style="font-size:12.5px; font-weight:700;">Apni awaaz mic se record karein</span>
+                  <span id="txtRecStatus" style="font-size:12.5px; font-weight:600;">Record voiceover</span>
                   <span id="txtRecTimer" style="display:none; font-family:var(--font-mono); color:#FF6B78; font-weight:700;">00:00</span>
                 </div>
                 <div class="row-flex">
-                  <button type="button" class="glass-pill active" id="btnStartVoiceRec" onclick="startVoiceRecording()">🎙️ Start Rec</button>
-                  <button type="button" class="glass-pill btn-danger" id="btnStopVoiceRec" onclick="stopVoiceRecording()" style="display:none;">⏹ Stop &amp; Save</button>
+                  <button type="button" class="glass-pill active" id="btnStartVoiceRec" onclick="startVoiceRecording()">Record</button>
+                  <button type="button" class="glass-pill btn-danger" id="btnStopVoiceRec" onclick="stopVoiceRecording()" style="display:none;">Stop &amp; Save</button>
                 </div>
               </div>
               <div class="rec-meter-bar"><div class="rec-meter-fill" id="recMeterFill"></div></div>
               <div id="recPreviewWrap" style="display:none; margin-top:10px;">
-                <div id="txtRecSavedHint" style="font-size:11.5px; color:var(--accent-green); margin-bottom:4px;">✅ Voice saved!</div>
+                <div id="txtRecSavedHint" style="font-size:11.5px; color:var(--accent-green); margin-bottom:4px;">Recording saved</div>
                 <audio id="recPreviewAudio" controls style="width:100%; height:34px;"></audio>
               </div>
             </div>
 
             <div class="file-dropzone" style="padding:12px;" onclick="document.getElementById('fileInputVoice').click()">
-              <div style="font-size:12px; font-weight:600;">📁 Or Upload Voice Audio (.mp3, .wav, .m4a)</div>
+              <div style="font-size:12px; font-weight:600;">Upload voice track (.mp3, .wav, .m4a)</div>
               <input type="file" id="fileInputVoice" accept="audio/*,.mp3,.wav,.m4a,.webm,.ogg" style="display:none;" onchange="uploadSelectedFiles(this.files, 'voice')">
             </div>
             <div id="fileListVoice"></div>
           </div>
 
-          <!-- AI Voice Script Panel -->
+          <!-- Script Voice Panel -->
           <div id="panelAiVoice" style="display:none; flex-direction:column; gap:10px;">
             <div class="only-yt" style="background:rgba(255,255,255,0.04); border:1px solid var(--border-hairline); border-radius:14px; padding:10px;">
-              <div style="font-size:11.5px; font-weight:700; margin-bottom:6px;">✨ AI se Script Likhwaiye</div>
+              <div style="font-size:11.5px; font-weight:600; margin-bottom:6px;">Draft a quick script</div>
               <div class="row-flex" style="margin-bottom:6px;">
-                <input type="text" class="edits-input" style="flex:1;" id="inputAiTopic" placeholder="Topic likhein (e.g. Gym motivation, Best AI tools)...">
-                <button type="button" class="glass-pill active" id="btnGenAiScript" onclick="generateAiTopicScript()">✍️ Write Script</button>
+                <input type="text" class="edits-input" style="flex:1;" id="inputAiTopic" placeholder="Topic (e.g. Morning workout, Travel tips)...">
+                <button type="button" class="glass-pill active" id="btnGenAiScript" onclick="generateAiTopicScript()">Draft</button>
               </div>
               <label style="font-size:11.5px; color:var(--text-muted); display:inline-flex; gap:6px; align-items:center; cursor:pointer;">
-                <input type="checkbox" id="chkFetchStockBroll"> Is topic ke free HD video clips bhi le aao
+                <input type="checkbox" id="chkFetchStockBroll"> Also pull matching stock clips
               </label>
             </div>
 
-            <div class="only-vlog" style="background:rgba(0,149,246,0.10); border:1px solid rgba(0,149,246,0.3); border-radius:12px; padding:9px 12px; font-size:12px;">
-              ✂️ Bolte waqt ke pauses aur hilte shots apne aap cut honge.
+            <div class="only-vlog" style="background:rgba(255,255,255,0.04); border:1px solid var(--border-hairline); border-radius:12px; padding:9px 12px; font-size:12px; color:var(--text-muted);">
+              Long pauses and shaky frames are trimmed automatically.
             </div>
 
             <div>
-              <div style="display:flex; justify-content:space-between; font-size:12px; font-weight:700; margin-bottom:4px;">
-                <span>📝 AI Voice Script (Hindi / Hinglish)</span>
-                <span id="txtScriptWordCount" style="color:var(--accent-blue); font-family:var(--font-mono); font-size:11px;">0 words</span>
+              <div style="display:flex; justify-content:space-between; font-size:12px; font-weight:600; margin-bottom:4px;">
+                <span>Voice Script (Hindi / Hinglish)</span>
+                <span id="txtScriptWordCount" style="color:var(--text-muted); font-family:var(--font-mono); font-size:11px;">0 words</span>
               </div>
-              <textarea class="edits-input" id="inputAiScript" placeholder="Yahan script likhein jise AI bolega aur captions banayega..." oninput="updateScriptCount()" onchange="saveMetadataChanges()"></textarea>
+              <textarea class="edits-input" id="inputAiScript" placeholder="Write or paste your narration lines..." oninput="updateScriptCount()" onchange="saveMetadataChanges()"></textarea>
             </div>
 
             <div class="only-yt">
-              <label style="font-size:12px; font-weight:700; display:block; margin-bottom:4px;">🖼️ Background Scenes (optional)</label>
-              <input type="text" class="edits-input" id="inputMetaPrompts" placeholder="e.g. miami sunset, neon city night" onchange="saveMetadataChanges()">
+              <label style="font-size:12px; font-weight:600; display:block; margin-bottom:4px;">Scene keywords (optional)</label>
+              <input type="text" class="edits-input" id="inputMetaPrompts" placeholder="e.g. city sunset, night street" onchange="saveMetadataChanges()">
             </div>
           </div>
 
-          <!-- Background Music & Song Fetch Section -->
+          <!-- Background Music Section -->
           <div id="audioBgmSection" style="border-top:1px solid var(--border-hairline); padding-top:12px; display:flex; flex-direction:column; gap:10px;">
-            <div style="font-size:12.5px; font-weight:700;">🎵 Background Song (Search by Name, Paste Link, ya Upload karein)</div>
+            <div style="font-size:12.5px; font-weight:600;">Background Music</div>
             <div class="row-flex">
-              <input type="text" class="edits-input" style="flex:1;" id="inputInstaLink" placeholder="Song ka naam likhein (e.g. Kesariya) ya Reel link paste karein..." onkeydown="if(event.key==='Enter') saveInstagramLink()">
-              <button type="button" class="glass-pill active" id="btnFetchInsta" onclick="saveInstagramLink()">Get Song</button>
+              <input type="text" class="edits-input" style="flex:1;" id="inputInstaLink" placeholder="Search song name (e.g. Kesariya) or paste reel link..." onkeydown="if(event.key==='Enter') saveInstagramLink()">
+              <button type="button" class="glass-pill active" id="btnFetchInsta" onclick="saveInstagramLink()">Find</button>
               <button type="button" class="glass-pill" onclick="clearSavedLink('insta')">Clear</button>
             </div>
             <div id="txtInstaFetchStatus" style="font-size:11.5px; color:var(--text-muted);"></div>
 
             <div class="row-flex">
-              <button type="button" class="glass-pill" onclick="document.getElementById('fileInputBgm').click()">🎵 Upload Your Song (.mp3)</button>
+              <button type="button" class="glass-pill" onclick="document.getElementById('fileInputBgm').click()">Upload MP3</button>
               <input type="file" id="fileInputBgm" accept="audio/*,.mp3,.wav,.m4a" style="display:none;" onchange="uploadSelectedFiles(this.files, 'bgm')">
               <div id="bgmLibraryPills" class="row-flex">
-                <button type="button" class="glass-pill" onclick="applyBuiltinBgmTrack('phonk_drift')">🔥 Phonk</button>
-                <button type="button" class="glass-pill" onclick="applyBuiltinBgmTrack('cinematic_tension')">🎬 Cinema</button>
-                <button type="button" class="glass-pill" onclick="applyBuiltinBgmTrack('lofi_chill')">☕ Lo-Fi</button>
-                <button type="button" class="glass-pill" onclick="applyBuiltinBgmTrack('upbeat_tech')">⚡ Upbeat</button>
+                <button type="button" class="glass-pill" onclick="applyBuiltinBgmTrack('phonk_drift')">Phonk</button>
+                <button type="button" class="glass-pill" onclick="applyBuiltinBgmTrack('cinematic_tension')">Cinema</button>
+                <button type="button" class="glass-pill" onclick="applyBuiltinBgmTrack('lofi_chill')">Lo-Fi</button>
+                <button type="button" class="glass-pill" onclick="applyBuiltinBgmTrack('upbeat_tech')">Upbeat</button>
               </div>
             </div>
             <div id="fileListBgm"></div>
@@ -1593,112 +1598,104 @@
         <!-- 4. STYLE & EFFECTS DRAWER -->
         <div class="tab-content-area" id="tabContentFx">
           <div>
-            <div style="font-size:12px; font-weight:700; color:var(--text-muted); margin-bottom:6px;">🎨 Video Color Look</div>
+            <div style="font-size:12px; font-weight:600; color:var(--text-muted); margin-bottom:6px;">Color Look</div>
             <div class="row-flex" id="gradePresetsBar">
-              <button type="button" class="glass-pill active" id="gradeBtn_cinematic" onclick="setColorGrade('cinematic')">🎞️ Warm Cinema</button>
-              <button type="button" class="glass-pill" id="gradeBtn_vivid" onclick="setColorGrade('vivid')">✨ Vibrant Pop</button>
-              <button type="button" class="glass-pill" id="gradeBtn_dark" onclick="setColorGrade('dark')">🖤 Moody Dark</button>
-              <button type="button" class="glass-pill" id="gradeBtn_natural" onclick="setColorGrade('natural')">🌿 Natural</button>
+              <button type="button" class="glass-pill active" id="gradeBtn_cinematic" onclick="setColorGrade('cinematic')">Warm Film</button>
+              <button type="button" class="glass-pill" id="gradeBtn_vivid" onclick="setColorGrade('vivid')">Vibrant</button>
+              <button type="button" class="glass-pill" id="gradeBtn_dark" onclick="setColorGrade('dark')">Moody Dark</button>
+              <button type="button" class="glass-pill" id="gradeBtn_natural" onclick="setColorGrade('natural')">Natural</button>
             </div>
           </div>
 
           <div>
-            <div style="font-size:12px; font-weight:700; color:var(--text-muted); margin-bottom:6px;">⚡ 1-Click Style Presets</div>
+            <div style="font-size:12px; font-weight:600; color:var(--text-muted); margin-bottom:6px;">Quick Presets</div>
             <div class="row-flex" id="proPresetsBar">
-              <button type="button" class="glass-pill" id="presetBtn_hormozi" onclick="applyStudioPreset('hormozi')">🔥 Bold Viral</button>
-              <button type="button" class="glass-pill" id="presetBtn_cinematic" onclick="applyStudioPreset('cinematic')">🎬 Cinema Film</button>
-              <button type="button" class="glass-pill" id="presetBtn_dark_motivation" onclick="applyStudioPreset('dark_motivation')">🖤 Dark Mood</button>
-              <button type="button" class="glass-pill" id="presetBtn_tech_clean" onclick="applyStudioPreset('tech_clean')">⚡ Clean Tech</button>
+              <button type="button" class="glass-pill" id="presetBtn_hormozi" onclick="applyStudioPreset('hormozi')">Bold Pop</button>
+              <button type="button" class="glass-pill" id="presetBtn_cinematic" onclick="applyStudioPreset('cinematic')">Cinema</button>
+              <button type="button" class="glass-pill" id="presetBtn_dark_motivation" onclick="applyStudioPreset('dark_motivation')">Dark Mood</button>
+              <button type="button" class="glass-pill" id="presetBtn_tech_clean" onclick="applyStudioPreset('tech_clean')">Clean Tech</button>
             </div>
           </div>
 
           <div>
-            <div style="font-size:12px; font-weight:700; color:var(--text-muted); margin-bottom:6px;">📐 Video Screen Fit</div>
+            <div style="font-size:12px; font-weight:600; color:var(--text-muted); margin-bottom:6px;">Framing</div>
             <div class="row-flex" id="fitModeSelect">
-              <button type="button" class="glass-pill active" id="fitModeBtn_crop" onclick="setFitMode('crop')">📱 Full Screen Fill (9:16)</button>
-              <button type="button" class="glass-pill" id="fitModeBtn_blur_fit" onclick="setFitMode('blur_fit')">🖼️ Fit Wide Video (Blur Sides)</button>
+              <button type="button" class="glass-pill active" id="fitModeBtn_crop" onclick="setFitMode('crop')">Fill Frame (9:16)</button>
+              <button type="button" class="glass-pill" id="fitModeBtn_blur_fit" onclick="setFitMode('blur_fit')">Fit Wide (Blur)</button>
             </div>
           </div>
 
           <div class="grid-2col" style="background:rgba(255,255,255,0.03); border:1px solid var(--border-hairline); border-radius:14px; padding:12px; font-size:12px;">
-            <label class="row-flex" style="cursor:pointer;"><input type="checkbox" id="chkAutoSilence" checked onchange="saveProPolishConfig()"> ✂️ Cut Long Pauses</label>
-            <label class="row-flex" style="cursor:pointer;"><input type="checkbox" id="chkZoomPunch" checked onchange="saveProPolishConfig()"> 🔍 Smooth Zoom Cuts</label>
-            <label class="row-flex" style="cursor:pointer;"><input type="checkbox" id="chkTransitions" checked onchange="saveProPolishConfig()"> ⚡ Smooth Transitions</label>
-            <label class="row-flex" style="cursor:pointer;"><input type="checkbox" id="chkCaptionsOn" checked onchange="saveProPolishConfig()"> 💬 Show Captions</label>
-            <label class="row-flex" style="cursor:pointer;"><input type="checkbox" id="chkKaraoke" checked onchange="saveProPolishConfig()"> 🌟 Word Highlight</label>
-            <label class="row-flex" style="cursor:pointer;"><input type="checkbox" id="chkFaceTrack" checked onchange="saveProPolishConfig()"> 🧑 Keep Face Centered</label>
-            <label class="row-flex" style="cursor:pointer;"><input type="checkbox" id="chkSfx" checked onchange="saveProPolishConfig()"> 🔊 Transition Sounds</label>
-            <label class="row-flex" style="cursor:pointer;"><input type="checkbox" id="chkSpeedRamp" onchange="saveProPolishConfig()"> 🏎️ Speed Ramp Cuts</label>
-            <label class="row-flex" style="cursor:pointer;"><input type="checkbox" id="chkViralDropSync" checked onchange="saveProPolishConfig()"> 🎵 Song Beat-Drop Auto Start</label>
+            <label class="row-flex" style="cursor:pointer;"><input type="checkbox" id="chkAutoSilence" checked onchange="saveProPolishConfig()"> Cut Pauses</label>
+            <label class="row-flex" style="cursor:pointer;"><input type="checkbox" id="chkZoomPunch" checked onchange="saveProPolishConfig()"> Zoom Cuts</label>
+            <label class="row-flex" style="cursor:pointer;"><input type="checkbox" id="chkTransitions" checked onchange="saveProPolishConfig()"> Transitions</label>
+            <label class="row-flex" style="cursor:pointer;"><input type="checkbox" id="chkCaptionsOn" checked onchange="saveProPolishConfig()"> Captions</label>
+            <label class="row-flex" style="cursor:pointer;"><input type="checkbox" id="chkKaraoke" checked onchange="saveProPolishConfig()"> Word Highlight</label>
+            <label class="row-flex" style="cursor:pointer;"><input type="checkbox" id="chkFaceTrack" checked onchange="saveProPolishConfig()"> Face Framing</label>
+            <label class="row-flex" style="cursor:pointer;"><input type="checkbox" id="chkSfx" checked onchange="saveProPolishConfig()"> Transition SFX</label>
+            <label class="row-flex" style="cursor:pointer;"><input type="checkbox" id="chkSpeedRamp" onchange="saveProPolishConfig()"> Speed Ramp</label>
+            <label class="row-flex" style="cursor:pointer;"><input type="checkbox" id="chkViralDropSync" checked onchange="saveProPolishConfig()"> Sync Music Drop</label>
             <div class="row-flex" style="justify-content:space-between;">
-              <span>🎙️ Clip Ambient Sound: <strong id="txtOriginalAudioMixPct">20%</strong></span>
-              <input type="range" id="rngOriginalAudioMix" min="0" max="50" step="5" value="20" style="width:90px; accent-color:#FF3040;" oninput="document.getElementById('txtOriginalAudioMixPct').innerText=this.value+'%'" onchange="saveProPolishConfig()">
+              <span>Clip Audio: <strong id="txtOriginalAudioMixPct">20%</strong></span>
+              <input type="range" id="rngOriginalAudioMix" min="0" max="50" step="5" value="20" style="width:90px; accent-color:#FFFFFF;" oninput="document.getElementById('txtOriginalAudioMixPct').innerText=this.value+'%'" onchange="saveProPolishConfig()">
             </div>
           </div>
 
           <div class="grid-2col">
             <div>
-              <label style="font-size:11.5px; color:var(--text-muted); display:block; margin-bottom:4px;">🏷️ Top Headline (First 4s)</label>
-              <input type="text" class="edits-input" id="inputHookTitle" placeholder="Upar likhne wala title..." onchange="saveMetadataChanges()">
+              <label style="font-size:11.5px; color:var(--text-muted); display:block; margin-bottom:4px;">Top Headline (4s)</label>
+              <input type="text" class="edits-input" id="inputHookTitle" placeholder="Opening title..." onchange="saveMetadataChanges()">
             </div>
             <div>
-              <label style="font-size:11.5px; color:var(--text-muted); display:block; margin-bottom:4px;">💧 Your @Username</label>
-              <input type="text" class="edits-input" id="inputWatermarkText" placeholder="@YourName" onchange="saveProPolishConfig()">
+              <label style="font-size:11.5px; color:var(--text-muted); display:block; margin-bottom:4px;">@Handle Watermark</label>
+              <input type="text" class="edits-input" id="inputWatermarkText" placeholder="@yourhandle" onchange="saveProPolishConfig()">
             </div>
           </div>
 
           <div>
-            <label style="font-size:11.5px; color:var(--text-muted); display:block; margin-bottom:4px;">📣 Ending Message (Last 2s)</label>
-            <input type="text" class="edits-input" id="inputCtaText" placeholder="FOLLOW FOR MORE 🔥" onchange="saveProPolishConfig()">
+            <label style="font-size:11.5px; color:var(--text-muted); display:block; margin-bottom:4px;">End Card Text</label>
+            <input type="text" class="edits-input" id="inputCtaText" placeholder="FOLLOW FOR MORE" onchange="saveProPolishConfig()">
           </div>
 
           <div>
             <div class="row-flex" style="justify-content:space-between; margin-bottom:6px;">
-              <span style="font-size:12px; font-weight:700;">✍️ Edit Caption Spelling</span>
+              <span style="font-size:12px; font-weight:600;">Edit Captions</span>
               <div class="row-flex">
-                <button type="button" class="glass-pill" style="padding:4px 10px; font-size:11px;" onclick="loadCaptionsEditor()">↻ Load</button>
-                <button type="button" class="glass-pill active" style="padding:4px 10px; font-size:11px;" onclick="saveCaptionsEditor()">💾 Save</button>
+                <button type="button" class="glass-pill" style="padding:4px 10px; font-size:11px;" onclick="loadCaptionsEditor()">Load</button>
+                <button type="button" class="glass-pill active" style="padding:4px 10px; font-size:11px;" onclick="saveCaptionsEditor()">Save</button>
               </div>
             </div>
             <div id="captionsEditorList" style="max-height:150px; overflow-y:auto; display:flex; flex-direction:column; gap:6px;">
-              <div class="empty-hint">Voice add karne ke baad yahan captions edit kar sakte hain.</div>
+              <div class="empty-hint">Add voiceover to edit synced captions here.</div>
             </div>
           </div>
         </div>
 
         <!-- 5. EXPORT & SHARE DRAWER -->
         <div class="tab-content-area" id="tabContentCreate">
-          <button type="button" class="btn-gradient-export" id="btnSheetCreateActive" style="width:100%; justify-content:center; padding:13px 18px; font-size:14.5px;" onclick="closeEditsDrawer(); startVideoAutomation();">
-            ⚡ Create &amp; Export Final Video
+          <button type="button" class="btn-gradient-export" id="btnSheetCreateActive" style="width:100%; justify-content:center; padding:13px 18px; font-size:14px;" onclick="closeEditsDrawer(); startVideoAutomation();">
+            Export Video
           </button>
 
           <div class="row-flex" style="justify-content:space-between;">
             <a class="glass-pill btn-success disabled" id="btnDownloadMain" href="#" download onclick="return handleDownloadClick(event)" style="flex:1;">
-              ⬇️ Download MP4
+              Download MP4
             </a>
-            <button type="button" class="glass-pill" onclick="grabCoverThumbnail()">🖼️ Cover Photo</button>
-            <a class="glass-pill btn-success" id="btnDownloadThumb" href="#" download="cover_thumbnail.png" style="display:none;">⬇️ Save Cover</a>
-            <button type="button" class="glass-pill only-yt" style="border-color:rgba(255,48,64,0.45); color:#FF6B78;" onclick="openYouTubeModal()">🚀 Post to YouTube</button>
+            <button type="button" class="glass-pill" onclick="grabCoverThumbnail()">Cover Image</button>
+            <a class="glass-pill btn-success" id="btnDownloadThumb" href="#" download="cover_thumbnail.png" style="display:none;">Save Cover</a>
+            <button type="button" class="glass-pill only-yt" style="border-color:rgba(255,48,64,0.45); color:#FF6B78;" onclick="openYouTubeModal()">YouTube</button>
           </div>
 
           <div id="thumbPreviewBox" style="display:none; text-align:center;">
             <img id="imgThumbPreview" alt="Cover Thumbnail" style="max-height:120px; border-radius:12px; border:1px solid var(--border-strong);" />
           </div>
 
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; background:rgba(0,149,246,0.09); border:1px solid rgba(0,149,246,0.28); border-radius:14px; padding:10px 12px;">
-            <div style="flex:1; min-width:190px;">
-              <div style="font-size:12px; font-weight:700;">🧠 AI Video-Type Auto Director</div>
-              <div id="txtAutoDirectorResult" style="font-size:11px; color:var(--text-muted); margin-top:2px;">Video ko dekh kar khud best cuts, color look &amp; music set karein.</div>
-            </div>
-            <button type="button" class="glass-pill active" id="btnAutoDirectorPlan" onclick="runAutoDirectorPlan()">✨ Auto-Plan Edit</button>
-          </div>
-
           <div class="file-list-wrap">
-            <div style="padding:8px 12px; font-size:11px; font-weight:700; color:var(--text-muted); border-bottom:1px solid var(--border-hairline); display:flex; justify-content:space-between;">
-              <span>📁 READY VIDEOS</span>
+            <div style="padding:8px 12px; font-size:11px; font-weight:600; color:var(--text-muted); border-bottom:1px solid var(--border-hairline); display:flex; justify-content:space-between;">
+              <span>Exports</span>
               <button type="button" class="glass-pill" style="padding:2px 8px; font-size:10.5px;" onclick="loadExportHistory()">↻</button>
             </div>
-            <div id="exportHistoryList"><div class="empty-hint">Abhi koi video export nahi hui hai — Export dabayein!</div></div>
+            <div id="exportHistoryList"><div class="empty-hint">No exports yet — tap Export when ready.</div></div>
           </div>
         </div>
       </div>
@@ -1708,11 +1705,11 @@
     <div class="edits-bottom-dock-wrap">
       <!-- Live Upload Progress HUD -->
       <div class="upload-progress-banner" id="uploadProgressBanner">
-        <div style="display:flex; justify-content:space-between; align-items:center; font-size:12px; font-weight:700;">
-          <span id="uploadProgFilename">⏳ Uploading...</span>
+        <div style="display:flex; justify-content:space-between; align-items:center; font-size:12px; font-weight:600;">
+          <span id="uploadProgFilename">Uploading...</span>
           <div class="row-flex">
             <span id="uploadProgPercent" style="font-family:var(--font-mono); color:#7DD3FC;">0%</span>
-            <button type="button" class="glass-pill btn-danger" style="padding:2px 9px; font-size:10.5px;" onclick="cancelActiveUpload()">✕ Cancel</button>
+            <button type="button" class="glass-pill btn-danger" style="padding:2px 9px; font-size:10.5px;" onclick="cancelActiveUpload()">Cancel</button>
           </div>
         </div>
         <div class="upload-prog-bar-bg"><div class="upload-prog-bar-fill" id="uploadProgressFill"></div></div>
@@ -1724,23 +1721,23 @@
 
       <nav class="edits-dock-bar" id="editsBottomDock">
         <button type="button" class="dock-tab-btn" id="subTabBtnClips" onclick="toggleEditsDrawer('clips')">
-          <span class="dock-ico">📹</span>
-          <span class="dock-lbl">Clips <span id="badgeClipCount">(0)</span></span>
+          <span class="dock-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><line x1="8" y1="4" x2="8" y2="20"/><line x1="16" y1="4" x2="16" y2="20"/></svg></span>
+          <span class="dock-lbl">Media <span id="badgeClipCount">(0)</span></span>
         </button>
         <button type="button" class="dock-tab-btn" id="subTabBtnInspire" onclick="toggleEditsDrawer('inspire')">
-          <span class="dock-ico">✨</span>
-          <span class="dock-lbl">Copy Style</span>
+          <span class="dock-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><polygon points="10 8 16 12 10 16 10 8"/></svg></span>
+          <span class="dock-lbl">Inspire</span>
         </button>
         <button type="button" class="dock-tab-btn" id="subTabBtnVoice" onclick="toggleEditsDrawer('voice')">
-          <span class="dock-ico">🎙️</span>
-          <span class="dock-lbl">Voice &amp; Music</span>
+          <span class="dock-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg></span>
+          <span class="dock-lbl">Audio</span>
         </button>
         <button type="button" class="dock-tab-btn" id="subTabBtnFx" onclick="toggleEditsDrawer('fx')">
-          <span class="dock-ico">🎨</span>
-          <span class="dock-lbl">Effects</span>
+          <span class="dock-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span>
+          <span class="dock-lbl">Style</span>
         </button>
         <button type="button" class="dock-tab-btn" id="subTabBtnCreate" onclick="toggleEditsDrawer('create')">
-          <span class="dock-ico">🚀</span>
+          <span class="dock-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></span>
           <span class="dock-lbl">Export</span>
         </button>
       </nav>
@@ -1749,16 +1746,16 @@
     <!-- COLLAPSIBLE PROGRESS LOGS DRAWER -->
     <aside class="side-glass-drawer" id="liveLogsDrawer">
       <div class="drawer-sheet-head">
-        <span style="font-size:12.5px; font-weight:700;">⏳ Live Video Progress</span>
+        <span style="font-size:12.5px; font-weight:600;">Export Status</span>
         <button type="button" class="glass-pill" style="padding:2px 9px; font-size:11px;" onclick="toggleLiveLogsDrawer()">✕</button>
       </div>
-      <div id="liveLogsContainer" style="padding:12px; overflow-y:auto; flex:1; font-family:var(--font-mono); font-size:11px; color:#A7F3D0; white-space:pre-wrap; min-height:200px;">[Edits Studio] Export dabane ke baad progress yahan dikhega...</div>
+      <div id="liveLogsContainer" style="padding:12px; overflow-y:auto; flex:1; font-family:var(--font-mono); font-size:11px; color:#A7F3D0; white-space:pre-wrap; min-height:200px;">Export details will appear here once started.</div>
     </aside>
 
-    <!-- AI EDIT CHAT DRAWER -->
+    <!-- EDIT ASSISTANT DRAWER -->
     <aside class="side-glass-drawer" id="chatDrawer" style="max-height:460px;">
       <div class="drawer-sheet-head">
-        <span style="font-size:12.5px; font-weight:700;">🤖 AI Video Director</span>
+        <span style="font-size:12.5px; font-weight:600;">Edit Assistant</span>
         <div class="row-flex">
           <button type="button" class="glass-pill" style="padding:2px 8px; font-size:10.5px;" onclick="quickSendChat('Reset settings')">Reset</button>
           <button type="button" class="glass-pill" style="padding:2px 8px; font-size:11px;" onclick="toggleChatDrawer()">✕</button>
@@ -1766,16 +1763,16 @@
       </div>
       <div class="chat-messages-scroll" id="chatMessagesScroll">
         <div class="chat-msg bot">
-          Namaste! Commands bhejein: "Caption white aur bada karo", "No banner", "Music low", ya "Re-edit"!
+          Tell me what to tweak — e.g. "make captions white and larger", "turn music down", or "re-export".
         </div>
       </div>
       <div class="row-flex" style="padding:8px 12px; border-top:1px solid var(--border-hairline);">
-        <button type="button" class="glass-pill" style="padding:3px 9px; font-size:11px;" onclick="quickSendChat('Caption white and large')">White Caption</button>
-        <button type="button" class="glass-pill" style="padding:3px 9px; font-size:11px;" onclick="quickSendChat('Music low karo')">Music Low</button>
-        <button type="button" class="glass-pill active" style="padding:3px 9px; font-size:11px;" onclick="quickSendChat('Re-edit')">⚡ Re-Edit</button>
+        <button type="button" class="glass-pill" style="padding:3px 9px; font-size:11px;" onclick="quickSendChat('Caption white and large')">White Captions</button>
+        <button type="button" class="glass-pill" style="padding:3px 9px; font-size:11px;" onclick="quickSendChat('Music low karo')">Softer Music</button>
+        <button type="button" class="glass-pill active" style="padding:3px 9px; font-size:11px;" onclick="quickSendChat('Re-edit')">Re-Export</button>
       </div>
       <div class="row-flex" style="padding:10px 12px; border-top:1px solid var(--border-hairline);">
-        <input type="text" class="edits-input" style="flex:1;" id="chatInputText" placeholder="Command..." onkeydown="if(event.key==='Enter') sendChatMessage()">
+        <input type="text" class="edits-input" style="flex:1;" id="chatInputText" placeholder="Type an adjustment..." onkeydown="if(event.key==='Enter') sendChatMessage()">
         <button type="button" class="glass-pill active" onclick="sendChatMessage()">Apply</button>
       </div>
     </aside>
@@ -1785,21 +1782,21 @@
   <div class="modal-backdrop" id="modalYouTubeBackdrop">
     <div class="modal-card">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
-        <span style="font-size:15px; font-weight:800;">🚀 Publish Directly to YouTube</span>
+        <span style="font-size:15px; font-weight:700;">Publish to YouTube</span>
         <button type="button" class="glass-pill" style="padding:3px 9px;" onclick="closeYouTubeModal()">✕</button>
       </div>
       <div style="display:flex; flex-direction:column; gap:10px;">
-        <input type="text" class="edits-input" id="modalYtTitle" placeholder="Video Title (#shorts)">
-        <textarea class="edits-input" id="modalYtDesc" placeholder="Description & hashtags..."></textarea>
+        <input type="text" class="edits-input" id="modalYtTitle" placeholder="Title (#shorts)">
+        <textarea class="edits-input" id="modalYtDesc" placeholder="Description &amp; tags..."></textarea>
         <input type="text" class="edits-input" id="modalYtTags" placeholder="Tags (comma-separated)">
         <select class="edits-input" id="modalYtPrivacy">
-          <option value="public" selected>Public (Instant)</option>
+          <option value="public" selected>Public</option>
           <option value="unlisted">Unlisted</option>
           <option value="private">Private</option>
         </select>
         <div class="row-flex" style="justify-content:flex-end; margin-top:6px;">
           <button type="button" class="glass-pill" onclick="closeYouTubeModal()">Cancel</button>
-          <button type="button" class="btn-gradient-export" onclick="confirmPublishYouTube()">🚀 Start Upload</button>
+          <button type="button" class="btn-gradient-export" onclick="confirmPublishYouTube()">Upload</button>
         </div>
       </div>
     </div>
@@ -1909,33 +1906,33 @@
 
       const sheetCreateBtn = document.getElementById("btnSheetCreateActive");
       if (mode === "auto_pilot") {
-        if (pill) pill.innerText = "YT Shorts";
+        if (pill) pill.innerText = "Short";
         if (expBtn) expBtn.innerText = "Export";
-        if (ctxEl) ctxEl.innerText = "▶️ YT Shorts";
-        if (sheetCreateBtn) sheetCreateBtn.innerText = "⚡ Create & Export YouTube Short";
+        if (ctxEl) ctxEl.innerText = "YouTube Short";
+        if (sheetCreateBtn) sheetCreateBtn.innerText = "Export YouTube Short";
       } else if (mode === "vlog_pro") {
-        if (pill) pill.innerText = "Self-Vlog";
+        if (pill) pill.innerText = "Vlog";
         if (expBtn) expBtn.innerText = "Export";
-        if (ctxEl) ctxEl.innerText = "✂️ Self-Vlog";
-        if (sheetCreateBtn) sheetCreateBtn.innerText = "✂️ Edit & Export Self-Vlog";
+        if (ctxEl) ctxEl.innerText = "Talking Vlog";
+        if (sheetCreateBtn) sheetCreateBtn.innerText = "Export Talking Vlog";
       } else {
-        if (pill) pill.innerText = "Insta Reel";
+        if (pill) pill.innerText = "Reel";
         if (expBtn) expBtn.innerText = "Export";
-        if (ctxEl) ctxEl.innerText = "📸 Insta Reel";
-        if (sheetCreateBtn) sheetCreateBtn.innerText = "📸 Create & Export Instagram Reel";
+        if (ctxEl) ctxEl.innerText = "Instagram Reel";
+        if (sheetCreateBtn) sheetCreateBtn.innerText = "Export Instagram Reel";
         if (enterWorkspace) switchMediaTab("inspire");
       }
-      if (enterWorkspace) showToast(`Opened ${pill ? pill.innerText : mode}`);
+      if (enterWorkspace) showToast(`Switched to ${pill ? pill.innerText : mode}`);
     }
 
     // --- 5-Tab Bottom Dock & Slide-Up Glass Drawers ---
     const TAB_META = {
-      clips: { btn: "subTabBtnClips", pane: "tabContentClips", title: "📹 Your Video Clips" },
-      inspire: { btn: "subTabBtnInspire", pane: "tabContentInspire", title: "✨ Copy Style from a Reel" },
-      voice: { btn: "subTabBtnVoice", pane: "tabContentVoice", title: "🎙️ Voice & Background Music" },
-      music: { btn: "subTabBtnVoice", pane: "tabContentVoice", title: "🎵 Background Music & Songs", scrollBgm: true },
-      fx: { btn: "subTabBtnFx", pane: "tabContentFx", title: "🎨 Colors, Text & Effects" },
-      create: { btn: "subTabBtnCreate", pane: "tabContentCreate", title: "🚀 Export & Save Video" }
+      clips: { btn: "subTabBtnClips", pane: "tabContentClips", title: "Media" },
+      inspire: { btn: "subTabBtnInspire", pane: "tabContentInspire", title: "Inspire" },
+      voice: { btn: "subTabBtnVoice", pane: "tabContentVoice", title: "Audio" },
+      music: { btn: "subTabBtnVoice", pane: "tabContentVoice", title: "Music", scrollBgm: true },
+      fx: { btn: "subTabBtnFx", pane: "tabContentFx", title: "Style" },
+      create: { btn: "subTabBtnCreate", pane: "tabContentCreate", title: "Export" }
     };
 
     function switchMediaTab(tab) {
@@ -2507,8 +2504,8 @@
             <div class="file-name-col" style="cursor:pointer;" onclick="loadVideoPlayer('${exp.name}', true)"><span class="file-badge">MP4</span><strong>${exp.name}</strong></div>
             <div class="row-flex">
               <span style="font-size:11px; color:var(--text-muted);">${exp.size_mb}MB</span>
-              <button type="button" class="glass-pill active" style="padding:3px 9px; font-size:11px;" onclick="loadVideoPlayer('${exp.name}', true); closeEditsDrawer();">▶ Play</button>
-              <a class="glass-pill btn-success" style="padding:3px 9px; font-size:11px;" href="/api/download/${encodeURIComponent(exp.name)}?session_id=${encodeURIComponent(CURRENT_SESSION)}" download="${exp.name}" onclick="return handleDownloadClick(event, '${exp.name}')">⬇️</a>
+              <button type="button" class="glass-pill active" style="padding:3px 9px; font-size:11px;" onclick="loadVideoPlayer('${exp.name}', true); closeEditsDrawer();">Play</button>
+              <a class="glass-pill btn-success" style="padding:3px 9px; font-size:11px;" href="/api/download/${encodeURIComponent(exp.name)}?session_id=${encodeURIComponent(CURRENT_SESSION)}" download="${exp.name}" onclick="return handleDownloadClick(event, '${exp.name}')">Save</a>
             </div>`;
           container.appendChild(row);
         });
@@ -2552,9 +2549,9 @@
       document.getElementById("boxStateError").style.display = "none";
       const pFill = document.getElementById("progressBarFill");
       if (pFill) { pFill.classList.add("indeterminate"); pFill.style.width = ""; }
-      document.getElementById("txtCurrentActionText").innerText = "✨ Starting Edits Studio engine...";
+      document.getElementById("txtCurrentActionText").innerText = "Preparing export...";
       const logs = document.getElementById("liveLogsContainer");
-      if (logs) logs.innerText = `[Edits Studio] Executing ${ACTIVE_ENGINE}...\n`;
+      if (logs) logs.innerText = `[Edits] Starting ${ACTIVE_ENGINE}...\n`;
 
       const res = await apiFetch(`/api/execute/${ACTIVE_ENGINE}`, {
         method: "POST",
@@ -2931,34 +2928,34 @@
       const btn = document.getElementById("btnAutoDirectorPlan");
       const out = document.getElementById("txtAutoDirectorResult");
       if (btn) { btn.disabled = true; btn.innerText = "Scanning..."; }
-      if (out) out.innerText = "⏳ Video ka type, motion, face & lighting analyze ho raha hai...";
+      if (out) out.innerText = "Checking motion, lighting, and framing...";
       try {
         const res = await apiFetch("/api/ai/auto-analyze", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ apply: true }) });
         const d = await res.json();
         if (res.ok && d.status === "success") {
           if (d.edit_config) _syncRatioAndPresetUI(d.edit_config);
           const p = d.plan || {};
-          if (out) out.innerText = `✅ ${p.label || "Ready"} — ${p.why || ""}${d.auto_bgm_applied ? ` (Music: ${d.auto_bgm_applied})` : ""}`;
-          showToast(`🧠 ${p.label || "Pro Plan Ready"}`);
+          if (out) out.innerText = `${p.label || "Matched"} — ${p.why || ""}${d.auto_bgm_applied ? ` (${d.auto_bgm_applied})` : ""}`;
+          showToast(p.label || "Style matched");
           syncAllWorkspaceData();
         } else {
-          if (out) out.innerText = `⚠️ ${d.error || "Pehle video clip upload karein."}`;
+          if (out) out.innerText = d.error || "Upload at least one clip first.";
           showToast(d.error || "Upload clips first.");
         }
       } catch (e) {
         if (out) out.innerText = `Error: ${e.message}`;
       } finally {
-        if (btn) { btn.disabled = false; btn.innerText = "✨ Auto-Plan Edit"; }
+        if (btn) { btn.disabled = false; btn.innerText = "Auto-Pick Style"; }
       }
     }
 
     async function applyBuiltinBgmTrack(trackId) {
-      showToast(`Synthesizing ${trackId}...`);
+      showToast(`Loading ${trackId}...`);
       const res = await apiFetch("/api/bgm-library/apply", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ track_id: trackId }) });
       if (res.ok) {
         const st = document.getElementById("txtInstaFetchStatus");
-        if (st) st.innerText = `✅ Built-in Music active: ${trackId} (Export par video me lag jayega)`;
-        showToast(`🎵 ${trackId} active!`);
+        if (st) st.innerText = `Selected track: ${trackId}`;
+        showToast(`${trackId} selected`);
         syncAllWorkspaceData();
       }
     }
@@ -2971,8 +2968,8 @@
         document.getElementById("thumbPreviewBox").style.display = "block";
         const dl = document.getElementById("btnDownloadThumb");
         if (dl) { dl.href = `${d.url}&download=1`; dl.style.display = "inline-flex"; }
-        showToast(`🖼️ Cover ready (${d.timestamp}s)!`);
-      } else showToast(d.error || "Render a video first.");
+        showToast(`Cover frame ready (${d.timestamp}s)`);
+      } else showToast(d.error || "Export a video first.");
     }
 
     // --- Magnetic Timeline Sync ---
@@ -2992,11 +2989,11 @@
         };
         paint("tlTrackV1", tr.v1_video && tr.v1_video.items, "blk-video", "Tap Media to add clips");
         const v2 = [];
-        if (tr.v2_captions?.hook?.text) v2.push({ name: `🏷️ ${tr.v2_captions.hook.text}` });
-        if (tr.v2_captions?.items?.length) v2.push({ name: `💬 ${tr.v2_captions.items.length} Captions` });
-        paint("tlTrackV2", v2, "blk-caption", "Hook & synced captions");
-        paint("tlTrackA1", tr.a1_voice && tr.a1_voice.items, "blk-voice", "Voiceover waveform track");
-        paint("tlTrackA2", tr.a2_bgm && tr.a2_bgm.items, "blk-audio", "Music & SFX track");
+        if (tr.v2_captions?.hook?.text) v2.push({ name: tr.v2_captions.hook.text });
+        if (tr.v2_captions?.items?.length) v2.push({ name: `${tr.v2_captions.items.length} Captions` });
+        paint("tlTrackV2", v2, "blk-caption", "Headline & synced captions");
+        paint("tlTrackA1", tr.a1_voice && tr.a1_voice.items, "blk-voice", "Voiceover track");
+        paint("tlTrackA2", tr.a2_bgm && tr.a2_bgm.items, "blk-audio", "Music & SFX");
       } catch (e) {}
     }
 
