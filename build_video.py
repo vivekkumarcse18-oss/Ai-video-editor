@@ -502,9 +502,30 @@ def _unescape_ig_payload(raw_txt):
 
 
 def _extract_ig_song_hint(body, oembed_json=None):
-    """Extracts probable song/track title & artist from Instagram embed/oEmbed HTML."""
+    """Extracts probable song/track title & artist from Instagram embed, JSON/GraphQL, or oEmbed HTML."""
     import re
     candidates = []
+
+    # Modern IG JSON: music_asset_info { title, display_artist }
+    mai_m = re.search(r'"music_asset_info"\s*:\s*\{([^}]{1,500})\}', body)
+    if mai_m:
+        blk = mai_m.group(1)
+        t_m = re.search(r'"title"\s*:\s*"([^"]{2,90})"', blk)
+        a_m = re.search(r'"display_artist"\s*:\s*"([^"]{2,60})"', blk)
+        if t_m:
+            sn = t_m.group(1).strip()
+            an = a_m.group(1).strip() if a_m else ""
+            if "original audio" not in sn.lower():
+                candidates.append(f"{sn} {an}".strip())
+
+    # Modern IG JSON: original_sound_info { original_audio_title, ig_artist { username } }
+    osi_m = re.search(r'"original_sound_info"\s*:\s*\{([^}]{1,500})"', body) or re.search(r'"original_sound_info"\s*:\s*\{([^}]{1,500})\}', body)
+    if osi_m:
+        blk = osi_m.group(1)
+        ot_m = re.search(r'"original_audio_title"\s*:\s*"([^"]{2,90})"', blk)
+        if ot_m and "original audio" not in ot_m.group(1).lower():
+            candidates.append(ot_m.group(1).strip())
+
     song_m = re.search(r'"song_name"\s*:\s*"([^"]{2,90})"', body)
     art_m = re.search(r'"display_artist"\s*:\s*"([^"]{2,60})"|"artist_name"\s*:\s*"([^"]{2,60})"', body)
     if song_m:
@@ -521,6 +542,13 @@ def _extract_ig_song_hint(body, oembed_json=None):
     if aud_lbl and "original audio" not in aud_lbl.group(1).lower():
         candidates.append(aud_lbl.group(1).strip())
 
+    # Audio tag in og:title / meta description (e.g. "Song · Artist")
+    og_t = re.search(r'<meta[^>]+property=["\']og:title["\'][^>]+content=["\']([^"\']+)["\']', body)
+    if og_t:
+        ot = og_t.group(1).strip()
+        if "·" in ot and "instagram" not in ot.lower():
+            candidates.append(ot.replace("·", " "))
+
     if isinstance(oembed_json, dict):
         t = (oembed_json.get("title") or "").strip()
         a = (oembed_json.get("author_name") or "").strip()
@@ -534,6 +562,56 @@ def _extract_ig_song_hint(body, oembed_json=None):
         if len(cleaned) >= 4:
             return cleaned[:80]
     return ""
+
+
+def _fetch_itunes_preview_audio(query_str, out_audio_path):
+    """
+    Fast, zero-bot-wall official iTunes Search API fallback (30s studio-quality AAC -> MP3).
+    Ideal for cloud servers where YouTube/Instagram block datacenter IPs.
+    """
+    import requests
+    q = re.sub(r"\s+", " ", re.sub(r"#\S+", "", str(query_str or ""))).strip()
+    if not q or not out_audio_path:
+        return False
+    try:
+        r = requests.get(
+            "https://itunes.apple.com/search",
+            params={"term": q, "media": "music", "entity": "song", "limit": 5},
+            timeout=10
+        )
+        if r.status_code != 200:
+            return False
+        results = (r.json() or {}).get("results") or []
+        for item in results:
+            prev_u = (item.get("previewUrl") or "").strip()
+            if not prev_u.startswith("http"):
+                continue
+            tmp_m4a = out_audio_path + ".itunes.m4a"
+            try:
+                ar = requests.get(prev_u, stream=True, timeout=15)
+                if ar.status_code == 200:
+                    with open(tmp_m4a, "wb") as f:
+                        for ch in ar.iter_content(chunk_size=65536):
+                            if ch:
+                                f.write(ch)
+                    if os.path.exists(tmp_m4a) and os.path.getsize(tmp_m4a) > 2000:
+                        conv = subprocess.run([
+                            "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                            "-i", tmp_m4a, "-vn", "-ac", "2", "-ar", "44100",
+                            "-c:a", "libmp3lame", "-b:a", "192k", out_audio_path
+                        ], capture_output=True, timeout=20)
+                        if conv.returncode == 0 and os.path.exists(out_audio_path) and os.path.getsize(out_audio_path) > 1000:
+                            track_name = item.get("trackName") or q
+                            artist_name = item.get("artistName") or ""
+                            print(f"🎵 Matched studio audio via Music Catalog: '{track_name}' ({artist_name})")
+                            return True
+            finally:
+                if os.path.exists(tmp_m4a):
+                    try: os.remove(tmp_m4a)
+                    except Exception: pass
+    except Exception:
+        pass
+    return False
 
 
 def _fetch_instagram_public_media(url, out_video_path, ua, out_audio_path=None):
@@ -592,6 +670,9 @@ def _fetch_instagram_public_media(url, out_video_path, ua, out_audio_path=None):
                 v_matches.extend(re.findall(r'"video_versions"\s*:\s*\[\s*\{[^}]*"url"\s*:\s*"([^"]+)"', body))
                 v_matches.extend(re.findall(r'<video[^>]+src=["\']([^"\']+)["\']', body))
                 v_matches.extend(re.findall(r'"url"\s*:\s*"(https://[^"]*(?:scontent|cdninstagram|fbcdn)[^"]*\.mp4[^"]*)"', body))
+                # DASH manifest BaseURLs (video AdaptationSet)
+                for dash_v in re.findall(r'contentType="video".*?<BaseURL>(https://[^<]+)</BaseURL>', body, flags=re.S):
+                    v_matches.append(dash_v)
                 for raw_v in v_matches:
                     vid_url = html_lib.unescape(raw_v).strip()
                     if not vid_url.startswith("http"):
@@ -616,6 +697,8 @@ def _fetch_instagram_public_media(url, out_video_path, ua, out_audio_path=None):
                 a_matches.extend(re.findall(r'"fast_start_progressive_download_url"\s*:\s*"([^"]+)"', body))
                 a_matches.extend(re.findall(r'"audio_src"\s*:\s*"([^"]+)"', body))
                 a_matches.extend(re.findall(r'"audio_url"\s*:\s*"([^"]+)"', body))
+                for dash_a in re.findall(r'contentType="audio".*?<BaseURL>(https://[^<]+)</BaseURL>', body, flags=re.S):
+                    a_matches.append(dash_a)
                 for raw_a in a_matches:
                     aud_url = html_lib.unescape(raw_a).strip()
                     if not aud_url.startswith("http"):
@@ -789,15 +872,18 @@ def download_instagram_reel(url, out_video_path, out_audio_path=None, base_dir=N
         except Exception as e:
             last_err = last_err or str(e)
 
-    # Audio-only / YouTube audio / SoundCloud / ytsearch fallback
+    # Audio-only / YouTube audio / SoundCloud / ytsearch + iTunes fallback
     if not aud_ok and out_audio_path:
         audio_candidates = []
+        itunes_q = ""
         if is_search:
             q_clean = raw_in.replace("ytsearch1:", "").replace("ytsearch:", "").strip()
+            itunes_q = q_clean
             audio_candidates.append((url, ["--extractor-args", "youtube:player_client=tv_embedded,android,ios"]))
             if q_clean:
                 audio_candidates.append((f"scsearch1:{q_clean}", []))
         elif is_ig and song_hint:
+            itunes_q = song_hint
             print(f"🎵 Extracted Reel track hint '{song_hint}' -> fetching audio match...")
             audio_candidates.append((f"ytsearch1:{song_hint} audio", ["--extractor-args", "youtube:player_client=tv_embedded,android,ios"]))
             audio_candidates.append((f"scsearch1:{song_hint}", []))
@@ -841,6 +927,12 @@ def download_instagram_reel(url, out_video_path, out_audio_path=None, base_dir=N
                         last_err = err_lines[-1]
             except Exception as e:
                 last_err = last_err or str(e)
+
+        # Zero-bot-wall studio preview fallback for song searches or IG reels with extracted song hint
+        if not aud_ok and itunes_q:
+            if _fetch_itunes_preview_audio(itunes_q, out_audio_path):
+                aud_ok = True
+                last_err = ""
 
     # Human-friendly error cleanup (never show raw CLI flags or github wiki links to creators)
     if not (vid_ok or aud_ok) and last_err:
@@ -2251,6 +2343,157 @@ def render_cuts_with_ffmpeg(cut_specs, audio_path, out_path, total_dur, target_w
     finally:
         shutil.rmtree(temp_dir, ignore_errors=True)
 
+def analyze_video_type_and_plan(vids, has_voice=False, meta=None, has_speech=False):
+    """
+    Pro Human Video Editor AI Director:
+    Inspects raw clips' visual motion, faces, lighting, aspect orientation & metadata topic
+    to classify the video type and decide the best editing style, pacing, grade, fit mode & music mood.
+    """
+    vids = [v for v in (vids or []) if v and os.path.exists(v)]
+    meta = meta if isinstance(meta, dict) else {}
+    context_txt = " ".join([
+        str(meta.get("title") or ""),
+        str(meta.get("script") or ""),
+        " ".join(os.path.basename(v) for v in vids),
+    ]).lower()
+
+    lumas, sats, motions, face_hits, total_sampled, wide_cnt = [], [], [], 0, 0, 0
+    cascade = _load_face_cascade()
+
+    for vp in vids[:2]:
+        cap = cv2.VideoCapture(vp)
+        if not cap.isOpened():
+            continue
+        try:
+            vw = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH) or 0)
+            vh = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT) or 0)
+            if vw > vh * 1.15:
+                wide_cnt += 1
+            dur = probe_video_duration(vp)
+            prev_gray = None
+            for t in np.linspace(min(0.2, dur * 0.1), max(0.3, dur * 0.85), 5):
+                cap.set(cv2.CAP_PROP_POS_MSEC, float(t) * 1000.0)
+                ok, frm = cap.read()
+                if not ok or frm is None:
+                    continue
+                sm = cv2.resize(frm, (180, 320), interpolation=cv2.INTER_AREA)
+                hsv = cv2.cvtColor(sm, cv2.COLOR_BGR2HSV)
+                gray = cv2.cvtColor(sm, cv2.COLOR_BGR2GRAY)
+                lumas.append(float(np.mean(hsv[:, :, 2])))
+                sats.append(float(np.mean(hsv[:, :, 1])))
+                if prev_gray is not None:
+                    motions.append(float(np.mean(cv2.absdiff(gray, prev_gray))))
+                prev_gray = gray
+                if cascade is not None:
+                    faces = cascade.detectMultiScale(gray, 1.15, 3, minSize=(22, 22))
+                    if len(faces) > 0:
+                        face_hits += 1
+                total_sampled += 1
+        finally:
+            cap.release()
+
+    mean_luma = float(np.mean(lumas)) if lumas else 120.0
+    mean_sat = float(np.mean(sats)) if sats else 60.0
+    motion_score = float(np.mean(motions)) if motions else 8.0
+    face_ratio = (face_hits / float(total_sampled)) if total_sampled > 0 else 0.0
+    is_wide = wide_cnt > 0 and wide_cnt >= max(1, len(vids[:2]) // 2)
+
+    is_gym_action = any(k in context_txt for k in ["gym", "workout", "fit", "car", "bike", "drift", "action", "sport", "run", "box"])
+    is_travel = any(k in context_txt for k in ["travel", "trip", "vlog", "mountain", "beach", "sunset", "city", "nature", "tour"])
+    is_tech = any(k in context_txt for k in ["ai", "tech", "code", "coding", "phone", "laptop", "review", "unbox", "app", "hack"])
+
+    if has_voice or meta.get("script"):
+        vtype = "story_voiceover"
+        label = "🎙️ Voiceover Story / Explainer"
+        rec = {
+            "cut_pace": "fast",
+            "karaoke_highlight": True,
+            "captions_enabled": True,
+            "hook_enabled": True,
+            "progress_bar_enabled": True,
+            "sfx_enabled": True,
+            "color_grade": "vivid" if mean_luma >= 95 else "cinematic",
+            "zoom_punch": True,
+            "transitions_enabled": True,
+            "fit_mode": "blur_fit" if (is_wide and face_ratio < 0.25) else "crop",
+            "bgm_preset": "upbeat_tech" if is_tech else "cinematic_tension",
+        }
+        why = "Voiceover/Script mila -> Pop Karaoke Captions, Hook Banner, Whoosh SFX aur Ducked Background Music auto-set kiya."
+    elif (face_ratio >= 0.30 or has_speech) and not is_gym_action:
+        vtype = "talking_head_vlog"
+        label = "🗣️ Talking-Head / Creator Vlog"
+        rec = {
+            "cut_pace": "normal",
+            "face_track_crop": True,
+            "zoom_punch": True,
+            "karaoke_highlight": True,
+            "captions_enabled": True,
+            "sfx_enabled": True,
+            "color_grade": "cinematic",
+            "fit_mode": "crop",
+            "bgm_preset": "lofi_chill",
+        }
+        why = "Camera par Face/Speech detect hua -> Face Auto-Center, Smooth Zoom Cuts, Hinglish Captions aur Soft Lo-Fi Music chuna."
+    elif is_gym_action or motion_score >= 16.0:
+        vtype = "fitness_action_hype"
+        label = "🏋️ High-Energy Action / Gym / Auto"
+        rec = {
+            "cut_pace": "fast",
+            "speed_ramp": True,
+            "zoom_punch": True,
+            "transitions_enabled": True,
+            "sfx_enabled": True,
+            "viral_drop_sync": True,
+            "color_grade": "dark" if mean_luma < 105 else "vivid",
+            "fit_mode": "blur_fit" if is_wide else "crop",
+            "bgm_preset": "phonk_drift",
+        }
+        why = "Fast motion / high-energy shots mile -> Beat-Drop Fast Cuts, Speed Ramp, Dark/Vivid Grade aur Phonk Energy Track chuna."
+    elif is_travel or is_wide or mean_sat >= 65.0:
+        vtype = "cinematic_travel_broll"
+        label = "🌄 Scenic / Travel / Cinematic B-Roll"
+        rec = {
+            "cut_pace": "normal",
+            "speed_ramp": True,
+            "transitions_enabled": True,
+            "zoom_punch": True,
+            "viral_drop_sync": True,
+            "color_grade": "cinematic",
+            "fit_mode": "blur_fit" if is_wide else "crop",
+            "original_audio_mix": 0.25,
+            "bgm_preset": "cinematic_tension",
+        }
+        why = "Wide / scenic B-roll mila -> Warm Cinema Film Grade, Blur-Fit Wide Frame, Ambient Mix aur Cinematic Music chuna."
+    else:
+        vtype = "lifestyle_general_reel"
+        label = "✨ Dynamic Highlight Reel"
+        rec = {
+            "cut_pace": "normal",
+            "zoom_punch": True,
+            "transitions_enabled": True,
+            "sfx_enabled": True,
+            "viral_drop_sync": True,
+            "color_grade": "vivid",
+            "fit_mode": "crop",
+            "bgm_preset": "upbeat_tech" if is_tech else "lofi_chill",
+        }
+        why = "Highlight montage clips mile -> Beat-Synced Cuts, Smooth Zoom, Vivid Pop Look aur Rhythmic Music chuna."
+
+    return {
+        "video_type": vtype,
+        "label": label,
+        "why": why,
+        "metrics": {
+            "brightness": round(mean_luma, 1),
+            "saturation": round(mean_sat, 1),
+            "motion": round(motion_score, 1),
+            "face_ratio": round(face_ratio, 2),
+            "wide_footage": bool(is_wide),
+        },
+        "recommended": rec,
+    }
+
+
 def build_video(music_only=False):
     base_dir = os.environ.get("WORKSPACE_DIR", BASE_DIR)
     cfg = load_edit_config(base_dir)
@@ -2264,8 +2507,6 @@ def build_video(music_only=False):
         if not os.path.exists(os.path.join(base_dir, "edit_config.json")):
             cfg["color_grade"] = ref_style.get("grade_hint", cfg.get("color_grade", "cinematic"))
     target_w, target_h, bitrate, quality_label = get_export_resolution_and_bitrate()
-    print(f"🎬 Studio Master Export Mode: {quality_label} -> Canvas: {target_w}x{target_h} @ {bitrate}")
-    print(f"🎛️ Edit Config: Grade={cfg['color_grade']}, Captions={cfg['captions_enabled']}({cfg['caption_color']}/{cfg['caption_size']}), Font={cfg.get('font_family','auto')}, Hook={cfg['hook_enabled']}, Transitions={cfg.get('transitions_enabled', True)}, BGM={cfg['bgm_enabled']}({cfg['bgm_volume']})")
 
     audio_path = os.path.join(base_dir, "audio", "voiceover.mp3")
     bgm_path = os.path.join(base_dir, "audio", "bgm.mp3")
@@ -2275,10 +2516,10 @@ def build_video(music_only=False):
     out_path = os.path.join(base_dir, "Export", "final_video.mp4")
 
     # Resolve primary audio for Music-Only Highlights mode (prioritize fresh insta_bgm/bgm)
-    resolved_music = insta_bgm_path if os.path.exists(insta_bgm_path) else (bgm_path if os.path.exists(bgm_path) else "")
+    resolved_music = insta_bgm_path if (os.path.exists(insta_bgm_path) and os.path.getsize(insta_bgm_path) > 500) else (bgm_path if (os.path.exists(bgm_path) and os.path.getsize(bgm_path) > 500) else "")
     if not resolved_music:
         for af in sorted(glob.glob(os.path.join(base_dir, "audio", "*.*"))):
-            if af.lower().endswith((".mp3", ".wav", ".m4a", ".aac")) and os.path.basename(af) not in ("voiceover.mp3", "raw_ai.mp3"):
+            if af.lower().endswith((".mp3", ".wav", ".m4a", ".aac")) and os.path.basename(af) not in ("voiceover.mp3", "raw_ai.mp3", "rhythm_beat.mp3"):
                 resolved_music = af
                 break
 
@@ -2293,19 +2534,44 @@ def build_video(music_only=False):
 
     vids, trims_dict = apply_timeline_overrides(base_dir, vids)
 
+    meta_obj = {}
+    if os.path.exists(meta_path):
+        try:
+            meta_obj = json.load(open(meta_path, "r", encoding="utf-8"))
+        except Exception:
+            meta_obj = {}
+
+    # Smart Pro AI Director: inspect clip type and tune settings when using default/custom smart auto-edit
+    has_voice_now = (not music_only) and os.path.exists(audio_path)
+    director_plan = analyze_video_type_and_plan(vids, has_voice=has_voice_now, meta=meta_obj)
+    print(f"🧠 Pro AI Director -> {director_plan['label']} | {director_plan['why']}")
+    if cfg.get("preset", "custom") == "custom" and not os.path.exists(os.path.join(base_dir, "edit_config.json")):
+        for k, v in director_plan["recommended"].items():
+            if k in cfg:
+                cfg[k] = v
+
+    print(f"🎬 Studio Master Export Mode: {quality_label} -> Canvas: {target_w}x{target_h} @ {bitrate}")
+    print(f"🎛️ Edit Config: Grade={cfg['color_grade']}, Fit={cfg.get('fit_mode','crop')}, Captions={cfg['captions_enabled']}({cfg['caption_color']}/{cfg['caption_size']}), Font={cfg.get('font_family','auto')}, Hook={cfg['hook_enabled']}, Transitions={cfg.get('transitions_enabled', True)}, BGM={cfg['bgm_enabled']}({cfg['bgm_volume']})")
+
     if music_only or not os.path.exists(audio_path):
         music_only = True
         if not resolved_music and vids:
-            # Extract audio from reference/raw clip or synthesize beat so link-only YouTube Shorts also succeed
             os.makedirs(os.path.join(base_dir, "audio"), exist_ok=True)
-            ext_aud = os.path.join(base_dir, "audio", "bgm.mp3")
-            src_for_aud = ref_vid_cand if os.path.exists(ref_vid_cand) else vids[0]
-            r_ext = subprocess.run([
-                "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
-                "-i", src_for_aud, "-vn", "-c:a", "libmp3lame", "-b:a", "192k", ext_aud
-            ], capture_output=True)
-            if r_ext.returncode == 0 and os.path.exists(ext_aud) and os.path.getsize(ext_aud) > 500:
-                resolved_music = ext_aud
+            if os.path.exists(ref_vid_cand) and _clip_has_audio(ref_vid_cand):
+                ext_aud = os.path.join(base_dir, "audio", "insta_bgm.mp3")
+                r_ext = subprocess.run([
+                    "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                    "-i", ref_vid_cand, "-vn", "-c:a", "libmp3lame", "-b:a", "192k", ext_aud
+                ], capture_output=True)
+                if r_ext.returncode == 0 and os.path.exists(ext_aud) and os.path.getsize(ext_aud) > 500:
+                    resolved_music = ext_aud
+            if not resolved_music:
+                from audio_master import generate_builtin_bgm
+                mood_id = director_plan["recommended"].get("bgm_preset", "cinematic_tension")
+                auto_bgm = os.path.join(base_dir, "audio", "bgm.mp3")
+                generate_builtin_bgm(mood_id, auto_bgm, dur=24.0)
+                resolved_music = auto_bgm
+                print(f"🎵 Auto-Selected Matching Pro Music ({mood_id}) for {director_plan['label']}!")
         if not resolved_music:
             raise FileNotFoundError("Audio/BGM file missing! Please upload a music track (.mp3) or voiceover.")
         raw_aud_dur = probe_video_duration(resolved_music)
@@ -2351,7 +2617,7 @@ def build_video(music_only=False):
                     "-stream_loop", "-1", *music_ss_args, "-i", resolved_music,
                     "-stream_loop", "-1", "-ss", f"{amb_st:.3f}", "-i", amb_clip,
                     "-filter_complex",
-                    f"[0:a]volume={vol_val:.3f}[m];[1:a]volume={min(0.6, orig_mix):.3f}[a];[m][a]amix=inputs=2:duration=first:dropout_transition=1,dynaudnorm=f=150:g=15[outa]",
+                    f"[0:a]volume={vol_val:.3f}[m];[1:a]volume={min(0.6, orig_mix):.3f}[a];[m][a]amix=inputs=2:duration=first:dropout_transition=1:normalize=0,dynaudnorm=f=150:g=15[outa]",
                     "-map", "[outa]", "-t", f"{total_dur:.3f}",
                     "-c:a", "aac", "-b:a", "192k", mixed_audio_path
                 ], capture_output=True, text=True)
@@ -2371,7 +2637,7 @@ def build_video(music_only=False):
                     "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
                     "-i", audio_path, "-stream_loop", "-1", "-i", resolved_music,
                     "-filter_complex",
-                    f"[1:a]volume={bgm_vol:.3f}[b];[0:a][b]amix=inputs=2:duration=first:dropout_transition=1[outa]",
+                    f"[1:a]volume={bgm_vol:.3f}[b];[0:a][b]amix=inputs=2:duration=first:dropout_transition=1:normalize=0[outa]",
                     "-map", "[outa]", "-t", f"{total_dur:.3f}",
                     "-c:a", "aac", "-b:a", "192k", mixed_audio_path
                 ], capture_output=True, text=True)
@@ -2381,7 +2647,7 @@ def build_video(music_only=False):
                     "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
                     "-i", audio_path, "-f", "lavfi", "-i", f"sine=frequency=55:sample_rate=44100:duration={total_dur:.3f}",
                     "-filter_complex",
-                    f"[1:a]volume={bed_vol:.3f}[b];[0:a][b]amix=inputs=2:duration=first[outa]",
+                    f"[1:a]volume={bed_vol:.3f}[b];[0:a][b]amix=inputs=2:duration=first:normalize=0[outa]",
                     "-map", "[outa]", "-t", f"{total_dur:.3f}",
                     "-c:a", "aac", "-b:a", "192k", mixed_audio_path
                 ], capture_output=True, text=True)

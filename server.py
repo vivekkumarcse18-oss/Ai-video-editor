@@ -694,6 +694,19 @@ def upload_file(category):
     elif category == "bgm":
         dest = os.path.join(paths["audio"], "bgm.mp3")
         uploaded.save(dest)
+        # Clear stale social/IG link & extracted cache so uploaded MP3 takes precedence cleanly
+        for stale in [
+            os.path.join(paths["audio"], "insta_link.txt"),
+            os.path.join(paths["audio"], "insta_bgm.mp3"),
+            os.path.join(paths["ref"], ".last_url"),
+        ]:
+            if os.path.exists(stale):
+                try:
+                    if stale.endswith(".txt"):
+                        with open(stale, "w", encoding="utf-8") as sf: sf.write("")
+                    else:
+                        os.remove(stale)
+                except Exception: pass
         return jsonify({"status": "success", "filename": "bgm.mp3", "path": "audio/bgm.mp3", "session_id": session_id})
 
     elif category == "reference":
@@ -1440,6 +1453,19 @@ def apply_builtin_bgm():
             return jsonify({"error": f"Unknown track: {track_id}"}), 400
         out_bgm = os.path.join(paths["audio"], "bgm.mp3")
         generate_builtin_bgm(track_id, out_bgm, dur=dur)
+        # Clear stale IG link cache so chosen built-in track isn't blocked or overwritten on export
+        for stale in [
+            os.path.join(paths["audio"], "insta_link.txt"),
+            os.path.join(paths["audio"], "insta_bgm.mp3"),
+            os.path.join(paths["ref"], ".last_url"),
+        ]:
+            if os.path.exists(stale):
+                try:
+                    if stale.endswith(".txt"):
+                        with open(stale, "w", encoding="utf-8") as sf: sf.write("")
+                    else:
+                        os.remove(stale)
+                except Exception: pass
         return jsonify({"status": "success", "filename": "bgm.mp3", "track_id": track_id, "session_id": session_id})
     except Exception as e:
         return jsonify({"status": "error", "error": str(e)}), 500
@@ -1493,6 +1519,65 @@ def ai_generate_script():
         "broll_fetched": broll_count,
         "session_id": session_id
     })
+
+
+@app.route("/api/ai/auto-analyze", methods=["POST"])
+def ai_auto_analyze_clips():
+    """
+    Pro Editor AI Director endpoint: inspects uploaded clips' motion, face ratio,
+    lighting & orientation and recommends + optionally applies the optimal Pro Edit Plan.
+    """
+    session_id, ws_dir = get_session_info()
+    paths = get_workspace_paths(ws_dir)
+    data = request.get_json(silent=True) or {}
+    apply_cfg = bool(data.get("apply", True))
+
+    vids = sorted([
+        f for f in glob.glob(os.path.join(paths["raw"], "*.*"))
+        if f.lower().endswith((".mp4", ".mov", ".mkv", ".webm", ".avi"))
+    ])
+    if not vids:
+        vids = sorted(glob.glob(os.path.join(paths["videos"], "*.mp4")))
+    if not vids:
+        return jsonify({"status": "error", "error": "Pehle kam se kam ek video clip upload karein."}), 400
+
+    meta = {}
+    if os.path.exists(paths["meta"]):
+        try:
+            meta = json.load(open(paths["meta"], "r", encoding="utf-8"))
+        except Exception:
+            meta = {}
+    has_voice = bool(glob.glob(os.path.join(paths["audio"], "my_voice.*")))
+
+    try:
+        from build_video import analyze_video_type_and_plan
+        plan = analyze_video_type_and_plan(vids, has_voice=has_voice, meta=meta)
+        cfg = load_edit_config(ws_dir)
+        auto_bgm_applied = ""
+        if apply_cfg:
+            for k, v in (plan.get("recommended") or {}).items():
+                if k in cfg:
+                    cfg[k] = v
+            cfg["preset"] = "custom"
+            save_edit_config(ws_dir, cfg)
+            has_any_bgm = (
+                os.path.exists(os.path.join(paths["audio"], "insta_bgm.mp3"))
+                or os.path.exists(os.path.join(paths["audio"], "bgm.mp3"))
+            )
+            mood_id = (plan.get("recommended") or {}).get("bgm_preset")
+            if not has_any_bgm and mood_id:
+                from audio_master import generate_builtin_bgm
+                generate_builtin_bgm(mood_id, os.path.join(paths["audio"], "bgm.mp3"), dur=24.0)
+                auto_bgm_applied = mood_id
+        return jsonify({
+            "status": "success",
+            "plan": plan,
+            "edit_config": cfg,
+            "auto_bgm_applied": auto_bgm_applied,
+            "session_id": session_id
+        })
+    except Exception as e:
+        return jsonify({"status": "error", "error": str(e)}), 500
 
 
 @app.route("/api/thumbnail/extract", methods=["POST"])

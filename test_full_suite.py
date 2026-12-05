@@ -1062,14 +1062,43 @@ def test_pro_editor_upgrades_and_ui_controls(session_id):
         )
         assert os.path.exists(out_mp4) and os.path.getsize(out_mp4) > 5000, "Blur-fit render failed"
 
-        # 4. UI markers for Backward/Forward seek, Scrub Slider, Undo/Redo, Video Fit
+        # 4. UI markers for Backward/Forward seek, Scrub Slider, Undo/Redo, Video Fit, Auto-Director & PWA
         client = app.test_client()
         html = client.get("/").data.decode("utf-8", errors="ignore")
-        for m in ["seekPlayer", "playerSeekSlider", "btnSeekBack", "btnSeekFwd", "undoEdit", "redoEdit", "fitModeSelect", "fitModeBtn_blur_fit", "chkViralDropSync", "rngOriginalAudioMix"]:
+        for m in [
+            "seekPlayer", "playerSeekSlider", "btnSeekBack", "btnSeekFwd",
+            "undoEdit", "redoEdit", "fitModeSelect", "fitModeBtn_blur_fit",
+            "chkViralDropSync", "rngOriginalAudioMix", "btnAutoDirectorPlan",
+            "runAutoDirectorPlan", "manifest.json"
+        ]:
             assert m in html, f"Missing UI marker in index.html: {m}"
+
+        # 5. Modern IG JSON song hint (music_asset_info) + PWA manifest route + AI Video-Type Auto-Director
+        ig_json_sample = '{"music_asset_info":{"id":"999","title":"Tauba Tauba","display_artist":"Karan Aujla"}}'
+        assert "Tauba Tauba" in build_video._extract_ig_song_hint(ig_json_sample)
+        assert client.get("/manifest.json").status_code == 200
+
+        plan_wide = build_video.analyze_video_type_and_plan([horiz_mp4], meta={"title": "Mountain Travel Vlog"})
+        assert plan_wide["video_type"] in ("cinematic_travel_broll", "story_voiceover")
+        assert plan_wide["metrics"]["wide_footage"] is True
+
+        # Upload horiz_mp4 into isolated session, test /api/ai/auto-analyze + stale link clearing on /api/bgm-library/apply
+        hdr = {"X-Session-ID": session_id}
+        client.post("/api/links", headers=hdr, json={"insta_link": "https://www.instagram.com/reel/ABC123/"})
+        with open(horiz_mp4, "rb") as vf:
+            client.post("/api/upload/raw", headers=hdr, data={"file": (vf, "wide_clip.mp4")}, content_type="multipart/form-data")
+        r_ana = client.post("/api/ai/auto-analyze", headers=hdr, json={"apply": True})
+        assert r_ana.status_code == 200, f"auto-analyze failed: {r_ana.data}"
+        ana_d = json.loads(r_ana.data)
+        assert ana_d.get("status") == "success" and ana_d.get("plan", {}).get("recommended")
+
+        r_bgm = client.post("/api/bgm-library/apply", headers=hdr, json={"track_id": "phonk_drift"})
+        assert r_bgm.status_code == 200
+        links_after = json.loads(client.get("/api/links", headers=hdr).data)
+        assert links_after.get("insta_link", "") == "", "Applying built-in BGM should clear stale insta_link!"
     finally:
         shutil.rmtree(tmp_dir, ignore_errors=True)
-    print("✅ Pro Editor Upgrades & Seek/Undo/Fit UI Verified!")
+    print("✅ Pro Editor Upgrades, Auto-Director, IG JSON & Seek/Undo/Fit UI Verified!")
 
 
 if __name__ == "__main__":

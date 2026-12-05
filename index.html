@@ -4,6 +4,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#000000">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="/manifest.json">
   <title>VIDEO AUTOMATION — Edits Studio</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1308,6 +1312,14 @@
             <button type="button" class="glass-pill" onclick="clearSavedLink('yt')">Clear</button>
           </div>
 
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; background:rgba(0,149,246,0.09); border:1px solid rgba(0,149,246,0.28); border-radius:14px; padding:10px 12px;">
+            <div style="flex:1; min-width:190px;">
+              <div style="font-size:12px; font-weight:700;">🧠 AI Video-Type Auto Director</div>
+              <div id="txtAutoDirectorResult" style="font-size:11px; color:var(--text-muted); margin-top:2px;">Video ko dekh kar khud best cuts, color look &amp; music set karein.</div>
+            </div>
+            <button type="button" class="glass-pill active" id="btnAutoDirectorPlan" onclick="runAutoDirectorPlan()">✨ Auto-Plan Edit</button>
+          </div>
+
           <div class="file-list-wrap">
             <div style="padding:8px 12px; font-size:11px; font-weight:700; color:var(--text-muted); border-bottom:1px solid var(--border-hairline); display:flex; justify-content:space-between;">
               <span>YOUR VIDEOS (Set Start/End &amp; Order)</span>
@@ -1529,6 +1541,14 @@
 
           <div id="thumbPreviewBox" style="display:none; text-align:center;">
             <img id="imgThumbPreview" alt="Cover Thumbnail" style="max-height:120px; border-radius:12px; border:1px solid var(--border-strong);" />
+          </div>
+
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; background:rgba(0,149,246,0.09); border:1px solid rgba(0,149,246,0.28); border-radius:14px; padding:10px 12px;">
+            <div style="flex:1; min-width:190px;">
+              <div style="font-size:12px; font-weight:700;">🧠 AI Video-Type Auto Director</div>
+              <div id="txtAutoDirectorResult" style="font-size:11px; color:var(--text-muted); margin-top:2px;">Video ko dekh kar khud best cuts, color look &amp; music set karein.</div>
+            </div>
+            <button type="button" class="glass-pill active" id="btnAutoDirectorPlan" onclick="runAutoDirectorPlan()">✨ Auto-Plan Edit</button>
           </div>
 
           <div class="file-list-wrap">
@@ -2753,10 +2773,40 @@
       showToast(`Saved ${caps.length} captions!`);
     }
 
+    async function runAutoDirectorPlan() {
+      const btn = document.getElementById("btnAutoDirectorPlan");
+      const out = document.getElementById("txtAutoDirectorResult");
+      if (btn) { btn.disabled = true; btn.innerText = "Scanning..."; }
+      if (out) out.innerText = "⏳ Video ka type, motion, face & lighting analyze ho raha hai...";
+      try {
+        const res = await apiFetch("/api/ai/auto-analyze", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ apply: true }) });
+        const d = await res.json();
+        if (res.ok && d.status === "success") {
+          if (d.edit_config) _syncRatioAndPresetUI(d.edit_config);
+          const p = d.plan || {};
+          if (out) out.innerText = `✅ ${p.label || "Ready"} — ${p.why || ""}${d.auto_bgm_applied ? ` (Music: ${d.auto_bgm_applied})` : ""}`;
+          showToast(`🧠 ${p.label || "Pro Plan Ready"}`);
+          syncAllWorkspaceData();
+        } else {
+          if (out) out.innerText = `⚠️ ${d.error || "Pehle video clip upload karein."}`;
+          showToast(d.error || "Upload clips first.");
+        }
+      } catch (e) {
+        if (out) out.innerText = `Error: ${e.message}`;
+      } finally {
+        if (btn) { btn.disabled = false; btn.innerText = "✨ Auto-Plan Edit"; }
+      }
+    }
+
     async function applyBuiltinBgmTrack(trackId) {
       showToast(`Synthesizing ${trackId}...`);
       const res = await apiFetch("/api/bgm-library/apply", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ track_id: trackId }) });
-      if (res.ok) { showToast(`🎵 ${trackId} active!`); syncAllWorkspaceData(); }
+      if (res.ok) {
+        const st = document.getElementById("txtInstaFetchStatus");
+        if (st) st.innerText = `✅ Built-in Music active: ${trackId} (Export par video me lag jayega)`;
+        showToast(`🎵 ${trackId} active!`);
+        syncAllWorkspaceData();
+      }
     }
 
     async function grabCoverThumbnail() {

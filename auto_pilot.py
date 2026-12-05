@@ -1,6 +1,6 @@
 from audio_master import master_voice, mix_voice_and_bgm
 import os, glob, json, shutil, asyncio, subprocess, requests, edge_tts
-from build_video import build_video, download_clip_from_url, download_instagram_reel, _normalize_social_url
+from build_video import build_video, download_clip_from_url, download_instagram_reel, _normalize_social_url, analyze_video_type_and_plan
 from upload_youtube import upload_video
 from edit_config import load_edit_config
 
@@ -218,7 +218,9 @@ def run_autopilot():
                     print(f"Fetching song & style from link: {u}...")
                     vid_ok, aud_ok, err = download_instagram_reel(u, ref_vid, out_audio_path=insta_mp3, base_dir=BASE_DIR)
                     if not aud_ok and not os.path.exists(os.path.join(AUDIO_DIR, "bgm.mp3")) and not my_voices and not script_text:
-                        raise RuntimeError(f"Link se music fetch nahi ho paya ({err}). Kripya Song ka naam likh kar search karein ya .mp3/.mp4 upload karein!")
+                        if not raws:
+                            raise RuntimeError(f"Link se music fetch nahi ho paya ({err}). Kripya Song ka naam likh kar search karein ya .mp3/.mp4 upload karein!")
+                        print(f"⚠️ Link se music blocked hai ({err}) — video type dekh kar Auto Pro BGM / clip audio use ho raha hai.")
                 if os.path.exists(insta_mp3) and os.path.getsize(insta_mp3) > 500:
                     shutil.copy2(insta_mp3, os.path.join(AUDIO_DIR, "bgm.mp3"))
                 break
@@ -254,12 +256,12 @@ def run_autopilot():
                 "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
                 "-i", raws[0], "-vn", "-c:a", "libmp3lame", "-b:a", "192k", extracted_bgm
             ], capture_output=True)
-            if res_ext.returncode != 0 or not os.path.exists(extracted_bgm):
-                subprocess.run([
-                    "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
-                    "-f", "lavfi", "-i", "sine=frequency=120:duration=20",
-                    "-c:a", "libmp3lame", "-b:a", "128k", extracted_bgm
-                ], check=False)
+            if res_ext.returncode != 0 or not os.path.exists(extracted_bgm) or os.path.getsize(extracted_bgm) < 1000:
+                from audio_master import generate_builtin_bgm
+                plan = analyze_video_type_and_plan(raws, has_voice=False, meta=meta)
+                mood = plan["recommended"].get("bgm_preset", "cinematic_tension")
+                print(f"🧠 Pro AI Director -> {plan['label']} | Auto-synthesizing '{mood}' track...")
+                generate_builtin_bgm(mood, extracted_bgm, dur=24.0)
     else:
         raise ValueError("No voiceover script or music provided! Please paste a script, upload music, or add a video clip.")
 

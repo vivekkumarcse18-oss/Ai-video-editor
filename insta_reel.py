@@ -19,7 +19,7 @@ from build_video import (
     download_instagram_reel, analyze_reference_reel_style,
     apply_reference_text_style, analyze_music_beats, select_smart_highlights,
     apply_timeline_overrides, mix_with_transition_sfx,
-    find_viral_music_offset, _clip_has_audio
+    find_viral_music_offset, _clip_has_audio, analyze_video_type_and_plan
 )
 import json
 from edit_config import load_edit_config
@@ -107,7 +107,7 @@ def fetch_reference_style():
     return None, None, False, False, ""
 
 
-def get_insta_audio(ref_vid, has_url=False, aud_fetched=False, url_err=""):
+def get_insta_audio(ref_vid, has_url=False, aud_fetched=False, url_err="", fallback_mood="phonk_drift"):
     insta_mp3 = os.path.join(AUDIO_DIR, "insta_bgm.mp3")
     custom_bgm = os.path.join(AUDIO_DIR, "bgm.mp3")
 
@@ -116,15 +116,18 @@ def get_insta_audio(ref_vid, has_url=False, aud_fetched=False, url_err=""):
         print("2. Using extracted Song from Instagram Reference Reel (audio/insta_bgm.mp3)...")
         return insta_mp3
 
+    if os.path.exists(custom_bgm) and os.path.getsize(custom_bgm) > 500:
+        if has_url and not aud_fetched:
+            print(f"⚠️ Instagram link audio fetch skipped ({url_err or 'blocked'}) — using uploaded/selected audio/bgm.mp3!")
+        else:
+            print("2. Using audio/bgm.mp3...")
+        return custom_bgm
+
     if has_url and not aud_fetched:
         raise RuntimeError(
             f"Instagram/Video link se song fetch nahi ho paya ({url_err or 'blocked/private reel'}). "
-            f"Kripya Reference Reel (.mp4) ya Song (.mp3) Music tab me upload karein!"
+            f"Kripya Song Name likh kar Get Song dabayein, Built-in Music chunein ya .mp3/.mp4 upload karein!"
         )
-
-    if os.path.exists(custom_bgm):
-        print("2. Using audio/bgm.mp3...")
-        return custom_bgm
 
     # Extract audio from uploaded reference reel via fast FFmpeg if available
     if ref_vid and os.path.exists(ref_vid):
@@ -141,18 +144,16 @@ def get_insta_audio(ref_vid, has_url=False, aud_fetched=False, url_err=""):
 
     # Check any audio file in audio folder
     for f in sorted(glob.glob(os.path.join(AUDIO_DIR, "*.*"))):
-        if f.lower().endswith((".mp3", ".wav", ".m4a", ".aac")) and not f.endswith("insta_link.txt"):
+        if f.lower().endswith((".mp3", ".wav", ".m4a", ".aac")) and os.path.basename(f) not in ("voiceover.mp3", "raw_ai.mp3", "rhythm_beat.mp3"):
             print(f"2. Using existing audio track: {f}")
             return f
 
-    # Safe rhythmic fallback audio
+    # Pro musical fallback aligned to detected video type (never a flat 120Hz hum!)
     fallback_mp3 = os.path.join(AUDIO_DIR, "rhythm_beat.mp3")
-    print("2. Generating rhythm synth background audio...")
+    print(f"2. Generating Pro Beat Track ({fallback_mood}) matched to your video...")
     try:
-        subprocess.run([
-            "ffmpeg", "-y", "-f", "lavfi", "-i", "sine=frequency=120:duration=30",
-            "-c:a", "libmp3lame", "-b:a", "128k", fallback_mp3
-        ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        from audio_master import generate_builtin_bgm
+        generate_builtin_bgm(fallback_mood, fallback_mp3, dur=24.0)
         if os.path.exists(fallback_mp3):
             return fallback_mp3
     except Exception:
@@ -164,18 +165,6 @@ def build_insta_reel():
     cfg = load_edit_config(BASE_DIR)
     target_w, target_h, bitrate, quality_label = get_export_resolution_and_bitrate(RAW_DIR)
     print(f"🎬 Insta Reel Export Mode: {quality_label} -> Canvas: {target_w}x{target_h} @ {bitrate}")
-
-    ref_vid, ref_style, has_url, aud_fetched, url_err = fetch_reference_style()
-    ref_dur = (ref_style or {}).get("duration", 20.0)
-    cut_speed = (ref_style or {}).get("avg_pace", 1.8)
-    pace = cfg.get("cut_pace", "normal")
-    if pace == "fast":
-        cut_speed = 1.1
-    elif pace == "slow":
-        cut_speed = 3.0
-
-    music_path = get_insta_audio(ref_vid, has_url=has_url, aud_fetched=aud_fetched, url_err=url_err)
-    music_dur = probe_video_duration(music_path)
 
     raws = sorted([
         f for f in glob.glob(os.path.join(RAW_DIR, "*.*"))
@@ -207,6 +196,22 @@ def build_insta_reel():
         raise FileNotFoundError("Raw video clips missing. Kripya pehle apni video clip (.mp4) upload karein!")
 
     raws, trims_dict = apply_timeline_overrides(BASE_DIR, raws)
+
+    ref_vid, ref_style, has_url, aud_fetched, url_err = fetch_reference_style()
+    director_plan = analyze_video_type_and_plan(raws, has_voice=bool(glob.glob(os.path.join(AUDIO_DIR, "my_voice.*"))))
+    print(f"🧠 Pro AI Director -> {director_plan['label']} | {director_plan['why']}")
+
+    ref_dur = (ref_style or {}).get("duration", 20.0)
+    cut_speed = (ref_style or {}).get("avg_pace", 1.8)
+    pace = cfg.get("cut_pace", "normal")
+    if pace == "fast":
+        cut_speed = 1.1
+    elif pace == "slow":
+        cut_speed = 3.0
+
+    rec_mood = director_plan["recommended"].get("bgm_preset", "phonk_drift")
+    music_path = get_insta_audio(ref_vid, has_url=has_url, aud_fetched=aud_fetched, url_err=url_err, fallback_mood=rec_mood)
+    music_dur = probe_video_duration(music_path)
 
     my_voices = sorted(glob.glob(os.path.join(AUDIO_DIR, "my_voice.*")))
     voiceover_path = ""
@@ -265,7 +270,7 @@ def build_insta_reel():
             subprocess.run([
                 "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
                 "-i", voiceover_path, "-stream_loop", "-1", *music_ss_args, "-i", music_path,
-                "-filter_complex", f"[1:a]volume={bgm_duck_vol:.3f}[b];[0:a][b]amix=inputs=2:duration=first:dropout_transition=1[outa]",
+                "-filter_complex", f"[1:a]volume={bgm_duck_vol:.3f}[b];[0:a][b]amix=inputs=2:duration=first:dropout_transition=1:normalize=0[outa]",
                 "-map", "[outa]", "-t", f"{total_dur:.3f}",
                 "-c:a", "aac", "-b:a", "192k", mixed_audio_path
             ], check=True)
@@ -280,7 +285,7 @@ def build_insta_reel():
                     "-stream_loop", "-1", *music_ss_args, "-i", music_path,
                     "-stream_loop", "-1", "-ss", f"{amb_st:.3f}", "-i", amb_clip,
                     "-filter_complex",
-                    f"[0:a]volume={aud_vol:.3f}[m];[1:a]volume={min(0.6, orig_mix):.3f}[a];[m][a]amix=inputs=2:duration=first:dropout_transition=1,dynaudnorm=f=150:g=15[outa]",
+                    f"[0:a]volume={aud_vol:.3f}[m];[1:a]volume={min(0.6, orig_mix):.3f}[a];[m][a]amix=inputs=2:duration=first:dropout_transition=1:normalize=0,dynaudnorm=f=150:g=15[outa]",
                     "-map", "[outa]", "-t", f"{total_dur:.3f}",
                     "-c:a", "aac", "-b:a", "192k", mixed_audio_path
                 ], capture_output=True, text=True)

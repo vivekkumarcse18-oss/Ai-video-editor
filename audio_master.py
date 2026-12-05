@@ -94,6 +94,6 @@ def mix_voice_and_bgm(voice_path, bgm_path, final_audio_out):
     fc = (
         "[1:a]volume=0.22,aloop=loop=-1:size=2e+09[bgm];"
         "[bgm][0:a]sidechaincompress=threshold=0.03:ratio=6:attack=40:release=350[ducked];"
-        "[0:a][ducked]amix=inputs=2:duration=first:dropout_transition=2,loudnorm=I=-14:TP=-1.5:LRA=7[out]"
+        "[0:a][ducked]amix=inputs=2:duration=first:dropout_transition=2:normalize=0,loudnorm=I=-14:TP=-1.5:LRA=7[out]"
     )
     subprocess.run(["ffmpeg", "-y", "-i", voice_path, "-i", bgm_path, "-filter_complex", fc, "-map", "[out]", "-ar", "44100", "-ac", "2", "-b:a", "192k", final_audio_out], check=True)
